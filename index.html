@@ -4552,7 +4552,7 @@ html.stage-locked #app #battleSurface .battle-actions button{font-size:17px;min-
 <div class="veil hidden" id="dialogVeil"><section class="panel" role="dialog" aria-modal="true" aria-labelledby="dialogTitle"><div class="panel-head"><div><div class="kicker" id="dialogKicker">發現</div><h2 id="dialogTitle"></h2></div><div id="dialogCharacter" aria-label="目前發言人物"><canvas id="dialogCharacterCanvas" width="48" height="64" aria-hidden="true"></canvas><span id="dialogCharacterName"></span></div><button class="close" id="dialogClose" aria-label="關閉">×</button></div><p id="dialogText"></p><div class="choices" id="dialogChoices"></div></section></div>
 <div class="veil hidden" id="journalVeil"><section class="panel journal" role="dialog" aria-modal="true"><div class="panel-head"><div><div class="kicker">FIELD NOTES</div><h2>旅程日誌</h2></div><button class="close" id="journalClose">×</button></div><div class="journal-tabs" id="journalTabs"></div><div id="journalContent"></div><div class="line"></div><p class="meta">本版本使用瀏覽器本機儲存，並未連接《鱗片與種子》的雲端存檔。可在設定中匯出備份。</p></section></div>
 <div class="veil hidden" id="menuVeil"><section class="panel" role="dialog" aria-modal="true"><div class="panel-head"><div><div class="kicker">OPTIONS</div><h2>探索設定</h2></div><button class="close" id="menuClose">×</button></div><p id="menuStatus">遊戲會自動在本機儲存。</p><div class="choices"><button class="choice" id="battlePlaytestBtn">測試戰鬥</button><button class="choice" id="soundBtn">音效：關閉</button><button class="choice" id="exportBtn">匯出存檔</button><button class="choice" id="importBtn">匯入存檔</button><button class="choice" id="restorePreviousBtn">復原上一份存檔</button><button class="choice" id="exportPreviousBtn">匯出上一份存檔</button><button class="choice" id="restartBtn">重新開始</button></div><button class="choice" type="button" id="engineDiagnosticsBtn">共用核心診斷</button><a class="choice" href="city-opening-playtest.html">城鎮住宅試玩</a><div class="line"></div><div class="phase-preview-heading">光線預覽 · 不修改遊戲時間</div><p class="phase-preview-explain">只預覽場景光線，不會跳過事件或改動存檔。畫面右上角可結束預覽。</p><div class="choices phase-preview-options"><button class="choice" type="button" data-preview-period="dawn">清晨</button><button class="choice" type="button" data-preview-period="day">白天</button><button class="choice" type="button" data-preview-period="dusk">黃昏</button><button class="choice" type="button" data-preview-period="night">夜晚</button></div><div class="line"></div><div class="phase-preview-heading" id="weatherSettingsHeading">天氣預覽 · 不修改存檔</div><p class="phase-preview-explain">可隨時查看場景的天氣效果。降雪預覽約20秒、暴風雪約10秒累積至全雪地；返回自然天氣後依遊戲時間變化。</p><div class="choices phase-preview-options"><button class="choice" type="button" data-preview-weather="clear">晴朗</button><button class="choice" type="button" data-preview-weather="cloudy">陰天</button><button class="choice" type="button" data-preview-weather="fog">薄霧</button><button class="choice" type="button" data-preview-weather="drizzle">細雨</button><button class="choice" type="button" data-preview-weather="rain">降雨</button><button class="choice" type="button" data-preview-weather="storm">雷雨</button><button class="choice" type="button" data-preview-weather="snow">降雪</button><button class="choice" type="button" data-preview-weather="blizzard">暴風雪</button><button class="choice" type="button" data-preview-weather="auto">自然天氣</button></div><div class="line"></div><div class="phase-preview-heading">風力預覽 · 不修改存檔</div><p class="phase-preview-explain">獨立調整風力及畫面風向；不影響降雨、降雪量或正式遊戲時間。</p><div class="choices phase-preview-options"><button class="choice" type="button" data-preview-wind="0">0級 無風</button><button class="choice" type="button" data-preview-wind="1">1級 微風</button><button class="choice" type="button" data-preview-wind="2">2級 輕風</button><button class="choice" type="button" data-preview-wind="3">3級 強風</button><button class="choice" type="button" data-preview-wind="4">4級 烈風</button><button class="choice" type="button" data-preview-wind="5">5級 暴風</button><button class="choice" type="button" data-preview-wind="auto">自然風力</button></div><div class="choices phase-preview-options"><button class="choice" type="button" data-preview-wind-dir="-1">向左吹 ←</button><button class="choice" type="button" data-preview-wind-dir="1">向右吹 →</button><button class="choice" type="button" data-preview-wind-dir="auto">自然風向</button></div><input id="fileInput" type="file" accept="application/json" class="hidden"><div class="line"></div><div class="note">V0.5.1 測試版本：第二章的公會、委託與人物對話是可修改的玩法草案。人物稱呼仍為佔位，主角身體來歷、復活原因及正式戰鬥方式都尚未定案。</div></section></div>
-<div class="veil" id="startVeil"><section class="panel start"><div class="stamp">A STORY OF THE UNKNOWN</div><h1 class="screen-title">迷宮盡頭的燈火</h1><p>你受軍校安排來到這座城鎮，在租下的小房間醒來。今天，你將踏出新的旅程。</p><a class="choice" href="?campaign=city&amp;start=new">開始新的旅程</a><a class="choice hidden" id="cityContinueBtn" href="?campaign=city">繼續城鎮旅程</a><button class="choice" id="startBtn">舊版森林冒險（獨立測試）</button><button class="choice hidden" id="continueBtn">繼續舊版森林冒險</button><button class="choice hidden" id="startRestorePreviousBtn">復原上一份有效存檔</button><button class="choice" id="startImportBtn">匯入存檔</button><a class="choice" href="city-opening-playtest.html">城鎮住宅開發測試</a><div class="note">城鎮開場 V0.72 · 室內微氣候 · 橫式手機／電腦　｜　探索優先、調查可選　｜　不需登入及付費</div></section></div>
+<div class="veil" id="startVeil"><section class="panel start"><div class="stamp">A STORY OF THE UNKNOWN</div><h1 class="screen-title">迷宮盡頭的燈火</h1><p>你受軍校安排來到這座城鎮，在租下的小房間醒來。今天，你將踏出新的旅程。</p><a class="choice" href="?campaign=city&amp;start=new">開始新的旅程</a><a class="choice hidden" id="cityContinueBtn" href="?campaign=city">繼續城鎮旅程</a><button class="choice" id="startBtn">舊版森林冒險（獨立測試）</button><button class="choice hidden" id="continueBtn">繼續舊版森林冒險</button><button class="choice hidden" id="startRestorePreviousBtn">復原上一份有效存檔</button><button class="choice" id="startImportBtn">匯入存檔</button><a class="choice" href="city-opening-playtest.html">城鎮住宅開發測試</a><div class="note">城鎮開場 V0.73 · 角色環境反應 · 橫式手機／電腦　｜　探索優先、調查可選　｜　不需登入及付費</div></section></div>
 <div class="orientation"><div><strong>請將手機轉為橫向</strong><p>第一章與城鎮探索以橫式畫面呈現。</p>↻</div></div>
 </div>
 <script src="./assets/ornaments_data.js"></script>
@@ -4596,7 +4596,8 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <script src="./assets/engine_foundation_v1.js?v=1"></script>
 <script src="./assets/engine_events_save_v1.js?v=1.5-journal-time"></script>
 <script src="./assets/scene_presence_v1.js?v=1"></script>
-<script src="./assets/character_environment_v1.js?v=3"></script>
+<script src="./assets/character_environment_v1.js?v=4"></script>
+<script src="./assets/character_environment_effects_v1.js?v=1"></script>
 <script src="./assets/weather_system_v1.js?v=28-microclimate"></script>
 <script src="./assets/trail_forest_v1.js"></script>
 <script src="./assets/scene_objects_v1.js?v=20261125-winter"></script>
@@ -5887,6 +5888,17 @@ function paperDollBodyCondition(){
 const paperDollMotionActor=window.DungeonExpressionMotion?.createActor({id:'player',status:'healthy',blink:true})||null;
 let paperDollMotionFrame=null,paperDollMotionLastKey='',paperDollEmotionPreview=null,paperDollMotionEnabled=true;
 let paperDollTalkPreview=false;
+let paperDollEnvironmentCache=null,paperDollEnvironmentFrame=null;
+const environmentMotionReduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+function paperDollEnvironmentSample(abnormal,frame,now){
+ const fx=window.DungeonCharacterEnvironmentEffectsV1;
+ if(!fx)return null;
+ // Refresh only when real actor data changes; animation never samples preview weather.
+ const key=JSON.stringify([s.seed,s.scene,s.worldMinutes,s.equipmentV1,s.weatherExposure,s.flags?.furnitureOpen,s.flags?.curtainState,s.flags?.microclimate]);
+ if(!paperDollEnvironmentCache||paperDollEnvironmentCache.actor!==s||paperDollEnvironmentCache.key!==key)
+  paperDollEnvironmentCache={actor:s,key,view:characterEnvironmentView()};
+ return fx.sample(paperDollEnvironmentCache.view,now,{reduced:environmentMotionReduced.matches,unconscious:abnormal.includes('unconscious'),hpSweat:!!frame?.effects?.sweat});
+}
 function paperDollMotionStatus(){
  // The existing four-state appearance preview must animate too, without changing HP.
  const id=paperDollBodyCondition().id;
@@ -5906,6 +5918,7 @@ function tickPaperDollMotion(force=false){
    frame,paperDollRestPreview.sleep,performance.now()-paperDollRestChangedAt);
  window.DungeonExpressionMotion.applyAbnormalFacePriority(frame,abnormalStates);
  const restAnimating=paperDollRestPreview.sleep!=='awake';
+ paperDollEnvironmentFrame=paperDollEnvironmentSample(abnormalStates,frame,performance.now());
  const signature=[
   frame.status,...['brows','eyes','mouth'].map(k=>frame.parts[k]),
   frame.effects.blink?'blink':'open',
@@ -5919,7 +5932,8 @@ function tickPaperDollMotion(force=false){
     (window.DungeonMaleV9Gaze?.gazeAt(performance.now())||'center'):
     (window.DungeonFemaleEyeMotionV1?.gaze(performance.now())||'center')):'no-gaze',
   paperDollTalkPreview?Math.floor(performance.now()/170):'no-talk',
-  restAnimating?Math.floor(performance.now()/160):'rest-idle'
+  restAnimating?Math.floor(performance.now()/160):'rest-idle',
+  paperDollEnvironmentFrame?window.DungeonCharacterEnvironmentEffectsV1.signature(paperDollEnvironmentFrame):'no-environment'
  ].join('|');
  if(!force&&signature===paperDollMotionLastKey)return false;
  paperDollMotionFrame=frame;paperDollMotionLastKey=signature;
@@ -6876,7 +6890,10 @@ function paintPaperDollPhysicalCondition(){
  const frame=paperDollMotionFrame;
  const effects=frame?.effects;
  const t=performance.now();
+ const env=paperDollEnvironmentFrame=paperDollEnvironmentSample(abnormal,frame,t);
  for(const stage of document.querySelectorAll('.paperdoll-stage')){
+  // Independent CSS translate preserves existing transforms/approved sprite alignment.
+  stage.style.translate=env?.shake?env.shake+'px 0px':'none';
   stage.classList.toggle('eyes-unconscious',abnormal.includes('unconscious'));
   const canvas=stage.querySelector('.paperdoll-condition-canvas');
   if(!canvas)continue;
@@ -6900,6 +6917,7 @@ function paintPaperDollPhysicalCondition(){
    femaleTrial?{sweatX:42,sweatY:26,sweatEyeSafe:true}:
    maleV9||maleV8?{sweatY:28}:undefined);
   const eyeY=maleV3?36:maleV9?39:maleV8?37:femaleTrial?37:36;
+  if(env)window.DungeonCharacterEnvironmentEffectsV1.draw(ctx,env,{faceY:eyeY,sweatY:maleV3||femaleTrial?26:28,worn:!!(s.equipmentV1?.chest||s.equipmentV1?.outer||s.equipmentV1?.legs)});
   if(effects?.circleEyes&&!abnormal.includes('unconscious')){
    // Both genders use the same purple spiral sprites and 3x3 pixel size
    // on top of their original eyes; only eye-center Y differs by head art.
@@ -7694,7 +7712,7 @@ normalizeGameTime();normalizeRecovery();normalizeForestRare();normalizeBeetleCar
  const definitions=[
  ['engine.render-resources','1.1.0',['engine.registry'],'DungeonRenderResourcesV1'],
  ['engine.render-shared-frames','1.0.0',['engine.render-resources'],null],
- ['character.environment','3.0',['engine.time'],'DungeonCharacterEnvironmentV1'],
+ ['character.environment','4.0',['engine.time'],'DungeonCharacterEnvironmentV1'],
  ['world.weather','28',['engine.time','character.environment'],'DungeonWeatherV1'],
  ['world.environment','1.1',['world.weather','character.environment'],'DungeonWeatherV1'],
  ['world.spatial','3',['engine.registry'],'DungeonSpatialMotion'],
@@ -7708,6 +7726,7 @@ normalizeGameTime();normalizeRecovery();normalizeForestRare();normalizeBeetleCar
  ['world.creature-capture','1.0.0',['world.forest-life','ui.investigation-cards'],'DungeonCreatureCaptureV1'],
  ['world.forest-life','7',['world.weather'],'DungeonForestV4Life'],
  ['character.expression','2.20',['engine.registry'],'DungeonExpressionMotion'],
+ ['character.environment-effects','1.0',['character.expression','character.environment'],'DungeonCharacterEnvironmentEffectsV1'],
  ['world.scene-presence','1.0.0',['engine.events','world.weather'],'DungeonScenePresenceV1'],
  ['world.beetle-care','1',['engine.time'],null]
  ];
