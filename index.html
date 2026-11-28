@@ -7219,7 +7219,7 @@ function cityDiscover(){
 function cityObject(id,feedback=''){
  const view=cityCore.inspect(s,id);if(!view)return;
  const choices=view.actions.map(([key,label])=>({label,fn:()=>cityAction(id,key)}));
- if(!choices.some(x=>['放下通知','返回事務所','返回衣物列表','返回衣櫃'].includes(x.label)))choices.push({label:'離開',fn:()=>{},secondary:true});
+ if(!choices.some(x=>['返回書桌','返回事務所','返回衣物列表','返回衣櫃'].includes(x.label)))choices.push({label:'離開',fn:()=>{},secondary:true});
  inspectInScene(feedback&&feedback!==view.text?feedback+'\n\n'+view.text:view.text,choices);
 }
 function cityWait(ms){return new Promise(resolve=>setTimeout(resolve,matchMedia('(prefers-reduced-motion: reduce)').matches?0:ms));}
@@ -7252,7 +7252,7 @@ async function cityCurtain(id,key){
  try{openSceneDialogue([{speaker:'旁白',text:result.message}],'city-transit');render();await cityWait(840);
  if(cityCore.curtainState(s)==='closed'&&cityObserving){await cityWait(180);cityObserving=false;}
  }finally{cityCurtainAnimating=false;cityLock(false);closeSceneDialogue();render();}
- if(cityObserving)cityWindowMenu(result.message);else cityObject('window',result.message);
+ if(cityObserving)cityWindowMenu(result.message);else cityObject('window');
 }
 function cityAction(id,key){
  if(cityBusy)return;
@@ -7275,7 +7275,8 @@ function cityAction(id,key){
  if(id==='report-notice'&&key==='notice-take'){cityObject('desk',result.message);return;}
  if(key==='look'){cityWindowMenu();return;}
  if(s.scene!==before)return;
- cityObject(id,result.message);
+ const stateExplainsResult=['open','close','door-open','door-close','switch-on','switch-off','desk-lamp-on','desk-lamp-off','notice-store','notice-take','report','wait-open'].includes(key);
+ cityObject(id,stateExplainsResult?'':result.message);
 }
 function cityCards(list,append){
  const discovered=cityInvest.visible(s,cityCore);
