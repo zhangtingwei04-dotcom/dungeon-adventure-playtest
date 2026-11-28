@@ -12,6 +12,7 @@
   const weatherPicker = get('windowWeather');
   const thunderButton = get('windowThunder');
   let thunderSound = false;
+  let parentPreview = null;
   const exterior = window.DungeonCityExteriorV1;
   const lighting=window.DungeonLightingV1;
   const lightPreview=get('lightingPreview');
@@ -468,7 +469,7 @@
     const blockStart = actual.block * 180;
     const elapsed = now - blockStart;
     if (blockStart === 0 || elapsed >= glassDryMinutes) return 0;
-    const previous = weather.at(exterior.area.weatherSeed, blockStart - 1, 'home');
+    const previous = weather.at(weather.seedFor(game), blockStart - 1, game.scene);
     return previous.rain ? 1 - elapsed / glassDryMinutes : 0;
   }
 
@@ -534,11 +535,10 @@
 
   function renderWeather() {
     const room = game.scene === 'rental-room';
-    const preview = weatherPicker.value;
-    const outside = exterior.sample(weather, game.worldMinutes, preview);
-    const {actual, visible} = outside;
-    const previewMinute={morning:420,noon:720,evening:1080,night:0}[lightPreview.value];
-    const light=previewMinute===undefined?outside.light:exterior.ambient(previewMinute,visible.kind);
+    const preview = parentPreview?.kind||weatherPicker.value;
+    const previewMinute=parentPreview?.lightMinute??{morning:420,noon:720,evening:1080,night:0}[lightPreview.value];
+    const outside = exterior.sample(weather, game.worldMinutes, preview,game,{lightMinute:previewMinute,wind:parentPreview?.wind,windDir:parentPreview?.windDir});
+    const {actual, visible,light} = outside;
     const portal=corridorLighting(light,previewMinute??game.worldMinutes);
     renderRoomLighting(light,portal);
     renderDoorAmbient(portal);
@@ -887,6 +887,6 @@
       for(const item of items)for(const image of item.querySelectorAll('img,canvas'))draw(image);
       draw(get('roomLighting'));return true;
     }
-    window.DungeonCitySceneRendererV1=Object.freeze({update(state,observe=false,options={}){game=JSON.parse(JSON.stringify(state));observingWindow=!!observe;curtainAnimating=!!options.curtainAnimating;thunderSound=!!options.sound;selected=null;render();},unlockAudio(){weather.unlockAudio();},thumbnail});
+    window.DungeonCitySceneRendererV1=Object.freeze({update(state,observe=false,options={}){game=JSON.parse(JSON.stringify(state));observingWindow=!!observe;curtainAnimating=!!options.curtainAnimating;thunderSound=!!options.sound;parentPreview=options.preview||null;selected=null;render();},unlockAudio(){weather.unlockAudio();},thumbnail});
   }
 })();
