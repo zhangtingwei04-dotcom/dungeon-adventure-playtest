@@ -87,7 +87,7 @@
   if(!sceneOnly){
     game.seed=weather.seedFor(game);
     const engine=window.DungeonEngineV1;
-    engine.register({id:'world.environment',version:'1.0',requires:['engine.time']});
+    engine.register({id:'world.environment',version:'1.1',requires:['engine.time']});
     engine.onTime('world.environment',(actor,event)=>weather.exposure(actor,weather.isIndoor(event.fromScene),event));
     weather.exposure(game,weather.isIndoor(game.scene));
   }
@@ -684,6 +684,10 @@
     stairsButton.style.display=corridor?'':'none';returnButton.textContent=corridor?'返回房間':'返回住宅走廊';
     stairsButton.setAttribute('aria-pressed',String(selected==='stairs'));
     get('clothes').textContent = city.wornNames(game).join('、')||'室內衣著';
+    if(!sceneOnly){
+      const local=weather.environmentAt(weather.seedFor(game),game.worldMinutes,game.scene,weather.microControls(game)).local;
+      get('description').textContent+=' · '+local.temperature+'°C · 濕度 '+local.humidity+'%';
+    }
     reportButton.style.display=game.scene==='rental-street'?'':'none';
     reportButton.setAttribute('aria-pressed',String(selected==='report-office'));
     const report=city.reportStatus(game);
