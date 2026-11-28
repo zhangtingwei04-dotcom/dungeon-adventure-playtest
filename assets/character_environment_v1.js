@@ -9,6 +9,9 @@ window.DungeonCharacterEnvironmentV1=(function(){
   starter_trousers:Object.freeze({warmth:10,waterproof:.08,windproof:.12,breathability:.75,dryRate:.80}),
   starter_boots:Object.freeze({warmth:8,waterproof:.30,windproof:.35,breathability:.35,dryRate:.60}),
   starter_cloak:Object.freeze({warmth:22,waterproof:.42,windproof:.55,breathability:.60,dryRate:.75}),
+  academy_uniform:Object.freeze({warmth:18,waterproof:.12,windproof:.22,breathability:.70,dryRate:.80}),
+  academy_trousers:Object.freeze({warmth:13,waterproof:.12,windproof:.20,breathability:.70,dryRate:.76}),
+  academy_boots:Object.freeze({warmth:12,waterproof:.40,windproof:.48,breathability:.30,dryRate:.52}),
   starter_gloves:Object.freeze({warmth:5,waterproof:.15,windproof:.24,breathability:.45,dryRate:.65})
  });
  const slots=['head','chest','legs','feet','outer','hands','neck'];
@@ -21,7 +24,7 @@ window.DungeonCharacterEnvironmentV1=(function(){
    dryRate:items.length?items.reduce((s,g)=>s+g.dryRate,0)/items.length:1};
  }
  function conditions(weather={},p=protection(),wetness=0,indoor=false){
-  const ambient=indoor?20:num(weather.temperature,20),wind=indoor?0:clamp(num(weather.wind),0,1);
+  const ambient=indoor&&weather.indoor!==true?20:num(weather.temperature,20),wind=indoor?0:clamp(num(weather.wind),0,1);
   const felt=ambient-Math.max(0,18-ambient)*wind*.42*(1-p.windproof)-wetness*.065+Math.min(indoor?6:12,p.warmth*.16);
   const cold=Math.max(0,16-felt),heat=Math.max(0,felt-29)+(ambient>26?(1-p.breathability)*p.warmth*.055:0);
   return {ambient,felt:Math.round(felt),cold,heat,wind};
@@ -35,15 +38,19 @@ window.DungeonCharacterEnvironmentV1=(function(){
   const comfort=clamp(num(old.comfort,100)+dt*(indoor?.42:stress>.035?-stress:.22),0,100);
   return {wetness,comfort};
  }
- function advance(actor,indoor,weatherAt){
+ function advance(actor,indoor,weatherAt,event=null){
   const now=Math.max(0,Math.floor(num(actor.worldMinutes))),old=actor.weatherExposure,p=protection(actor.equipmentV1);
   let value={wetness:clamp(num(old?.wetness),0,100),comfort:clamp(num(old?.comfort,100),0,100)};
-  if(old&&Number.isFinite(old.minute)&&old.minute<=now){
-   let start=Math.max(old.minute,now-2880);
-   const previous=old.protection||p;
-   while(start<now){const end=Math.min(now,(Math.floor(start/180)+1)*180);value=step(value,weatherAt(actor.seed,start),end-start,previous,Boolean(old.indoor));start=end;}
+  const previousScene=event?.fromScene||old?.scene||actor.scene;
+  const previousIndoor=event?Boolean(indoor):Boolean(old?.indoor??indoor);
+  const from=Number.isFinite(old?.minute)&&old.minute<=now?old.minute:event?.from??now;
+  let start=Math.max(from,now-2880);
+  const previous=old?.protection||p;
+  while(start<now){
+   const end=Math.min(now,(Math.floor(start/180)+1)*180);
+   value=step(value,weatherAt(actor.seed,start,previousScene),end-start,previous,previousIndoor);start=end;
   }
-  return actor.weatherExposure={version:1,minute:now,...value,indoor:Boolean(indoor),protection:p};
+  return actor.weatherExposure={version:2,minute:now,...value,scene:actor.scene,indoor:Boolean(indoor),protection:p};
  }
  function snapshot(actor,weather={},indoor=false){
   const p=protection(actor.equipmentV1),old=actor.weatherExposure||{},wetness=clamp(num(old.wetness),0,100),comfort=clamp(num(old.comfort,100),0,100),c=conditions(weather,p,wetness,indoor);
@@ -51,5 +58,5 @@ window.DungeonCharacterEnvironmentV1=(function(){
   return Object.freeze({...p,...c,wetness,comfort,thermal,wetLabel:wetness>=80?'濕透':wetness>=35?'潮濕':wetness>=10?'微濕':'乾燥',effects:Object.freeze({shiver:c.cold>=5,breathMist:!indoor&&c.ambient<=3,sweat:c.heat>=3,drips:wetness>=80})});
  }
  function rows(view){return [['環境氣溫',view.ambient+'°C'],['角色情境體感',view.felt+'°C · '+view.thermal],['衣物潮濕',Math.round(view.wetness)+'% · '+view.wetLabel],['冷熱舒適度',Math.round(view.comfort)+'%'],['裝備保暖',Math.round(view.warmth)+'%'],['裝備防水',Math.round(view.waterproof*100)+'%'],['裝備防風',Math.round(view.windproof*100)+'%']];}
- return Object.freeze({version:1,gear,protection,conditions,step,advance,snapshot,rows});
+ return Object.freeze({version:2,gear,protection,conditions,step,advance,snapshot,rows});
 })();
