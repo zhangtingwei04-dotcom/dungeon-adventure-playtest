@@ -318,7 +318,7 @@
   returnButton.style.left = '17%';
   returnButton.style.top = '62%';
   const stairsButton=button('樓梯',()=>select('stairs'));stairsButton.className='spot';stairsButton.style.left='65%';stairsButton.style.top='76%';get('targets').append(stairsButton);
-  const reportButton=button('燈火會報到（流程測試）',()=>select('report-office'));reportButton.className='spot';reportButton.style.left='65%';reportButton.style.top='65%';get('targets').append(reportButton);
+  const reportButton=button('燈火會事務所',()=>select('report-office'));reportButton.className='spot';reportButton.style.left='65%';reportButton.style.top='65%';get('targets').append(reportButton);
 
   // Project the full sprite, preserving the common body/lid silhouette.
   // The bottom two corners are fixed; left and right upper corners move independently.
@@ -754,6 +754,7 @@
           ? result.message + (result.minutes ? '（' + result.minutes + '分鐘）' : '')
           : result.reason;
         if(result.ok&&key==='read')selected='report-notice';
+        if(result.ok&&key==='notice-take'&&selected==='report-notice')selected='desk';
         if(result.ok&&key==='look'){observingWindow=true;editor.open=false;}
         if (result.ok && (['leave','return','downstairs'].includes(key))) selected = null;
         render();
