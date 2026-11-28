@@ -53,11 +53,20 @@ window.DungeonCharacterEnvironmentV1=(function(){
   }
   return actor.weatherExposure={version:3,minute:now,...value,scene:actor.scene,indoor:Boolean(indoor),protection:p,microControls:{...controls}};
  }
+ // Shared reaction rules: environmental effects never replace HP, sleep or illness.
+ function reactions(c,wetness,indoor){
+  return Object.freeze({
+   shiver:c.cold>=5,shiverLevel:c.cold>=15?2:c.cold>=5?1:0,
+   breathMist:c.ambient<=3,
+   sweat:c.heat>=3,sweatLevel:c.heat>=9?2:c.heat>=3?1:0,
+   drips:wetness>=80,wetLevel:wetness>=80?3:wetness>=35?2:wetness>=10?1:0
+  });
+ }
  function snapshot(actor,weather={},indoor=false){
   const p=protection(actor.equipmentV1),old=actor.weatherExposure||{},wetness=clamp(num(old.wetness),0,100),comfort=clamp(num(old.comfort,100),0,100),c=conditions(weather,p,wetness,indoor);
   const thermal=c.cold>=15?'極冷':c.cold>=5?'寒冷':c.heat>=9?'酷熱':c.heat>=3?'炎熱':'舒適';
-  return Object.freeze({...p,...c,wetness,comfort,thermal,wetLabel:wetness>=80?'濕透':wetness>=35?'潮濕':wetness>=10?'微濕':'乾燥',effects:Object.freeze({shiver:c.cold>=5,breathMist:!indoor&&c.ambient<=3,sweat:c.heat>=3,drips:wetness>=80})});
+  return Object.freeze({...p,...c,wetness,comfort,thermal,wetLabel:wetness>=80?'濕透':wetness>=35?'潮濕':wetness>=10?'微濕':'乾燥',effects:reactions(c,wetness,indoor)});
  }
  function rows(view){return [['環境氣溫',view.ambient+'°C'],['環境濕度',Math.round(view.humidity)+'%'],['通風程度',view.ventilation>=.65?'良好':view.ventilation>=.28?'一般':'較弱'],['角色情境體感',view.felt+'°C · '+view.thermal],['衣物潮濕',Math.round(view.wetness)+'% · '+view.wetLabel],['冷熱舒適度',Math.round(view.comfort)+'%'],['裝備保暖',Math.round(view.warmth)+'%'],['裝備防水',Math.round(view.waterproof*100)+'%'],['裝備防風',Math.round(view.windproof*100)+'%']];}
- return Object.freeze({version:3,gear,protection,conditions,step,advance,snapshot,rows});
+ return Object.freeze({version:4,gear,protection,conditions,step,advance,snapshot,rows,reactions});
 })();
