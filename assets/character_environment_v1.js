@@ -15,8 +15,8 @@ window.DungeonCharacterEnvironmentV1=(function(){
   starter_gloves:Object.freeze({warmth:5,waterproof:.15,windproof:.24,breathability:.45,dryRate:.65})
  });
  const slots=['head','chest','legs','feet','outer','hands','neck'];
- function protection(equipment={}){
-  const items=slots.map(k=>gear[equipment?.[k]]).filter(Boolean);
+ function protection(equipment={},clothes=null){
+  const items=slots.map(k=>{const id=equipment?.[k],g=gear[id];if(!g)return null;const wet=clamp(num(clothes?.items?.[id]?.wetness),0,100);return {...g,warmth:g.warmth*(1-wet*.004)};}).filter(Boolean);
   return {warmth:clamp(8+items.reduce((s,g)=>s+g.warmth,0),0,100),
    waterproof:clamp(1-items.reduce((s,g)=>s*(1-g.waterproof*.65),1),0,.95),
    windproof:clamp(1-items.reduce((s,g)=>s*(1-g.windproof*.65),1),0,.95),
@@ -40,7 +40,12 @@ window.DungeonCharacterEnvironmentV1=(function(){
   return {wetness,comfort};
  }
  function advance(actor,indoor,weatherAt,event=null,controls={}){
-  const now=Math.max(0,Math.floor(num(actor.worldMinutes))),old=actor.weatherExposure,p=protection(actor.equipmentV1);
+  const now=Math.max(0,Math.floor(num(actor.worldMinutes))),old=actor.weatherExposure,clothing=window.DungeonClothingStateV1;
+  const clothes=clothing?.normalize(actor,gear),positions=clothing?.locations(actor,gear)||{};
+  const p=protection(actor.equipmentV1,clothes);
+  const previousPositions=old?.clothingLocations||positions;
+  const roomControls=old?.roomControls||window.DungeonWeatherV1?.microControls(actor,'rental-room')||{};
+  const wardrobeOpen=old?.wardrobeOpen??(actor.flags?.furnitureOpen?.wardrobe===true);
   let value={wetness:clamp(num(old?.wetness),0,100),comfort:clamp(num(old?.comfort,100),0,100)};
   const previousScene=event?.fromScene||old?.scene||actor.scene;
   const previousIndoor=event?Boolean(indoor):Boolean(old?.indoor??indoor);
@@ -49,9 +54,20 @@ window.DungeonCharacterEnvironmentV1=(function(){
   const previous=old?.protection||p;
   while(start<now){
    const end=Math.min(now,(Math.floor(start/30)+1)*30);
-   value=step(value,weatherAt(actor.seed,start,previousScene,old?.microControls||controls),end-start,previous,previousIndoor);start=end;
+   const local=weatherAt(actor.seed,start,previousScene,old?.microControls||controls);
+   if(clothes){
+    const room=actor.storageV1?weatherAt(actor.seed,start,'rental-room',roomControls):local;
+    const before=clothing.average(clothes.items,previousPositions);
+    const c=conditions(local,previous,before,previousIndoor);
+    clothing.advance(clothes,previousPositions,gear,local,room,end-start,{wardrobeOpen,heat:c.heat});
+    const wetness=clothing.average(clothes.items,previousPositions);
+    const stress=c.cold*.026+c.heat*.030+wetness*.0014;
+    value={wetness,comfort:clamp(value.comfort+(end-start)*(stress>.035?-stress:previousIndoor?.42:.22),0,100)};
+   }else value=step(value,local,end-start,previous,previousIndoor);
+   start=end;
   }
-  return actor.weatherExposure={version:3,minute:now,...value,scene:actor.scene,indoor:Boolean(indoor),protection:p,microControls:{...controls}};
+  if(clothes){actor.clothingV1=clothes;value.wetness=clothing.average(clothes.items,positions);}
+  return actor.weatherExposure={version:4,minute:now,...value,scene:actor.scene,indoor:Boolean(indoor),protection:protection(actor.equipmentV1,clothes),microControls:{...controls},clothingLocations:positions,roomControls:window.DungeonWeatherV1?.microControls(actor,'rental-room')||{},wardrobeOpen:actor.flags?.furnitureOpen?.wardrobe===true};
  }
  // Shared reaction rules: environmental effects never replace HP, sleep or illness.
  function reactions(c,wetness,indoor){
@@ -63,10 +79,12 @@ window.DungeonCharacterEnvironmentV1=(function(){
   });
  }
  function snapshot(actor,weather={},indoor=false){
-  const p=protection(actor.equipmentV1),old=actor.weatherExposure||{},wetness=clamp(num(old.wetness),0,100),comfort=clamp(num(old.comfort,100),0,100),c=conditions(weather,p,wetness,indoor);
+  const clothing=window.DungeonClothingStateV1,clothes=clothing?.normalize(actor,gear),pos=clothing?.locations(actor,gear)||{};
+  const p=protection(actor.equipmentV1,clothes),old=actor.weatherExposure||{},wetness=clothes?clothing.average(clothes.items,pos):clamp(num(old.wetness),0,100),comfort=clamp(num(old.comfort,100),0,100),c=conditions(weather,p,wetness,indoor);
+  const maxWet=clothes?clothing.maxWet(clothes.items,pos):wetness;
   const thermal=c.cold>=15?'極冷':c.cold>=5?'寒冷':c.heat>=9?'酷熱':c.heat>=3?'炎熱':'舒適';
-  return Object.freeze({...p,...c,wetness,comfort,thermal,wetLabel:wetness>=80?'濕透':wetness>=35?'潮濕':wetness>=10?'微濕':'乾燥',effects:reactions(c,wetness,indoor)});
+  return Object.freeze({...p,...c,wetness,comfort,thermal,wetLabel:wetness>=80?'濕透':wetness>=35?'潮濕':wetness>=10?'微濕':'乾燥',effects:reactions(c,maxWet,indoor)});
  }
  function rows(view){return [['環境氣溫',view.ambient+'°C'],['環境濕度',Math.round(view.humidity)+'%'],['通風程度',view.ventilation>=.65?'良好':view.ventilation>=.28?'一般':'較弱'],['角色情境體感',view.felt+'°C · '+view.thermal],['衣物潮濕',Math.round(view.wetness)+'% · '+view.wetLabel],['冷熱舒適度',Math.round(view.comfort)+'%'],['裝備保暖',Math.round(view.warmth)+'%'],['裝備防水',Math.round(view.waterproof*100)+'%'],['裝備防風',Math.round(view.windproof*100)+'%']];}
- return Object.freeze({version:4,gear,protection,conditions,step,advance,snapshot,rows,reactions});
+ return Object.freeze({version:5,gear,protection,conditions,step,advance,snapshot,rows,reactions});
 })();
