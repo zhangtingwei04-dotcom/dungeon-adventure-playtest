@@ -57,7 +57,11 @@ window.DungeonWeatherV1=(function(){
   guild:{rain:.95,snow:.85,wind:.72,dry:1.1,drain:1.55,melt:1.15},
   home:{rain:.95,snow:.85,wind:.72,dry:1.1,drain:1.55,melt:1.15}
  }).map(([id,p])=>[id,Object.freeze({...BASE,...p})])));
- const profileFor=id=>profiles[id]||BASE;
+ const cityScenes=new Set(['rental-room','rental-corridor','rental-street']);
+ const indoorScenes=new Set(['inn','lobby','guild','home','rental-room','rental-corridor']);
+ const isIndoor=id=>indoorScenes.has(id);
+ const profileFor=id=>profiles[cityScenes.has(id)?'home':id]||BASE;
+ const seedFor=actor=>actor?.seed??(cityScenes.has(actor?.scene)?20261129:'world');
  const histories=new Map(),environmentHistory=new WeakMap();
  function snowStep(cover,kind,temp,minutes){
   const hours=Math.max(0,minutes)/60;
@@ -264,10 +268,52 @@ window.DungeonWeatherV1=(function(){
   }
   g.restore();
  }
+  function ambient(worldMinutes, kind) {
+    const hour = ((worldMinutes % 1440 + 1440) % 1440) / 60;
+    const keys = [
+      [0, .025, [55,65,84]], [5, .025, [55,65,84]],
+      [6, .12, [156,126,103]], [8, .25, [235,207,163]],
+      [12, .32, [244,225,188]], [16, .26, [236,207,160]],
+      [18, .14, [194,132,89]], [19, .05, [91,99,126]],
+      [21, .025, [55,65,84]], [24, .025, [55,65,84]]
+    ];
+    let i=1;while(i<keys.length-1&&hour>keys[i][0])i++;
+    const a=keys[i-1],b=keys[i],t=(hour-a[0])/(b[0]-a[0]);
+    const factor=({clear:1,cloudy:.65,fog:.58,drizzle:.52,rain:.43,storm:.27,snow:.72,blizzard:.4})[kind]??.65;
+    const strength=(a[1]+(b[1]-a[1])*t)*factor;
+    const color=a[2].map((v,j)=>Math.round((v+(b[2][j]-v)*t)*(.52+.48*factor)));
+    const daylight=Math.max(0,Math.min(1,((a[1]+(b[1]-a[1])*t)-.025)/.295));
+    return {strength,color,edge:color.map(v=>Math.round(v*.46)),
+      outsideBrightness:.10+.98*Math.sqrt(daylight)*factor,
+      outsideOpacity:1,
+      outsideSaturation:.40+.55*Math.sqrt(daylight),
+      outsideBlur:kind==='fog'||kind==='blizzard'?.65:kind==='storm'||kind==='rain'?.2:0
+    };
+  }
+ // Authoritative physical sample is separate from visual-only overrides.
+ function environmentAt(seed,minutes,scene){
+  const actual=at(seed,minutes,scene),indoor=isIndoor(scene);
+  const temperature=indoor?Math.round((scene==='rental-corridor'?18:20)+(actual.temperature-20)*(scene==='rental-corridor'?.32:.18)):actual.temperature;
+  const local=indoor?{...actual,indoor:true,temperature,wind:0,rain:0,snow:0}:{...actual,indoor:false};
+  return {actual,local,indoor,light:ambient(minutes,actual.kind)};
+ }
+ function visualAt(seed,minutes,scene,options={}){
+  const sample=environmentAt(seed,minutes,scene),actual=sample.actual,p=profileFor(scene),kind=options.kind;
+  const visible={...actual};
+  if(kind&&kinds[kind]){
+   const k=kinds[kind],c=climate(seed,minutes,kind);
+   Object.assign(visible,{snow:0,overcast:0},k,c,{kind,temperature:(kind==='blizzard'?-6:kind==='snow'?-2:Math.max(6,c.temperature))+p.temp,wind:k.wind*p.wind,rain:k.rain*p.rain,snow:(k.snow||0)*p.snow,windDir:-1});
+  }
+  if(Number.isFinite(options.wind))visible.wind=clamp(options.wind,0,1);
+  if(Number.isFinite(options.windDir))visible.windDir=clamp(options.windDir,-1,1);
+  const lightMinute=Number.isFinite(options.lightMinute)?options.lightMinute:minutes;
+  const light=ambient(lightMinute,visible.kind);
+  return {...sample,visible,light};
+ }
  // Compatibility entry point only; character environment owns all character exposure rules.
- function exposure(s,indoor){
+ function exposure(s,indoor,event){
   const core=window.DungeonCharacterEnvironmentV1;
-  return core?core.advance(s,indoor,at):s.weatherExposure;
+  return core?core.advance(s,indoor,(seed,minute,scene)=>environmentAt(seed??seedFor(s),minute,scene).local,event):s.weatherExposure;
  }
  // Existing fixed scenery is not subject to spawning rules. Future species may opt into snow.
  function plantSpawnAllowed(weather,plant={}){
@@ -295,5 +341,5 @@ window.DungeonWeatherV1=(function(){
   if(type==='rain')return kind==='beetle'||kind==='rabbit';
   if(type==='drizzle')return kind!=='butterfly';return true;
  }
- return {kinds,at,profiles,profileFor,bind,set,draw,drawGround,puddleLevel,season,climate,exposure,activity,wildlifeWindMode,unlockAudio,snowVelocity,snowStep,environmentStep,plantSpawnAllowed,windAt,windLevel,windLabel,gustAt,windVisual,waterFreezeStep,waterIceLabel,environment:()=>({...shown,behaviorWind:windOverride??target.wind??0})};
+ return {kinds,at,profiles,profileFor,isIndoor,seedFor,ambient,environmentAt,visualAt,bind,set,draw,drawGround,puddleLevel,season,climate,exposure,activity,wildlifeWindMode,unlockAudio,snowVelocity,snowStep,environmentStep,plantSpawnAllowed,windAt,windLevel,windLabel,gustAt,windVisual,waterFreezeStep,waterIceLabel,environment:()=>({...shown,behaviorWind:windOverride??target.wind??0})};
 })();
