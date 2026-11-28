@@ -83,6 +83,14 @@
     if(slot.status==='unavailable')saveBlocked=true;
     if(newRun){params.delete('start');history.replaceState(null,'',location.pathname+'?'+params.toString()+location.hash);}
   }
+  // Independent playtest owns time; embedded scene snapshots never advance exposure or save.
+  if(!sceneOnly){
+    game.seed=weather.seedFor(game);
+    const engine=window.DungeonEngineV1;
+    engine.register({id:'world.environment',version:'1.0',requires:['engine.time']});
+    engine.onTime('world.environment',(actor,event)=>weather.exposure(actor,weather.isIndoor(event.fromScene),event));
+    weather.exposure(game,weather.isIndoor(game.scene));
+  }
   function saveCampaign(){
     if(!campaignMode||saveBlocked)return;
     try{saveStatus.textContent=campaign.write(localStorage,game)?'城鎮進度已儲存':'無法儲存城鎮進度';}
@@ -660,6 +668,7 @@
   }
 
   function render() {
+    if(!sceneOnly)weather.exposure(game,weather.isIndoor(game.scene));
     saveCampaign();
     const room = game.scene === 'rental-room';
     if(!room||(!curtainAnimating&&city.curtainState(game)==='closed'))observingWindow=false;
