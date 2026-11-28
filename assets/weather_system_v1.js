@@ -291,6 +291,13 @@ window.DungeonWeatherV1=(function(){
     };
   }
  // Authoritative physical sample is separate from visual-only overrides.
+ // Adapt the same natural-light sample to previously authored forest art.
+ // A restrained minimum preserves readability; room rendering uses physical brightness directly.
+ function sceneFilter(light){
+  const level=clamp((light.outsideBrightness-.10)/.98,0,1);
+  const brightness=.62+.38*level,saturation=.65+.35*clamp((light.outsideSaturation-.40)/.55,0,1);
+  return 'brightness('+brightness.toFixed(3)+') saturate('+saturation.toFixed(3)+')';
+ }
  function environmentAt(seed,minutes,scene){
   const actual=at(seed,minutes,scene),indoor=isIndoor(scene);
   const temperature=indoor?Math.round((scene==='rental-corridor'?18:20)+(actual.temperature-20)*(scene==='rental-corridor'?.32:.18)):actual.temperature;
@@ -341,5 +348,5 @@ window.DungeonWeatherV1=(function(){
   if(type==='rain')return kind==='beetle'||kind==='rabbit';
   if(type==='drizzle')return kind!=='butterfly';return true;
  }
- return {kinds,at,profiles,profileFor,isIndoor,seedFor,ambient,environmentAt,visualAt,bind,set,draw,drawGround,puddleLevel,season,climate,exposure,activity,wildlifeWindMode,unlockAudio,snowVelocity,snowStep,environmentStep,plantSpawnAllowed,windAt,windLevel,windLabel,gustAt,windVisual,waterFreezeStep,waterIceLabel,environment:()=>({...shown,behaviorWind:windOverride??target.wind??0})};
+ return {kinds,at,profiles,profileFor,isIndoor,seedFor,ambient,sceneFilter,environmentAt,visualAt,bind,set,draw,drawGround,puddleLevel,season,climate,exposure,activity,wildlifeWindMode,unlockAudio,snowVelocity,snowStep,environmentStep,plantSpawnAllowed,windAt,windLevel,windLabel,gustAt,windVisual,waterFreezeStep,waterIceLabel,environment:()=>({...shown,behaviorWind:windOverride??target.wind??0})};
 })();
