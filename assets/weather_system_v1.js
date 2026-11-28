@@ -298,11 +298,45 @@ window.DungeonWeatherV1=(function(){
   const brightness=.62+.38*level,saturation=.65+.35*clamp((light.outsideSaturation-.40)/.55,0,1);
   return 'brightness('+brightness.toFixed(3)+') saturate('+saturation.toFixed(3)+')';
  }
- function environmentAt(seed,minutes,scene){
-  const actual=at(seed,minutes,scene),indoor=isIndoor(scene);
-  const temperature=indoor?Math.round((scene==='rental-corridor'?18:20)+(actual.temperature-20)*(scene==='rental-corridor'?.32:.18)):actual.temperature;
-  const local=indoor?{...actual,indoor:true,temperature,wind:0,rain:0,snow:0}:{...actual,indoor:false};
-  return {actual,local,indoor,light:ambient(minutes,actual.kind)};
+ // Microclimate profiles: tunable gameplay estimates, not a building physics solver.
+ const microProfiles=Object.freeze(Object.fromEntries(Object.entries({
+  'rental-room':{mass:.72,buffer:.32,ventilation:.12,humidity:54,solar:1.5},
+  'rental-corridor':{mass:.48,buffer:.16,ventilation:.32,humidity:58,solar:.55},
+  'inn':{mass:.68,buffer:.30,ventilation:.16,humidity:54,solar:.8},
+  'lobby':{mass:.53,buffer:.23,ventilation:.26,humidity:56,solar:.6},
+  'guild':{mass:.75,buffer:.30,ventilation:.18,humidity:53,solar:.6},
+  'home':{mass:.65,buffer:.30,ventilation:.15,humidity:54,solar:1.0}
+ }).map(([id,p])=>[id,Object.freeze(p)])));
+ const heatKinds=Object.freeze({oilLamp:.14,deskLamp:.08,fireplace:4,magicHeat:5});
+ const humidityAt=w=>clamp(45+(w.rain||0)*35+(w.fog||0)*60+(w.wet||0)*12-(w.temperature>25?5:0),25,99);
+ // These are physical controls, never read from a visual preview. The existing
+ // furniture flag "window" means CURTAIN, not an open window.
+ function microControls(actor={},scene=actor.scene){
+  const furniture=actor.flags?.furnitureOpen||{},extra=actor.flags?.microclimate?.[scene]||{};
+  const room=scene==='rental-room';
+  const curtain=room?(['open','half','closed'].includes(actor.flags?.curtainState)?actor.flags.curtainState:furniture.window?'open':'closed'):'half';
+  return {curtain,doorOpen:room&&furniture.door===true,windowOpen:extra.windowOpen===true,
+   oilLamp:room&&furniture.lamp===true,deskLamp:room&&furniture['desk-lamp']===true,
+   fireplace:extra.fireplace===true,magicHeat:extra.magicHeat===true};
+ }
+ function localClimate(actual,earlier,light,scene,controls={}){
+  const p=microProfiles[scene],outsideHumidity=humidityAt(actual);
+  if(!p)return {...actual,indoor:false,humidity:Math.round(outsideHumidity),ventilation:1,draft:actual.wind||0,heatGain:0};
+  const ventilation=clamp(p.ventilation+(controls.doorOpen?.30:0)+(controls.windowOpen?.55:0),0,1);
+  const lag=actual.temperature*(1-p.mass)+earlier.temperature*p.mass;
+  const base=lag+(19-lag)*p.buffer;
+  const solar=(light.outsideBrightness-.1)/.98*p.solar*({open:1,half:.5,closed:.16}[controls.curtain]??.5);
+  const heatGain=Object.entries(heatKinds).reduce((sum,[id,n])=>sum+(controls[id]===true?n:0),0);
+  const temperature=Math.round((base+(actual.temperature-base)*ventilation*.55+solar+heatGain*(1-ventilation*.4))*10)/10;
+  const humidity=Math.round(clamp(p.humidity+(outsideHumidity-p.humidity)*(.25+ventilation*.65)-heatGain*1.6,25,96));
+  const draft=clamp((actual.wind||0)*ventilation*(controls.windowOpen?.7:controls.doorOpen?.35:.08),0,1);
+  return {...actual,indoor:true,temperature,humidity,ventilation,draft,heatGain,wind:draft,rain:0,snow:0};
+ }
+ function environmentAt(seed,minutes,scene,controls={}){
+  const actual=at(seed,minutes,scene),indoor=isIndoor(scene),light=ambient(minutes,actual.kind);
+  const earlier=indoor?at(seed,Math.max(0,minutes-120),scene):actual;
+  const local=localClimate(actual,earlier,light,scene,controls);
+  return {actual,local,indoor,light};
  }
  function visualAt(seed,minutes,scene,options={}){
   const sample=environmentAt(seed,minutes,scene),actual=sample.actual,p=profileFor(scene),kind=options.kind;
@@ -320,7 +354,7 @@ window.DungeonWeatherV1=(function(){
  // Compatibility entry point only; character environment owns all character exposure rules.
  function exposure(s,indoor,event){
   const core=window.DungeonCharacterEnvironmentV1;
-  return core?core.advance(s,indoor,(seed,minute,scene)=>environmentAt(seed??seedFor(s),minute,scene).local,event):s.weatherExposure;
+  return core?core.advance(s,indoor,(seed,minute,scene,controls)=>environmentAt(seed??seedFor(s),minute,scene,controls).local,event,microControls(s)):s.weatherExposure;
  }
  // Existing fixed scenery is not subject to spawning rules. Future species may opt into snow.
  function plantSpawnAllowed(weather,plant={}){
@@ -348,5 +382,5 @@ window.DungeonWeatherV1=(function(){
   if(type==='rain')return kind==='beetle'||kind==='rabbit';
   if(type==='drizzle')return kind!=='butterfly';return true;
  }
- return {kinds,at,profiles,profileFor,isIndoor,seedFor,ambient,sceneFilter,environmentAt,visualAt,bind,set,draw,drawGround,puddleLevel,season,climate,exposure,activity,wildlifeWindMode,unlockAudio,snowVelocity,snowStep,environmentStep,plantSpawnAllowed,windAt,windLevel,windLabel,gustAt,windVisual,waterFreezeStep,waterIceLabel,environment:()=>({...shown,behaviorWind:windOverride??target.wind??0})};
+ return {kinds,at,profiles,profileFor,isIndoor,seedFor,ambient,sceneFilter,microProfiles,microControls,localClimate,environmentAt,visualAt,bind,set,draw,drawGround,puddleLevel,season,climate,exposure,activity,wildlifeWindMode,unlockAudio,snowVelocity,snowStep,environmentStep,plantSpawnAllowed,windAt,windLevel,windLabel,gustAt,windVisual,waterFreezeStep,waterIceLabel,environment:()=>({...shown,behaviorWind:windOverride??target.wind??0})};
 })();
