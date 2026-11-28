@@ -4596,8 +4596,8 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <script src="./assets/engine_foundation_v1.js?v=1"></script>
 <script src="./assets/engine_events_save_v1.js?v=1.5-journal-time"></script>
 <script src="./assets/scene_presence_v1.js?v=1"></script>
-<script src="./assets/character_environment_v1.js?v=1.1"></script>
-<script src="./assets/weather_system_v1.js?v=25-local-environment"></script>
+<script src="./assets/character_environment_v1.js?v=2"></script>
+<script src="./assets/weather_system_v1.js?v=26-environment"></script>
 <script src="./assets/trail_forest_v1.js"></script>
 <script src="./assets/scene_objects_v1.js?v=20261125-winter"></script>
 <script src="./assets/protagonist_portrait_v1.js?v=f50854a6"></script>
@@ -4674,7 +4674,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <script src="./assets/monsters/moss_beast_live_v3.js?v=2"></script>
 <script src="./assets/encounter_motion_v1.js?v=4-body-scale"></script>
 <script src="./assets/battle_playtest_v1.js?v=encounter-motion-v1"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=16"></script><script src="./assets/interior_furniture_v1.js?v=20"></script><script src="./assets/city_campaign_save_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=2"></script><script src="./assets/city_transitions_v1.js?v=1"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=17"></script><script src="./assets/interior_furniture_v1.js?v=20"></script><script src="./assets/city_campaign_save_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=2"></script><script src="./assets/city_transitions_v1.js?v=1"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -4780,7 +4780,7 @@ const ROUTE_TIMES=[
 ];
 function gameTime(minutes){return window.DungeonGameTimeV1.format(minutes);}
 const PERIOD_NAMES=Object.freeze({dawn:'清晨',day:'白天',dusk:'黃昏',night:'夜晚'});
-const INDOOR_SCENES=new Set(['inn','lobby','guild','home','rental-room','rental-corridor']);
+const INDOOR_SCENES={has:scene=>window.DungeonWeatherV1.isIndoor(scene)};
 function periodForMinutes(minutes){return window.DungeonGameTimeV1.parts(minutes).period;}
 function atmosphereSubtitle(scene,period){
  const alt={
@@ -4804,14 +4804,12 @@ let currentWeather=null;
 function characterEnvironmentView(){
  const core=window.DungeonCharacterEnvironmentV1,weather=window.DungeonWeatherV1;
  if(!core||!weather)return null;
- return core.snapshot(s,weather.at(s.seed,s.worldMinutes,s.scene),INDOOR_SCENES.has(s.scene));
+ const env=weather.environmentAt(weather.seedFor(s),s.worldMinutes,s.scene);return core.snapshot(s,env.local,env.indoor);
 }
 function syncWeather(){
  const engine=window.DungeonWeatherV1;if(!engine)return;
- const actual=engine.at(s.seed,s.worldMinutes,s.scene);
- currentWeather=previewWeather?{...actual,kind:previewWeather}:actual;
- if(previewWeather){const k=engine.kinds[previewWeather],climate=engine.climate(s.seed,s.worldMinutes,previewWeather),p=engine.profileFor(s.scene);Object.assign(currentWeather,k,climate,{kind:previewWeather,temperature:(previewWeather==='blizzard'?-6:previewWeather==='snow'?-2:Math.max(6,climate.temperature))+p.temp,wind:k.wind*p.wind,rain:k.rain*p.rain,snow:(k.snow||0)*p.snow,windDir:-1});}
- if(previewWind!==null)currentWeather.wind=previewWind/5;if(previewWindDir!==null)currentWeather.windDir=previewWindDir;
+ const visual=engine.visualAt(engine.seedFor(s),s.worldMinutes,s.scene,{kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:({dawn:420,day:720,dusk:1080,night:0})[previewPeriod]});
+ currentWeather=visual.visible;
  const indoor=INDOOR_SCENES.has(s.scene);const app=$('app');app.dataset.weather=currentWeather.kind;
  engine.exposure(s,indoor);app.style.setProperty('--weather-wind',String(currentWeather.wind));const windMotion=engine.windVisual(currentWeather.wind,currentWeather.windDir??1);app.style.setProperty('--weather-wind-angle',windMotion.angle.toFixed(2)+'deg');app.style.setProperty('--weather-wind-duration',windMotion.duration.toFixed(2)+'s');app.style.setProperty('--weather-wind-lean',windMotion.lean.toFixed(3));
  const label=indoor?'室內 · 外面'+currentWeather.name:currentWeather.name;
@@ -7183,10 +7181,11 @@ function runSceneAction(fn){
   if(text)inspectInScene(text,[{label:'繼續',fn:()=>{}}]);
  });
 }
+function cityEnvironmentPreview(){return {kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:({dawn:420,day:720,dusk:1080,night:0})[previewPeriod]};}
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=87';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
- try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(s,cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound});}catch(error){console.warn('City scene update',error);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=88';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(s,cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 function cityDiscover(){
  const found=cityInvest.discover(s,cityCore,window.DungeonGameTimeV1,window.DungeonEventsV1);
@@ -7201,7 +7200,7 @@ function cityObject(id){
 function cityWait(ms){return new Promise(resolve=>setTimeout(resolve,matchMedia('(prefers-reduced-motion: reduce)').matches?0:ms));}
 function cityUnlockAudio(){if(!s.sound)return;try{cityFrame?.contentWindow?.DungeonCitySceneRendererV1?.unlockAudio();}catch{}}
 function cityVisual(state,message){
- try{cityFrame?.contentWindow?.DungeonCitySceneRendererV1?.update(state,false,{sound:!!s.sound});}catch{}
+ try{cityFrame?.contentWindow?.DungeonCitySceneRendererV1?.update(state,false,{sound:!!s.sound,preview:cityEnvironmentPreview()});}catch{}
  $('sceneDialogueText').textContent=message;
 }
 function cityLock(locked){cityBusy=locked;$('app').inert=locked;}
@@ -7692,8 +7691,9 @@ normalizeGameTime();normalizeRecovery();normalizeForestRare();normalizeBeetleCar
  const definitions=[
  ['engine.render-resources','1.1.0',['engine.registry'],'DungeonRenderResourcesV1'],
  ['engine.render-shared-frames','1.0.0',['engine.render-resources'],null],
- ['character.environment','1.1',['engine.time'],'DungeonCharacterEnvironmentV1'],
- ['world.weather','25',['engine.time','character.environment'],'DungeonWeatherV1'],
+ ['character.environment','2.0',['engine.time'],'DungeonCharacterEnvironmentV1'],
+ ['world.weather','26',['engine.time','character.environment'],'DungeonWeatherV1'],
+ ['world.environment','1.0',['world.weather','character.environment'],'DungeonWeatherV1'],
  ['world.spatial','3',['engine.registry'],'DungeonSpatialMotion'],
  ['world.scene-environment','17',['world.spatial','world.weather'],'DungeonSceneEnvironmentV1'],
  ['world.winter-surfaces','8',['world.weather'],'DungeonWinterV1'],
@@ -7709,7 +7709,7 @@ normalizeGameTime();normalizeRecovery();normalizeForestRare();normalizeBeetleCar
  ['world.beetle-care','1',['engine.time'],null]
  ];
  for(const [id,version,requires,key] of definitions)engine.register({id,version,requires,available:()=>id==='engine.render-shared-frames'?typeof window.DungeonRenderResourcesV1?.sharedFrames==='function':key?!!window[key]:true});
- engine.onTime('world.weather',(actor,event)=>window.DungeonWeatherV1.exposure(actor,INDOOR_SCENES.has(event.fromScene)));
+ engine.onTime('world.weather',(actor,event)=>window.DungeonWeatherV1.exposure(actor,INDOOR_SCENES.has(event.fromScene),event));
  engine.onTime('world.beetle-care',(actor,event)=>{if(actor===s&&event.daysCrossed>0)tickBeetleCare(false);});
  engine.onTime('engine.events',(actor,event)=>window.DungeonEventsV1.emit('time.advanced',actor,event));
  window.DungeonEventsV1.on('travel.recorded','ui.travel-feed',(actor)=>{if(actor===s){save();renderFeed();}});
@@ -7784,7 +7784,7 @@ function renderFeed(){
 }
 const addUnique=(arr,value)=>{if(!arr.includes(value))arr.push(value);};
 function save(){
- if(CITY_NATIVE){let ok=false;try{ok=!citySaveBlocked&&citySlot.write(localStorage,s);}catch{}const notice=$('saveFaultNotice');if(notice)notice.hidden=ok;return ok;}
+ if(CITY_NATIVE){let ok=false;try{window.DungeonWeatherV1.exposure(s,INDOOR_SCENES.has(s.scene));ok=!citySaveBlocked&&citySlot.write(localStorage,s);}catch{}const notice=$('saveFaultNotice');if(notice)notice.hidden=ok;return ok;}
  const faults=window.DungeonRuntimeFaultsV1,notice=$('saveFaultNotice');
  let ok=false;
  try{window.DungeonWeatherV1?.exposure(s,INDOOR_SCENES.has(s.scene));ok=window.DungeonSaveV1.write(localStorage,KEY,s,names)===true;}
