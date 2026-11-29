@@ -55,7 +55,7 @@
  }
  const wornNames=a=>wardrobeItems.filter(item=>itemLocation(a,item.id)===storage.equip(item)).map(item=>item.name);
  // Sleep uses registered equipment IDs and their existing home locations.
- const autoDressOnWake=a=>a.flags?.autoDressOnWake===true;
+ const autoDressOnWake=a=>a.flags?.autoDressOnWake!==false;
  const sleepPending=a=>(a.flags?.sleepOutfitV1||[]).map(itemById).filter(item=>item&&itemLocation(a,item.id)!==storage.equip(item));
  const sleepBagsPending=a=>(a.flags?.sleepBagsV1||[]).map(id=>bagById(a,id)).filter(b=>b&&['bed','sleep'].includes(b.location));
  const hasSleepPending=a=>sleepPending(a).length>0||sleepBagsPending(a).length>0;
