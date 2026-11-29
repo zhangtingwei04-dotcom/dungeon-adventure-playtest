@@ -17,6 +17,8 @@
   const lighting=window.DungeonLightingV1;
   const doorMotion=window.DungeonDoorMotionV1;
   const lightPreview=get('lightingPreview');
+  const previewTimes=Object.fromEntries(time.periods.map(p=>[p.id,p.preview]));
+  lightPreview.replaceChildren(new Option('遊戲時間','auto'),...time.periods.map(p=>new Option(p.label+' '+String(Math.floor(p.preview/60)).padStart(2,'0')+':'+String(p.preview%60).padStart(2,'0'),p.id)));
   const corridorPreview=get('corridorLightingPreview');
   const otherDoorLightPreview=get('otherDoorLightPreview');
   const lightCanvas=get('roomLighting');
@@ -665,7 +667,7 @@
   function renderWeather() {
     const room = game.scene === 'rental-room';
     const preview = parentPreview?.kind||weatherPicker.value;
-    const previewMinute=parentPreview?.lightMinute??{morning:420,noon:720,evening:1080,night:0}[lightPreview.value];
+    const previewMinute=parentPreview?.lightMinute??previewTimes[lightPreview.value];
     const outside = exterior.sample(weather, game.worldMinutes, preview,game,{lightMinute:previewMinute,wind:parentPreview?.wind,windDir:parentPreview?.windDir});
     const {actual, visible,light} = outside;
     const portal=corridorLighting(light,previewMinute??game.worldMinutes);
@@ -679,6 +681,11 @@
     const clearLight=exterior.ambient(previewMinute??game.worldMinutes,'clear');
     const roomLook=exterior.windowAppearance(clearLight,visible,previewMinute??game.worldMinutes);
     windowShade.style.opacity=String(roomLook.shade);
+    const minute=previewMinute??game.worldMinutes;
+    const t=((minute%1440)+1440)%1440;
+    const dayTint=t>=300&&t<420||t>=960&&t<1140;
+    const shadeColor=clearLight.color.map(c=>Math.round(c*(dayTint?.48:.27)));
+    windowShade.querySelector('path').setAttribute('fill','rgb('+shadeColor.join(',')+')');
     furniture.get('window').style.setProperty('--window-glass-opacity',String(roomLook.glassOpacity));
     const windowObject = furniture.get('window');
     windowObject.dataset.weather = visible.kind;
@@ -1092,7 +1099,7 @@
     // inventory or report widgets for every embedded frame update.
     if(sceneOnly){if(room)renderFurniture();renderWeather();return;}
     editor.hidden = !room||observingWindow;
-    get('clock').textContent = time.format(game.worldMinutes);
+    get('clock').textContent = time.format(game.worldMinutes)+'・'+time.parts(game.worldMinutes).periodLabel;
     const corridor=game.scene==='rental-corridor';
     get('place').textContent = room ? '城鎮出租屋' : corridor?'二樓公共走廊':'城鎮街道';
     get('description').textContent = observingWindow?'住宅區・二樓窗前觀景':room ? '住宅區・二樓私人房間' : corridor?'住宅區・二樓住宿區':'住宅區・街道';
