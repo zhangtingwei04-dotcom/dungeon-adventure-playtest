@@ -4787,7 +4787,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <!-- Heavy battle visuals load on first encounter or explicit combat test. -->
 <script src="./assets/encounter_motion_v1.js?v=4-body-scale"></script>
 <script src="./assets/battle_playtest_v1.js?v=encounter-motion-v1"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=46-sleep-motion"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=6-sleep-bags"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=5"></script><script src="./assets/city_transitions_v1.js?v=sleep-bags-1"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=47-room-audit"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=6-sleep-bags"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=5"></script><script src="./assets/city_transitions_v1.js?v=sleep-bags-1"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -7390,7 +7390,7 @@ function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind
 let citySleepVisualOverride=null;
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=171';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=172';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -7600,8 +7600,9 @@ function cityAction(id,key){
  if(id==='bed'&&key==='sleep'){
   const actor=s,notice=cityCore.reportStatus(s);
   const end=s.worldMinutes+480;
+  const wake='第 '+(Math.floor(end/1440)+1)+' 日 '+String(Math.floor(end%1440/60)).padStart(2,'0')+':'+String(end%60).padStart(2,'0');
   const warning=!notice.completed&&Math.floor(s.worldMinutes/1440)===0&&s.worldMinutes<660&&end>=660?'\n醒來時可能已超過校方指定的報到時間。':'';
-  cityActionDialogue('準備休息八個小時？睡前會收好衣物及旅行袋。'+warning,[{label:'入睡',fn:()=>{if(s===actor&&s.scene==='rental-room')void citySleep();}},{label:'先不睡',fn:()=>{},secondary:true}]);return;
+  cityActionDialogue('準備休息八個小時？預計於'+wake+'醒來。睡前會收好衣物及旅行袋。'+warning,[{label:'入睡',fn:()=>{if(s===actor&&s.scene==='rental-room')void citySleep();}},{label:'先不睡',fn:()=>{},secondary:true}]);return;
  }
  if(id==='bed'&&key==='sleep-dress'){void citySleepDress();return;}
  if((s.scene==='rental-room'&&id==='door'&&key==='leave')||(s.scene==='rental-corridor'&&id==='return'&&key==='return')){void cityDoor(id,key);return;}
@@ -7731,7 +7732,7 @@ function cityObjectCardData(actor,id,view){
   'desk-lamp':{name:'桌上油燈',status:open?'點亮中':'已熄滅',description:'照亮書桌。',image:icons['desk-lamp']},
   ...Object.fromEntries(cityCore.drawerIds.map(drawer=>[drawer,{name:'書桌'+cityCore.objects.find(o=>o.id===drawer).name,status:cityCore.isOpen(actor,drawer)?'已拉開':'關閉',description:cityCore.isOpen(actor,drawer)?view.text:'書桌右側的收納抽屜。',image:art.desk}])),
   desk:{name:'木製書桌',status:({desk:'通知在桌上',carried:'通知已攜帶',delivered:'通知已交付'})[actor.reportV1.notice],description:view.text,image:art.desk},
-  bed:{name:'木製單人床',status:bedside?bedside.label+' '+cityCore.containerSpace(actor,bedside.id).used+'/'+bedside.capacity+' 格':'床邊無旅行袋',description:view.text,image:art.bed},
+  bed:{name:'木製單人床',status:bedside?bedside.label+' '+cityCore.containerSpace(actor,bedside.id).used+'/'+bedside.capacity+' 格':'床邊無旅行袋',description:view.text+(cityCore.hasSleepPending(actor)?'\n有 '+(cityCore.sleepPending(actor).length+cityCore.sleepBagsPending(actor).length)+' 件睡前裝備尚未取回。':''),image:art.bed},
   'travel-bag':{name:'旅行袋',status:'袋內 '+cityCore.containerSpace(actor,'travel-bag').used+'/'+cityCore.containerSpace(actor,'travel-bag').limit+' 格',description:actor.items.includes('旅行袋')?'目前隨身攜帶。':'目前放在床邊。',image:'assets/interiors/furniture/travel-bag-v1.svg?v=2-original'},
   mirror:{name:'立式鏡子',status:'',description:view.text,image:icons.mirror},
   'wardrobe-items':{name:'衣物管理',status:cityCore.wardrobeContents(actor).length+' 件存於衣櫃',description:view.text,image:art['wardrobe-open']}
