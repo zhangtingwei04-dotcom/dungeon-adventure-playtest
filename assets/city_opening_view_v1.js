@@ -69,6 +69,10 @@
   const sceneOnly=new URLSearchParams(location.search).get('mode')==='scene';
   const furniturePreview = sceneOnly || new URLSearchParams(location.search).get('furniture-audio') === '1';
   const furnitureAudio = furniturePreview ? window.DungeonRoomFurnitureAudioPreview : null;
+  const movementAudio=window.DungeonRoomFurnitureAudioPreview;
+  function playMovement(kind){
+    if(!sceneOnly&&(furniturePreview||campaignMode))void movementAudio?.playMovement(kind);
+  }
   const doorDuration = furniturePreview ? window.DungeonCityTransitionsV1.timing.door : 360;
   if (furniturePreview) {
     document.documentElement.style.setProperty('--room-door-duration', doorDuration + 'ms');
@@ -777,6 +781,7 @@
       await wait(t.pause);
       if(game!==activeGame||game.scene!=='rental-room')return;
       show('走出房間……');
+      playMovement('wood');
       const wardrobeWasOpen=city.isOpen(game,'wardrobe');
       await transitions.passage(get('scene'),get('room'),'98% 72%',()=>{
         result=city.act(game,'door','leave');
@@ -1047,6 +1052,7 @@
       await wait(t.pause);
       if(game!==activeGame||game.scene!=='rental-corridor')return;
       show('走進房間……');
+      playMovement('wood');
       await transitions.passage(get('scene'),get('corridor'),corridorFacing==='window'?'12% 70%':'64% 58%',()=>{
         result=city.act(game,'return','return');
         if(!result.ok)return;
@@ -1208,7 +1214,10 @@
         if(key.startsWith('curtain-')){void changeCurtain(key);return;}
         if(key==='leave'){void leaveThroughDoor();return;}
         if(key==='return'&&game.scene==='rental-corridor'){void returnThroughDoor();return;}
+        const fromScene=game.scene;
         const result = actWithFurnitureAudio(selected, key);
+        if(result.ok&&key==='downstairs'&&fromScene==='rental-corridor'&&game.scene==='rental-street')playMovement('downstairs');
+        if(result.ok&&key==='return'&&fromScene==='rental-street'&&game.scene==='rental-corridor')playMovement('upstairs');
         get('status').textContent = result.ok
           ? result.message + (result.minutes ? '（' + result.minutes + '分鐘）' : '')
           : result.reason;
