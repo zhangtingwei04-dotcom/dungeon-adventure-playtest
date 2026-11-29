@@ -4561,7 +4561,7 @@ html.stage-locked #app #battleSurface .battle-actions button{font-size:17px;min-
 <div class="veil hidden" id="dialogVeil"><section class="panel" role="dialog" aria-modal="true" aria-labelledby="dialogTitle"><div class="panel-head"><div><div class="kicker" id="dialogKicker">發現</div><h2 id="dialogTitle"></h2></div><div id="dialogCharacter" aria-label="目前發言人物"><canvas id="dialogCharacterCanvas" width="48" height="64" aria-hidden="true"></canvas><span id="dialogCharacterName"></span></div><button class="close" id="dialogClose" aria-label="關閉">×</button></div><p id="dialogText"></p><div class="choices" id="dialogChoices"></div></section></div>
 <div class="veil hidden" id="journalVeil"><section class="panel journal" role="dialog" aria-modal="true"><div class="panel-head"><div><div class="kicker">FIELD NOTES</div><h2>旅程日誌</h2></div><button class="close" id="journalClose">×</button></div><div class="journal-tabs" id="journalTabs"></div><div id="journalContent"></div><div class="line"></div><p class="meta">本版本使用瀏覽器本機儲存，並未連接《鱗片與種子》的雲端存檔。可在設定中匯出備份。</p></section></div>
 <div class="veil hidden" id="menuVeil"><section class="panel" role="dialog" aria-modal="true"><div class="panel-head"><div><div class="kicker">OPTIONS</div><h2>探索設定</h2></div><button class="close" id="menuClose">×</button></div><p id="menuStatus">遊戲會自動在本機儲存。</p><div class="choices"><button class="choice" id="battlePlaytestBtn">測試戰鬥</button><button class="choice" id="soundBtn">音效：關閉</button><button class="choice" id="exportBtn">匯出存檔</button><button class="choice" id="importBtn">匯入存檔</button><button class="choice" id="restorePreviousBtn">復原上一份存檔</button><button class="choice" id="exportPreviousBtn">匯出上一份存檔</button><button class="choice" id="restartBtn">重新開始</button></div><button class="choice" type="button" id="engineDiagnosticsBtn">共用核心診斷</button><a class="choice" href="city-opening-playtest.html">城鎮住宅試玩</a><div class="line"></div><div class="phase-preview-heading">光線預覽 · 不修改遊戲時間</div><p class="phase-preview-explain">只預覽場景光線，不會跳過事件或改動存檔。畫面右上角可結束預覽。</p><div class="choices phase-preview-options"><button class="choice" type="button" data-preview-period="dawn">清晨</button><button class="choice" type="button" data-preview-period="day">白天</button><button class="choice" type="button" data-preview-period="dusk">黃昏</button><button class="choice" type="button" data-preview-period="night">夜晚</button></div><div class="line"></div><div class="phase-preview-heading" id="weatherSettingsHeading">天氣預覽 · 不修改存檔</div><p class="phase-preview-explain">可隨時查看場景的天氣效果。降雪預覽約20秒、暴風雪約10秒累積至全雪地；返回自然天氣後依遊戲時間變化。</p><div class="choices phase-preview-options"><button class="choice" type="button" data-preview-weather="clear">晴朗</button><button class="choice" type="button" data-preview-weather="cloudy">陰天</button><button class="choice" type="button" data-preview-weather="fog">薄霧</button><button class="choice" type="button" data-preview-weather="drizzle">細雨</button><button class="choice" type="button" data-preview-weather="rain">降雨</button><button class="choice" type="button" data-preview-weather="storm">雷雨</button><button class="choice" type="button" data-preview-weather="snow">降雪</button><button class="choice" type="button" data-preview-weather="blizzard">暴風雪</button><button class="choice" type="button" data-preview-weather="auto">自然天氣</button></div><div class="line"></div><div class="phase-preview-heading">風力預覽 · 不修改存檔</div><p class="phase-preview-explain">獨立調整風力及畫面風向；不影響降雨、降雪量或正式遊戲時間。</p><div class="choices phase-preview-options"><button class="choice" type="button" data-preview-wind="0">0級 無風</button><button class="choice" type="button" data-preview-wind="1">1級 微風</button><button class="choice" type="button" data-preview-wind="2">2級 輕風</button><button class="choice" type="button" data-preview-wind="3">3級 強風</button><button class="choice" type="button" data-preview-wind="4">4級 烈風</button><button class="choice" type="button" data-preview-wind="5">5級 暴風</button><button class="choice" type="button" data-preview-wind="auto">自然風力</button></div><div class="choices phase-preview-options"><button class="choice" type="button" data-preview-wind-dir="-1">向左吹 ←</button><button class="choice" type="button" data-preview-wind-dir="1">向右吹 →</button><button class="choice" type="button" data-preview-wind-dir="auto">自然風向</button></div><input id="fileInput" type="file" accept="application/json" class="hidden"><div class="line"></div><div class="note">V0.5.1 測試版本：第二章的公會、委託與人物對話是可修改的玩法草案。人物稱呼仍為佔位，主角身體來歷、復活原因及正式戰鬥方式都尚未定案。</div></section></div>
-<div class="veil" id="startVeil"><section class="panel start"><div class="stamp">A STORY OF THE UNKNOWN</div><h1 class="screen-title">迷宮盡頭的燈火</h1><p>你受軍校安排來到這座城鎮，在租下的小房間醒來。今天，你將踏出新的旅程。</p><a class="choice" href="?campaign=city&amp;start=new">開始新的旅程</a><a class="choice hidden" id="cityContinueBtn" href="?campaign=city">繼續城鎮旅程</a><button class="choice" id="startBtn">舊版森林冒險（獨立測試）</button><button class="choice hidden" id="continueBtn">繼續舊版森林冒險</button><button class="choice hidden" id="startRestorePreviousBtn">復原上一份有效存檔</button><button class="choice" id="startImportBtn">匯入存檔</button><a class="choice" href="city-opening-playtest.html">城鎮住宅開發測試</a><a class="choice" href="./">返回遊戲主選單</a><div class="note">城鎮開場 V0.82 · 場景切換最佳化 · 橫式手機／電腦　｜　探索優先、調查可選　｜　不需登入及付費</div></section></div>
+<div class="veil" id="startVeil"><section class="panel start"><div class="stamp">A STORY OF THE UNKNOWN</div><h1 class="screen-title">迷宮盡頭的燈火</h1><p>你受軍校安排來到這座城鎮，在租下的小房間醒來。今天，你將踏出新的旅程。</p><a class="choice" href="?campaign=city&amp;start=new">開始新的旅程</a><a class="choice hidden" id="cityContinueBtn" href="?campaign=city">繼續城鎮旅程</a><button class="choice" id="startBtn">舊版森林冒險（獨立測試）</button><button class="choice hidden" id="continueBtn">繼續舊版森林冒險</button><button class="choice hidden" id="startRestorePreviousBtn">復原上一份有效存檔</button><button class="choice" id="startImportBtn">匯入存檔</button><a class="choice" href="city-opening-playtest.html">城鎮住宅開發測試</a><a class="choice" href="./">返回遊戲主選單</a><div class="note">城鎮開場 V0.83 · 共用道路規則 · 橫式手機／電腦　｜　探索優先、調查可選　｜　不需登入及付費</div></section></div>
 <div class="orientation"><div><strong>請將手機轉為橫向</strong><p>第一章與城鎮探索以橫式畫面呈現。</p>↻</div></div>
 </div>
 <script src="./assets/render_resources_v1.js?v=5"></script>
@@ -4651,7 +4651,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <!-- Heavy battle visuals load on first encounter or explicit combat test. -->
 <script src="./assets/encounter_motion_v1.js?v=4-body-scale"></script>
 <script src="./assets/battle_playtest_v1.js?v=encounter-motion-v1"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=20"></script><script src="./assets/interior_furniture_v1.js?v=21"></script><script src="./assets/city_campaign_save_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=3"></script><script src="./assets/city_transitions_v1.js?v=2"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=20"></script><script src="./assets/interior_furniture_v1.js?v=21"></script><script src="./assets/city_campaign_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=4"></script><script src="./assets/city_transitions_v1.js?v=2"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -4743,8 +4743,8 @@ Object.assign(names,cityInvest.scenes);
 // Town coaching service operates only after the morning story has begun.
 const ROUTE_TIMES=[
  {a:'wreck',b:'trail',walk:13},
- {a:'trail',b:'clearing',walk:7},
- {a:'trail',b:'ruin',walk:11},
+ {a:'trail',b:'clearing',walk:7,hidden:true},
+ {a:'trail',b:'ruin',walk:11,hidden:true},
  {a:'trail',b:'gate',walk:42},
  {a:'gate',b:'inn',walk:8},
  {a:'gate',b:'lobby',walk:8},
@@ -5147,8 +5147,8 @@ function observeForestEcology(site){
  save();render();showEcologyObservation(site,true);
 }
 
-/* The route graph is fixed; player knowledge is acquired by observing each scene.
-   Legacy saves retain their former navigation access; new games start with no routes. */
+/* Ordinary exits are visible on arrival. Only explicit hidden side paths require discovery.
+   Legacy discovery records remain valid. */
 const ROUTE_SEARCH_ORDER={
  wreck:['trail'],
  trail:['gate','clearing','ruin'],
@@ -5181,14 +5181,16 @@ function normalizeRouteDiscovery(){
  const rd=s.routeDiscovery;
  if(!Array.isArray(rd.known))rd.known=[];
  rd.known=Array.from(new Set(rd.known.filter(k=>typeof k==='string'&&ROUTE_TIMES.some(r=>routeKey(r.a,r.b)===k))));
- // Preserve already travelled routes in legacy saves, but do not grant a new player an exit.
+ // Record ordinary adjacent routes on arrival for existing map and opening progression consumers.
+ for(const r of ROUTE_TIMES){if((r.a===s.scene||r.b===s.scene)&&r.hidden!==true&&!rd.known.includes(routeKey(r.a,r.b)))rd.known.push(routeKey(r.a,r.b));}
+ // Preserve already travelled routes in legacy saves.
  const exitKey=routeKey('wreck','trail');
  if((s.flags?.openingDepartureDone||s.flags?.rescued||Number(s.visits?.trail)>0||s.scene!=='wreck')&&!rd.known.includes(exitKey))rd.known.push(exitKey);
  if(!rd.searchCounts||typeof rd.searchCounts!=='object'||Array.isArray(rd.searchCounts))rd.searchCounts={};
 }
 function routeKnown(a,b){
  normalizeRouteDiscovery();
- return s.routeDiscovery.known.includes(routeKey(a,b));
+ return window.DungeonRouteVisibilityV1.visible(travelRoute(a,b),s.routeDiscovery.known.includes(routeKey(a,b)));
 }
 function discoverRoute(a,b){
  const r=travelRoute(a,b);if(!r||routeKnown(a,b))return false;
@@ -5337,8 +5339,7 @@ function openingDepartureCue(){
 // Route investigation remains deliberate; the world no longer advances through a generic search loop.
 function searchNearbyRoute(){
  if(activeDialogueSurface()||encounterPending||modal||sceneDialogueState.open||s.flags.inBattle)return;
- if(openingAdventure()){observeOpening();return;}
- if(exitOnlyAction())return;
+ if(openingExitOnly())return;
  const site=s.scene,to=nextHiddenRoute(site);if(!to)return;
  spendSceneInteraction('inspect');
  if(s.scene!==site||!routeAllowedToSearch(site,to)||!discoverRoute(site,to))return;
@@ -5366,7 +5367,7 @@ function visiblePlaceCards(){
   const current=id===s.scene;
   const adjacent=!current&&Boolean(travelRoute(s.scene,id))&&routeKnown(s.scene,id);
   const authorized=!(id==='home'&&!s.flags.houseInvite)&&
-   !((id==='lobby'||id==='street')&&s.scene==='gate'&&!s.flags.morning);
+   !((id==='lobby'||id==='street')&&s.scene==='gate'&&!s.flags.morning)&&!(id==='lobby'&&s.scene==='inn'&&!s.flags.morning);
   const reachable=adjacent&&authorized;
   const visited=Boolean(s.visits[id]);
   return {id,current,adjacent,reachable,visited,new:!current&&!visited&&!s.placeCardsViewed.includes(id)};
@@ -8473,11 +8474,16 @@ function entries(){if(CITY_NATIVE)return [];const a={
 };
  if(openingExitOnly())return routeKnown('wreck','trail')?[routeAction('前往林間小徑','trail',()=>change('trail'),true)]:[eventAction(s.flags.openingTracks?'循著車轍':'尋找出口',exitOnlyAction,true)];
  const filtered=(a[s.scene]||[]).filter(x=>!x.routeTo||routeKnown(s.scene,x.routeTo));
+ // Include all ordinary connected destinations even when a story condition blocks passage.
+ for(const r of ROUTE_TIMES){const to=r.a===s.scene?r.b:r.b===s.scene?r.a:null;if(!to||!routeKnown(s.scene,to)||filtered.some(x=>x.routeTo===to))continue;
+  const allowed=routeAllowedToSearch(s.scene,to)&&!(s.scene==='inn'&&to==='lobby'&&!s.flags.morning);
+  filtered.push(routeAction('',to,()=>{if(!allowed){inspectInScene(to==='home'?'尚未取得拜訪的邀請。':'目前尚未開放，請先完成當前事件。',[{label:'知道了',fn:()=>{}}]);return;}routeGo(to);}));
+ }
  const primary=!filtered.some(x=>x.primary);
  const opening=openingView();
  if(openingAdventure()&&!routeKnown(s.scene,s.scene==='wreck'?'trail':'gate')){
   filtered.unshift(eventAction(s.scene==='wreck'?(s.flags.openingTracks?'循著車轍':'觀察馬車'):'留意前方動靜',observeOpening,true));
- }else if(!openingAdventure()&&nextHiddenRoute(s.scene))filtered.unshift(eventAction('尋找附近道路',searchNearbyRoute,primary));
+ }else if(nextHiddenRoute(s.scene))filtered.unshift(eventAction('尋找隱藏通道',searchNearbyRoute,primary));
  else if(opening.needsCue)filtered.unshift(eventAction('辨認離開方向',openingDepartureCue,primary,!primary));
  return filtered;
 }
@@ -9099,14 +9105,14 @@ function renderHotspots(){
 function renderRouteMap(out){
  if(CITY_NATIVE){
  const clock=document.createElement('div');clock.className='map-summary';const left=document.createElement('strong');left.textContent='目前：'+names[s.scene][0];const right=document.createElement('span');right.textContent=gameTime(s.worldMinutes);clock.append(left,right);out.appendChild(clock);
- sideInfoHeading(out,'從這裡可前往的地點');const list=document.createElement('div');list.className='map-routes';for(const route of cityInvest.routes(s,cityCore)){const card=document.createElement('div');card.className='map-route route-card';const symbol=document.createElement('div');symbol.className='route-card-symbol';symbol.textContent='◇';const info=document.createElement('div');info.className='route-card-main';const title=document.createElement('div');title.className='map-route-name';title.textContent=names[route.to][0];const meta=document.createElement('div');meta.className='map-route-meta';meta.textContent=!route.allowed?'須換好外出衣著':s.visits[route.to]?'已到訪':'已發現 · 尚未到訪';info.append(title,meta);const duration=document.createElement('div');duration.className='map-route-time route-card-minutes';duration.textContent='步行 '+route.minutes+' 分鐘';card.append(symbol,info,duration);list.appendChild(card);}if(!list.childElementCount)sideInfoText(list,'附近道路尚未標記。');out.appendChild(list);
- sideInfoHeading(out,'探索過的地點');const visited=document.createElement('div');visited.className='map-world';for(const id of Object.keys(cityInvest.scenes))if(s.visits[id]){const el=document.createElement('span');el.textContent=names[id][0]+(id===s.scene?' · 所在地':'');if(id===s.scene)el.className='current';visited.appendChild(el);}out.appendChild(visited);sideInfoText(out,'新地點須先調查發現，地圖不會直接傳送。');return;}
+ sideInfoHeading(out,'從這裡可前往的地點');const list=document.createElement('div');list.className='map-routes';for(const route of cityInvest.routes(s,cityCore)){const card=document.createElement('div');card.className='map-route route-card';const symbol=document.createElement('div');symbol.className='route-card-symbol';symbol.textContent='◇';const info=document.createElement('div');info.className='route-card-main';const title=document.createElement('div');title.className='map-route-name';title.textContent=names[route.to][0];const meta=document.createElement('div');meta.className='map-route-meta';meta.textContent=!route.allowed?'須換好外出衣著':s.visits[route.to]?'已到訪':'已發現 · 尚未到訪';info.append(title,meta);const duration=document.createElement('div');duration.className='map-route-time route-card-minutes';duration.textContent='步行 '+route.minutes+' 分鐘';card.append(symbol,info,duration);list.appendChild(card);}if(!list.childElementCount)sideInfoText(list,'目前沒有可見的相連道路。');out.appendChild(list);
+ sideInfoHeading(out,'探索過的地點');const visited=document.createElement('div');visited.className='map-world';for(const id of Object.keys(cityInvest.scenes))if(s.visits[id]){const el=document.createElement('span');el.textContent=names[id][0]+(id===s.scene?' · 所在地':'');if(id===s.scene)el.className='current';visited.appendChild(el);}out.appendChild(visited);sideInfoText(out,'普通道路直接顯示；隱藏通道須調查發現。地圖不會直接傳送。');return;}
  const clock=document.createElement('div');clock.className='map-summary';
  const left=document.createElement('strong');left.textContent='目前：'+names[s.scene][0];
  const right=document.createElement('span');right.textContent=gameTime(s.worldMinutes);
  clock.append(left,right);out.appendChild(clock);
  const note=document.createElement('p');note.className='map-note';
- note.textContent='環境隨遊戲時間每小時更新；調查、採集、移動與休息仍消耗各自的時間。新路線須調查辨認，材料依物件存量補充。地圖不會瞬間傳送或跳過劇情。';
+ note.textContent='環境隨遊戲時間每小時更新；調查、採集、移動與休息仍消耗各自的時間。普通道路直接顯示，隱藏通道須調查辨認，材料依物件存量補充。地圖不會瞬間傳送或跳過劇情。';
  out.appendChild(note);
  const nearby=document.createElement('div');nearby.className='map-section';
  nearby.textContent='從這裡可前往的地點';out.appendChild(nearby);
