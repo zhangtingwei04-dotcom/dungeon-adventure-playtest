@@ -51,7 +51,20 @@ ck(save.valid(d),'batch save valid');
 const e=c.create();for(let i=2;i<=25;i++){const id=c.addBag(e);ck(c.isBagId(id),'valid generated bag ID '+id);}
 ck(c.inventoryEntries(e).filter(v=>v.kind==='bag').length===25,'all bags projected');
 const life=window.DungeonLifeActionsV1,f=c.create();ck(life.snapshot(f).vitality===100,'initial vitality');window.DungeonGameTimeV1.advance(f,120,{reason:'activity'});ck(life.snapshot(f).vitality===90,'activity consumes SP');act(f,'bed','rest');ck(life.snapshot(f).vitality===94,'rest restores SP');f.flags.autoSleepLights=true;f.flags.autoWakeCurtains=true;act(f,'window','curtain-close');act(f,'bed','sleep');ck(life.snapshot(f).vitality===100&&life.snapshot(f).lastSleep===f.worldMinutes,'sleep restores SP');ck(!c.isOpen(f,'lamp')&&!c.isOpen(f,'desk-lamp'),'optional lights');ck(c.curtainState(f)==='open','daylight wake curtains');ck(save.valid(f),'life save valid');
-// Shared life routine contracts independent of residential furniture.
+// Sleep curtains: default-on, optional, night and daylight behavior, old saves.
+const curtainActor=c.create();
+ck(life.preference(curtainActor,'autoSleepCurtains'),'sleep curtains default on');
+act(curtainActor,'window','curtain-half');
+const curtainPrep=c.sleepVisualPreparation(curtainActor);
+ck(c.curtainState(curtainPrep)==='closed'&&c.curtainState(curtainActor)==='half','sleep visual preparation closes without live mutation');
+curtainActor.worldMinutes=900;act(curtainActor,'bed','sleep');
+ck(c.curtainState(curtainActor)==='closed'&&curtainActor.worldMinutes===1380,'night wake leaves curtains closed, no extra time');
+const curtainDay=c.create();act(curtainDay,'bed','sleep');
+ck(c.curtainState(curtainDay)==='open','day wake reopens curtains');
+const curtainOpt=c.create();curtainOpt.flags.autoSleepCurtains=false;curtainOpt.flags.autoWakeCurtains=false;act(curtainOpt,'window','curtain-half');act(curtainOpt,'bed','sleep');
+ck(c.curtainState(curtainOpt)==='half'&&save.valid(curtainOpt),'curtain settings independent and optional');
+curtainOpt.flags.autoSleepCurtains='false';ck(!save.valid(curtainOpt),'invalid preference rejected');
+ // Shared life routine contracts independent of residential furniture.
 const lifeApi=window.DungeonLifeActionsV1;
 const order=[],guest={scene:'inn',worldMinutes:0,flags:{}};
 const guestRoutine=lifeApi.createRoutine({clock:{advance:(a,m)=>{order.push('time');a.worldMinutes+=m;}},canAct:a=>a.scene==='inn',prepare:()=>{order.push('prepare');return {ok:true};},wake:()=>order.push('wake'),pending:()=>true,restore:()=>{order.push('restore');return {ok:true,count:1,message:'已穿回衣物。'};},record:()=>order.push('record')});

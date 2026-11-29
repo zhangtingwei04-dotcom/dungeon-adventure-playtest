@@ -1,7 +1,7 @@
 /* Shared daily-life rules. The world clock is the sole time authority. */
 (function(root){'use strict';
  const defaults=Object.freeze({vitality:100,cleanliness:100,lastSleep:null});
- const settings=Object.freeze({autoSleepLights:true,autoWakeCurtains:true,autoDressOnWake:true});
+ const settings=Object.freeze({autoSleepLights:true,autoSleepCurtains:true,autoWakeCurtains:true,autoDressOnWake:true});
  const routines=Object.freeze({
   sleep:Object.freeze({minutes:480,rate:12.5,reason:'city-opening:sleep'}),
   rest:Object.freeze({minutes:15,rate:16,reason:'city-opening:rest'}),
@@ -20,7 +20,7 @@
   v.vitality=clamp(v.vitality+e.minutes/60*rate);
   if(reason===routines.sleep.reason)v.lastSleep=e.to;
  }
- function beforeSleep(a){if(preference(a,'autoSleepLights')){(a.flags.furnitureOpen??={}).lamp=false;a.flags.furnitureOpen['desk-lamp']=false;}}
+ function beforeSleep(a){if(preference(a,'autoSleepCurtains')){a.flags.curtainState='closed';(a.flags.furnitureOpen??={}).window=false;}if(preference(a,'autoSleepLights')){(a.flags.furnitureOpen??={}).lamp=false;a.flags.furnitureOpen['desk-lamp']=false;}}
  function afterWake(a){const m=a.worldMinutes%1440;if(preference(a,'autoWakeCurtains')&&m>=360&&m<1080){a.flags.curtainState='open';(a.flags.furnitureOpen??={}).window=true;}}
  // Scene adapters own availability, clothing, bags, and furniture. The routine owns order and time.
  function createRoutine({clock,canAct=()=>true,prepare=()=>({ok:true}),wake=()=>{},pending=()=>false,restore=()=>({ok:true,count:0}),record=()=>{}}){
@@ -53,7 +53,7 @@
  }
  // Future washroom or inn adapters can explicitly call this after a successful hygiene action.
  function clean(a,amount=100){if(!Number.isFinite(amount)||amount<0)return false;const v=ensure(a);v.cleanliness=clamp(v.cleanliness+amount);return true;}
- root.DungeonLifeActionsV1=Object.freeze({version:'1.1.0',defaults,settings,routines,createRoutine,valid,ensure,preference,snapshot,timeUpdate,beforeSleep,afterWake,clean});
- root.DungeonEngineV1.register({id:'character.life-actions',version:'1.1.0',requires:['engine.time']});
+ root.DungeonLifeActionsV1=Object.freeze({version:'1.2.0',defaults,settings,routines,createRoutine,valid,ensure,preference,snapshot,timeUpdate,beforeSleep,afterWake,clean});
+ root.DungeonEngineV1.register({id:'character.life-actions',version:'1.2.0',requires:['engine.time']});
  root.DungeonEngineV1.onTime('character.life-actions',timeUpdate);
 })(window);
