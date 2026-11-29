@@ -7498,7 +7498,7 @@ async function cityStorageQuickClaim(id,button,mode='take'){
  if(cityBusy||s.scene!=='rental-room'||cityRoomSelection()?.objectId!==id)return;
  const actor=s,storing=mode==='store',transfer=cityCore.beginTransfer(actor,id,mode);
  if(!transfer.plan.count)return;
- if(!storing&&!cityCore.carryStatus(actor).free){toast('口袋空間不足，物品留在原處。');return;}
+ if(!storing&&!cityCore.carryStatus(actor).free){cityActionDialogue('口袋空間不足，物品留在原處。');return;}
  cityUnlockAudio();cityLock(true);button.disabled=true;button.textContent=storing?'存放中…':'領取中…';
  let failure='';
  try{
@@ -7525,7 +7525,7 @@ async function cityStorageQuickClaim(id,button,mode='take'){
   const result=transfer.finish(failure);
   if(actor===s&&actor.scene==='rental-room'){
    cityObject(id,result.message);
-   if(result.reason)toast(result.reason);
+   if(result.reason)cityActionDialogue(result.reason);
   }else render();
  }
 }
@@ -7589,11 +7589,20 @@ async function citySleep(){
   overlay.remove();
   if(cityCore.autoDressOnWake(actor))await citySleepGearMotion(prepared,actor,'take');
  }catch(error){console.warn('Sleep transition',error);if(!result)result={ok:false,reason:'睡眠操作中斷，請重試。'};}
- finally{overlay.remove();citySleepVisualOverride=null;cityLock(false);if(actor===s&&result)cityObject('bed',result.ok?result.message:result.reason);else syncCityScene();}
+ finally{overlay.remove();citySleepVisualOverride=null;cityLock(false);if(actor===s&&result){cityObject('bed');cityActionDialogue(result.ok?'你睜開眼睛，休息時間已結束。'+(cityCore.hasSleepPending(s)?' 睡前收好的裝備還在原處。':''):result.reason,[...(result.ok&&cityCore.hasSleepPending(s)?[{label:'取回睡前裝備',fn:()=>void citySleepDress()}]:[]),{label:'繼續',fn:()=>{}}]);}else syncCityScene();}
+}
+// Important actions use the shared scene dialogue; routine furniture actions stay in the side panel.
+function cityActionDialogue(text,choices=[{label:'繼續',fn:()=>{}}]){
+ openSceneDialogue([{kind:'narration',text}],'city-action',choices);
 }
 function cityAction(id,key){
  if(cityBusy)return;
- if(id==='bed'&&key==='sleep'){void citySleep();return;}
+ if(id==='bed'&&key==='sleep'){
+  const actor=s,notice=cityCore.reportStatus(s);
+  const end=s.worldMinutes+480;
+  const warning=!notice.completed&&Math.floor(s.worldMinutes/1440)===0&&s.worldMinutes<660&&end>=660?'\n醒來時可能已超過校方指定的報到時間。':'';
+  cityActionDialogue('準備休息八個小時？睡前會收好衣物及旅行袋。'+warning,[{label:'入睡',fn:()=>{if(s===actor&&s.scene==='rental-room')void citySleep();}},{label:'先不睡',fn:()=>{},secondary:true}]);return;
+ }
  if(id==='bed'&&key==='sleep-dress'){void citySleepDress();return;}
  if((s.scene==='rental-room'&&id==='door'&&key==='leave')||(s.scene==='rental-corridor'&&id==='return'&&key==='return')){void cityDoor(id,key);return;}
  if(id==='window'&&key.startsWith('curtain-')){void cityCurtain(id,key);return;}
@@ -7609,7 +7618,7 @@ function cityAction(id,key){
  if(key==='notice-view'){cityObject('report-notice');return;}
  if(key==='report-back'){if(id==='report-notice')cityObject('report-office');return;}
  const before=s.scene,result=cityCore.act(s,id,key);
- if(!result.ok){if(before==='rental-room')cityObject(id,result.reason);else inspectInScene(result.reason,[{label:'返回',fn:()=>cityObject(id)}]);return;}
+ if(!result.ok){if(before==='rental-room'){cityObject(id,result.reason);if(result.capacityBlocked)cityActionDialogue(result.reason);}else inspectInScene(result.reason,[{label:'返回',fn:()=>cityObject(id)}]);return;}
  if(s.scene!==before){
   if(s.scene==='rental-corridor')cityCorridorFacing='stairs';
   cityObserving=false;sceneActionView=null;s.visits[s.scene]=(s.visits[s.scene]||0)+1;
@@ -7621,8 +7630,9 @@ function cityAction(id,key){
  if(key==='curtain-close')cityObserving=false;
  // Room selection functions already render and save; do not rebuild the old panel first.
  if(s.scene!==before){render();return;}
- if(key==='read'){cityObject('report-notice');return;}
- if(key==='look'){cityWindowMenu();return;}
+ if(key==='read'){cityObject('report-notice');cityActionDialogue(cityCore.noticeText);return;}
+ if(key==='look'){cityWindowMenu();cityActionDialogue('你站在窗前，望著外面的街巷。');return;}
+ if(before==='rental-room'&&['rest','mirror'].includes(key)){cityObject(id);cityActionDialogue(key==='rest'?'你在床邊坐了一會兒，讓自己稍微放鬆。':'你對著鏡子整理衣著和儀容。');return;}
  if(before==='rental-room'){
   if(key.startsWith('bag-place:')||key.startsWith('bag-pick:')){cityObject('bed',result.message);return;}
   if(cityCore.isDrawer(id)&&key==='close'){cityObject('desk');return;}
@@ -7659,7 +7669,7 @@ function renderSceneActionDock(host){
   if(cityRoomSelection()){cityCore.closeStorage(s);cityObserving=false;sceneActionView={actor:s,scene:s.scene};render();return;}
   sceneActionView=sceneActionView?null:{actor:s,scene:s.scene};
   renderPlaceDrawer();
-  if(sceneActionView&&CITY_NATIVE){if(s.scene!=='rental-room')cityDiscover();return;}
+  if(sceneActionView&&CITY_NATIVE){if(s.scene!=='rental-room')cityDiscover();else cityActionDialogue('你環顧房間，家具與生活用品都在熟悉的位置。');return;}
   if(sceneActionView)openSceneDialogue([{kind:'narration',text:openingExitOnly()?'天色漸暗，現在得先確認離開的道路。':'你環顧四周，看看有沒有值得留意的地方。'}],'investigation-entry');
  },'investigation');
 
