@@ -124,6 +124,22 @@ hiddenAudio=true;ck(!fx.allowed()&&!bg.allowed(),'hidden page audio blocked');
 fx.invalidate();hiddenAudio=false;ck(!fx.valid(oldToken)&&stops===2,'background invalidates pending requests');
 bg.setVolume(.5);ck(bg.gain(1)===.5&&audioPolicy.clamp(2)===1&&audioPolicy.clamp(-1)===0,'volume normalized');
 ck(window.DungeonEngineV1.diagnostics().modules.some(m=>m.id==='audio.policy'&&m.state==='ready'),'audio policy registered');
+// Desk seating shares one interaction across desk, drawers and chair.
+const deskActor=c.create(),deskStart=deskActor.worldMinutes;
+ck(!c.seatedAtDesk(deskActor)&&choices(deskActor,'desk').includes('sit-desk'),'chair starts pushed in');
+act(deskActor,'desk','sit-desk');ck(c.seatedAtDesk(deskActor)&&choices(deskActor,'desk').includes('stand-desk')&&!choices(deskActor,'desk').includes('sit-desk'),'sit and exclusive action');
+ck(deskActor.worldMinutes===deskStart&&save.valid(deskActor),'seating costs no game time and saves');
+act(deskActor,'desk','read');ck(c.seatedAtDesk(deskActor),'reading preserves seating');
+act(deskActor,'desk-drawer','open');ck(c.seatedAtDesk(deskActor),'drawer preserves seating');
+ck(c.deskContext('report-notice')&&c.deskContext('desk-lamp')&&!c.deskContext('bed'),'desk interaction boundaries');
+ck(!c.act(deskActor,'desk','sit-desk').ok,'no repeated sitting');
+act(deskActor,'desk','stand-desk');ck(!c.seatedAtDesk(deskActor),'standing pushes chair in');
+act(deskActor,'desk','sit-desk');ck(c.leaveDesk(deskActor)&&!c.leaveDesk(deskActor),'leave desk idempotent');
+act(deskActor,'desk','sit-desk');act(deskActor,'bed','rest');ck(!c.seatedAtDesk(deskActor),'bed rest releases chair');
+act(deskActor,'desk','sit-desk');ck(!c.seatedAtDesk(c.sleepVisualPreparation(deskActor))&&c.seatedAtDesk(deskActor),'sleep visual prep does not mutate original chair');
+act(deskActor,'bed','sleep');ck(!c.seatedAtDesk(deskActor),'sleep releases chair');
+act(deskActor,'desk','sit-desk');act(deskActor,'door','leave');ck(!deskActor.flags.furnitureOpen.chair&&save.valid(deskActor),'departure releases chair');
+deskActor.flags.furnitureOpen.chair=true;ck(!save.valid(deskActor),'no seated chair outside room');
 // Independent service contracts: no rental-room IDs are needed by the container or flow.
 const shared=window.DungeonContainerCoreV1.create({items:()=>[{id:'x'},{id:'y'}],home:(a,i)=>a.homes[i.id],carried:(a,i)=>a.pocket.includes(i.id),capacity:()=>2,accepts:()=>true});
 const demo={homes:{x:'locker',y:'locker'},pocket:['y']};

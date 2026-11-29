@@ -35,7 +35,7 @@
   let weatherFrame = 0;
   let lastWeatherFrame = 0;
   const itemPicker = get('layoutItem');
-  const labels = new Map(city.objects.map(item => [item.id, item.name]));
+  const labels = new Map(city.objects.map(item => [item.id, item.name]));labels.set('chair','椅子');
   const decorations = { chair: '椅子', rug: '地毯', shelves: '壁架', lamp: '吊燈', 'left-shelf': '左牆木架', 'wall-map': '左牆掛圖', 'right-wall-map': '右牆掛圖' };
   const detailFields = {
     mirror: {
@@ -180,6 +180,8 @@
 
   function select(id) {
     if(doorTransit||curtainAnimating||observingWindow)return;
+    if(id==='chair')id='desk';
+    if(!city.deskContext(id))city.leaveDesk(game);
     if(city.isWardrobeInteraction(selected)&&!city.isWardrobeInteraction(id)&&city.leaveWardrobe(game)){
       void furnitureAudio?.play('wardrobe', false);
     }
@@ -485,7 +487,8 @@
     }
     for (const item of placements) {
       const element = furniture.get(item.id);
-      if (item.id === 'door') positionRoomDoor(element,item);
+      if(item.id==='chair'){const pulled=city.seatedAtDesk(game)&&!editor.open;element.dataset.pulled=String(pulled);layout.position(element,{...item,x:item.x+(pulled?-.7:0),y:item.y+(pulled?3:0)});}
+      else if (item.id === 'door') positionRoomDoor(element,item);
       else if (item.id === 'mirror' && !Number.isFinite(overrides?.mirror?.x)) {
         layout.position(element,{...item,x:item.x-.65});
       } else layout.position(element, item.id === 'chest' ? projectChestDepth(item, detailValue('chest', 'depth'), detailValue('chest', 'depthDirection')) : item);

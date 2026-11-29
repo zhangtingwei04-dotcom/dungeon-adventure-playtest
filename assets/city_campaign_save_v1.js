@@ -19,6 +19,7 @@
   }
   if(a.lifeV1!==undefined&&(!root.DungeonLifeActionsV1?.valid(a.lifeV1)||a.lifeV1.lastSleep!==null&&a.lifeV1.lastSleep>a.worldMinutes))return false;
   for(const key of Object.keys(root.DungeonLifeActionsV1.settings))if(a.flags[key]!==undefined&&typeof a.flags[key]!=='boolean')return false;
+  if(a.flags.furnitureOpen.chair!==undefined&&(typeof a.flags.furnitureOpen.chair!=='boolean'||a.flags.furnitureOpen.chair&&a.scene!=='rental-room'))return false;
   if(a.flags.bedMadeV1!==undefined&&typeof a.flags.bedMadeV1!=='boolean')return false;
   const extra=a.flags.extraBagsV1;
   if(extra!==undefined){
