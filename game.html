@@ -7669,7 +7669,7 @@ function renderCitySleepControls(section){
  const targetLabel=document.createElement('label');targetLabel.className='city-sleep-field';targetLabel.textContent='起床時間';
  const target=document.createElement('input');target.type='time';target.step='900';target.value=selection.target;target.disabled=cityBusy;target.setAttribute('aria-label','指定起床時間');targetLabel.append(target);box.append(targetLabel);
  const preview=document.createElement('div');preview.className='city-sleep-preview';preview.setAttribute('aria-live','polite');box.append(preview);
- const sleep=document.createElement('button');sleep.type='button';sleep.className='choice';paintCityAction(sleep,'入睡','sleep');sleep.onclick=()=>guardedAction(cityStartSelectedSleep);box.prepend(sleep);
+ const sleep=document.createElement('button');sleep.type='button';sleep.className='choice';paintCityAction(sleep,'入睡','sleep');sleep.onclick=()=>guardedAction(cityStartSelectedSleep);box.append(sleep);
  function refresh(){
   targetLabel.hidden=selection.mode!=='until';
   const n=citySelectedSleepMinutes(actor);
