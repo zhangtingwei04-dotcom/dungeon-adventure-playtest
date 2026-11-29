@@ -19,5 +19,16 @@ function sample(weather,worldMinutes,preview='auto',actor={},options={}){
    windowShade:Math.max(0,Math.min(.78,darkness*.78)),
    streetBrightness:Math.max(.14,light.outsideBrightness)};
 }
-root.DungeonCityExteriorV1=Object.freeze({version:'1.2.0',area,views,ambient,sample});
+// Window panes expose the exterior, never the interior ambient filter.
+function windowAppearance(light,weather,minute){
+ const t=((minute%1440)+1440)%1440;
+ const daylight=Math.max(0,Math.min(1,(light.outsideBrightness-.1)/.98));
+ const night=t<300||t>=1140;
+ const fog=Math.min(.19,(weather.fog||0)*.46+(weather.snow||0)*.045);
+ return {brightness:.22+.78*daylight,shade:Math.min(.64,(1-daylight)*.64),
+  glassTint:night?'#344866':'#8fa9b8',glassOpacity:.07+fog*.22,
+  fog,rain:.12+(weather.rain||0)*.20,snow:.36,
+  roofSnow:Math.min(1,weather.snowCover||0),night};
+}
+root.DungeonCityExteriorV1=Object.freeze({version:'1.3.0',area,views,ambient,sample,windowAppearance});
 })(window);
