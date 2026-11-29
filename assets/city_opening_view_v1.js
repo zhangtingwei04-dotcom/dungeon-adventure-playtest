@@ -600,6 +600,15 @@
     const dayColor=daylight?.color??[235,225,202];
     for(const stop of hall.querySelectorAll('.hall-daylight-color'))stop.setAttribute('stop-color','rgb('+dayColor.join(',')+')');
     for(const group of hall.querySelectorAll('.hall-natural-light'))group.setAttribute('opacity',String(daylight?.bounce??0));
+    // Remove daylight highlights baked into the original artwork at night,
+    // including the inner mullions and the reflection on the original floor.
+    const suppression=Math.pow(1-day,1.8);
+    get('hallBakedFrameCorrection')?.setAttribute('opacity',String(suppression));
+    get('hallBakedFloorCorrection')?.setAttribute('opacity',String(suppression*.94));
+    for(const [id,channels] of [['hall-night-frame-filter',[.78,.61,.45]],['hall-night-floor-filter',[.95,.70,.48]]]){
+      const nodes=hall.querySelectorAll('#'+id+' feComponentTransfer > *');
+      nodes.forEach((node,i)=>node.setAttribute('slope',String(ambient*channels[i])));
+    }
     for(const [id,value] of [['hall-ambient-filter',ambient],['hall-fixture-filter',lampBrightness]]){
       for(const channel of hall.querySelectorAll('#'+id+' feComponentTransfer > *')){
         channel.setAttribute('slope',value.toFixed(3));
