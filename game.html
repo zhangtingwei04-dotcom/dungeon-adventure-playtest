@@ -7669,7 +7669,7 @@ function renderCitySleepControls(section){
  const targetLabel=document.createElement('label');targetLabel.className='city-sleep-field';targetLabel.textContent='起床時間';
  const target=document.createElement('input');target.type='time';target.step='900';target.value=selection.target;target.disabled=cityBusy;target.setAttribute('aria-label','指定起床時間');targetLabel.append(target);box.append(targetLabel);
  const preview=document.createElement('div');preview.className='city-sleep-preview';preview.setAttribute('aria-live','polite');box.append(preview);
- const sleep=document.createElement('button');sleep.type='button';sleep.className='choice';paintCityAction(sleep,'入睡','sleep');sleep.onclick=()=>guardedAction(cityStartSelectedSleep);box.append(sleep);
+ const sleep=document.createElement('button');sleep.type='button';sleep.className='choice';paintCityAction(sleep,'入睡','sleep');sleep.onclick=()=>guardedAction(cityStartSelectedSleep);box.prepend(sleep);
  function refresh(){
   targetLabel.hidden=selection.mode!=='until';
   const n=citySelectedSleepMinutes(actor);
@@ -7870,8 +7870,9 @@ function renderCityObjectPanel(out){
  }
  const actionPanel=window.DungeonActionButtonsV1.panelActions(view.actions,{skip:([key])=>(cityCore.isBagId(id)&&key.startsWith('supply-'))||(cityObserving&&id==='window'&&key==='look')||(id==='door'&&['door-open','door-close'].includes(key)),isExit:([key])=>window.DungeonObjectInteractionV1.returnAction(id,key,{isDrawer:cityCore.isDrawer})});
  if(actionPanel.exit){const [key,label]=actionPanel.exit;exit={label,action:()=>cityAction(id,key)};}
+ if(id==='bed'&&actionPanel.visible.some(([key])=>key==='sleep'))renderCitySleepControls(section);
  for(const [key,label] of actionPanel.visible){
-  if(id==='bed'&&key==='sleep'){renderCitySleepControls(section);continue;}
+  if(id==='bed'&&key==='sleep')continue;
   const shown=id==='bed'&&key==='supply-take:travel-bag'?'攜帶旅行袋':label;
   add(shown,()=>cityAction(id,key),key==='leave'?'route':key);
  }
