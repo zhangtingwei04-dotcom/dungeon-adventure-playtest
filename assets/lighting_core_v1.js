@@ -36,8 +36,8 @@ function portalProjection({portal,open=false,bounds}){
  const color=portal?.color??[55,48,43];
  const b=bounds??{x:.91,y:.17,w:.09,h:.72};
  const nearA=[b.x+b.w*.34,b.y+b.h*.924],nearB=[b.x+b.w*.98,b.y+b.h*.968];
- const length=.105+.055*strength;
- const farA=[nearA[0]-length,Math.min(.992,nearA[1]+.045)];
+ const length=.12+.072*strength;
+ const farA=[nearA[0]-length,Math.min(.992,nearA[1]+.030)];
  const farB=[nearB[0]-length*.83,Math.min(.998,nearB[1]+.10)];
  return {strength:open?strength:0,seam:open?0:strength*.28,color,polygon:[nearA,nearB,farB,farA]};
 }
@@ -49,7 +49,7 @@ function paintPortal(ctx,w,h,p,mode){
  const near=midpoint(a,b),far=midpoint(c,d);
  const g=ctx.createLinearGradient(near[0]*w,near[1]*h,far[0]*w,far[1]*h);
  const rgb=p.color.map(Math.round).join(',');
- const alpha=p.strength*(mode==='cut'?.82:.22);
+ const alpha=p.strength*(mode==='cut'?.88:.29);
  g.addColorStop(0,'rgba('+ (mode==='cut'?'0,0,0':rgb)+','+alpha+')');
  g.addColorStop(.55,'rgba('+(mode==='cut'?'0,0,0':rgb)+','+alpha*.62+')');
  g.addColorStop(1,'rgba('+(mode==='cut'?'0,0,0':rgb)+',0)');
@@ -67,10 +67,11 @@ function sample({exterior,curtain='open',lamp=false,deskLamp=false,windowX=.475,
  const t=transmission[curtain]??1;
  const daylight=clamp((exterior.outsideBrightness-.10)/.98);
  const natural=clamp((.055+daylight*.88)*t);
- const base=clamp(.69-natural*.46-(lamp?.13:0),.17,.72);
+ const night=clamp(1-daylight*5);
+ const base=clamp(.69-natural*.46-(lamp?.13:0)+night*.035,.17,.74);
  const sources=[
   {id:'window',kind:kinds.natural,x:windowX,y:.47,rx:.40,ry:.67,strength:natural*.77,color:exterior.color},
-  {id:'ceiling',kind:kinds.artificial,x:lampX,y:lampY+.19,rx:.62,ry:.83,strength:lamp?.98:0,color:[255,204,133]},
+  {id:'ceiling',kind:kinds.artificial,x:lampX,y:lampY+.19,rx:.62-night*.06,ry:.83-night*.055,strength:lamp?.98:0,color:[255,204,133]},
   {id:'desk',kind:kinds.artificial,x:deskX,y:deskY,rx:.205,ry:.34,strength:deskLamp?.95:0,color:[255,190,108]},
   {id:'adjacent-door',kind:kinds.artificial,x:doorX,y:doorY,rx:.12,ry:.36,strength:doorOpen&&portal?clamp((portal.natural??0)+(portal.artificial??0))*.95:0,color:portal?.color??[55,48,43]}
  ];
@@ -105,5 +106,5 @@ function paint(canvas,state){
  }
  paintPortal(ctx,w,h,state.portalProjection,'tint');
 }
-root.DungeonLightingV1=Object.freeze({version:'1.3.1',kinds,transmission,adjacent,roomEmission,doorwayEmission,portalProjection,sample,interpolate,paint});
+root.DungeonLightingV1=Object.freeze({version:'1.3.2',kinds,transmission,adjacent,roomEmission,doorwayEmission,portalProjection,sample,interpolate,paint});
 })(window);
