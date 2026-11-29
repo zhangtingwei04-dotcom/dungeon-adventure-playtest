@@ -1232,6 +1232,8 @@
       const choice=button(label, () => {
         if(doorTransit||curtainAnimating)return;
         if(key.startsWith('drawer-view:')){select(key.slice(12));return;}
+        if(key==='bag-view'){select('travel-bag');return;}
+        if(key==='bag-back'){select('bed');return;}
         if(key==='notice-back'){select('desk');return;}
         if(key==='report-back'){select(selected==='report-notice'?'report-office':null);return;}
         if(key==='notice-view'){select('report-notice');return;}
