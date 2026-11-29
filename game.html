@@ -4804,7 +4804,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <!-- Heavy battle visuals load on first encounter or explicit combat test. -->
 <script src="./assets/encounter_motion_v1.js?v=4-body-scale"></script>
 <script src="./assets/battle_playtest_v1.js?v=encounter-motion-v1"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=7-wake-bedding"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=57-drawer-menu"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=11-desk-chair"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=6-location"></script><script src="./assets/city_transitions_v1.js?v=3-bed-state"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=7-wake-bedding"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=58-journal"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=11-desk-chair"></script><script src="./assets/journal_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=6-location"></script><script src="./assets/city_transitions_v1.js?v=3-bed-state"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -4886,6 +4886,7 @@ const DEV_PREVIEW_MODE=new URLSearchParams(location.search).get('dev-preview')==
 const CITY_NATIVE=window.DungeonRenderResourcesV1.campaignProfile(location.search)==='city';
 const BAG_TRIAL=CITY_NATIVE&&new URLSearchParams(location.search).get('bag-trial')==='1';
 const cityCore=window.DungeonCityOpeningV1,cityInvest=window.DungeonCityInvestigationV1,citySlot=window.DungeonCityCampaignSaveV1;
+const cityJournal=window.DungeonJournalSaveV1.create({key:citySlot.key+'_journal_v1',valid:citySlot.valid,capacity:5});
 let citySaveBlocked=false,cityObserving=false,cityFrame=null,cityBusy=false,cityCurtainAnimating=false;
 const MIND_LIVE_TRIAL=DEV_PREVIEW_MODE&&new URLSearchParams(location.search).get('mind-trial')==='1';
 const KEY=MIND_LIVE_TRIAL?'dungeon_adventure_mindtrial_v1':DEV_PREVIEW_MODE?'dungeon_adventure_ch1_devpreview_v1':'dungeon_adventure_ch1_v01';
@@ -7435,7 +7436,7 @@ function cityObject(id,feedback=''){
  if(id==='chair')id='desk';
  const room=s.scene==='rental-room';
  if(cityCore.isBagId(id)&&!['bed','sleep'].includes(cityCore.bagById(s,id)?.location))return;
- const view=cityCore.interactionView(s,id,{standalone:room});if(!view)return;
+ const view=cityCore.interactionView(s,id,{standalone:room,journalAvailable:!BAG_TRIAL});if(!view)return;
  if(room){
   if(!cityCore.deskContext(id))cityCore.leaveDesk(s);
   const prev=cityRoomSelection();
@@ -7719,6 +7720,39 @@ function renderCitySleepControls(section){
  box.addEventListener('keydown',event=>{if(event.key==='Escape'&&!optionsPanel.hidden){event.preventDefault();event.stopPropagation();optionsPanel.hidden=true;refresh();toggle.focus({preventScroll:true});}});
  refresh();section.append(box);
 }
+function cityJournalAllowed(actor,id){return CITY_NATIVE&&!BAG_TRIAL&&!cityBusy&&actor===s&&cityCore.seatedAtDesk(s)&&cityRoomSelection()?.objectId===id;}
+function cityJournalEntryLabel(entry){
+ return '第 '+entry.slot+' 頁 · '+(entry.empty?'空白日記':window.DungeonGameTimeV1.format(entry.worldMinutes)+' · '+(names[entry.scene]?.[0]||entry.scene));
+}
+function cityJournalPage(id,entry){
+ const actor=s;if(!cityJournalAllowed(actor,id))return;
+ const write=()=>{
+  if(!cityJournalAllowed(actor,id))return;
+  const result=cityJournal.write(localStorage,entry.slot,actor,{overwrite:!entry.empty,expectedSavedAt:entry.savedAt});
+  cityObject(id,result.ok?'已將目前旅程寫入第 '+entry.slot+' 頁。':result.reason);
+  if(result.ok)cityActionDialogue('你合上日記，這段旅程已妥善記錄。');
+ };
+ if(id==='journal-write'){
+  if(entry.empty)write();else cityActionDialogue('第 '+entry.slot+' 頁已有日記。確定覆蓋這一頁？',[{label:'覆蓋日記',fn:write},{label:'取消',fn:()=>{}}]);return;
+ }
+ if(entry.empty)return;
+ const recent=entry.recent.map(x=>x.message+(x.thought?' '+x.thought:'')).join('\n');
+ cityActionDialogue(cityJournalEntryLabel(entry)+'\n\n'+(recent||'這一頁沒有近期旅途紀錄。')+'\n\n讀取後將回到這段旅程，目前進度會被替換。原自動存檔將保留一份備份。',[{label:'讀取這段旅程',fn:()=>{
+  if(!cityJournalAllowed(actor,id))return;
+  const loaded=cityJournal.read(localStorage,entry.slot,entry.savedAt);
+  if(!loaded.ok){cityObject(id,loaded.reason);return;}
+  // Write through the existing campaign adapter before reloading. Never discard the live actor on failure.
+  if(!citySlot.write(localStorage,loaded.state,{replace:true})){cityObject(id,'讀取失敗，目前進度未切換。');return;}
+  const url=new URL(location.href);url.searchParams.delete('start');location.replace(url.href);
+ }},{label:'繼續目前旅程',fn:()=>{}}]);
+}
+function renderCityJournalPages(section,id){
+ const result=cityJournal.list(localStorage);
+ if(!result.ok){const note=document.createElement('p');note.className='city-object-feedback';note.textContent=result.reason;section.append(note);return;}
+ for(const entry of result.slots){
+  const button=document.createElement('button');button.type='button';button.className='choice';paintCityAction(button,cityJournalEntryLabel(entry),'object');button.disabled=cityBusy||(id==='journal-read'&&entry.empty);button.onclick=()=>guardedAction(()=>cityJournalPage(id,entry));section.append(button);
+ }
+}
 function cityAction(id,key){
  if(cityBusy)return;
  if(id==='bed'&&key==='sleep'){cityStartSelectedSleep();return;}
@@ -7726,6 +7760,8 @@ function cityAction(id,key){
  if((s.scene==='rental-room'&&id==='door'&&key==='leave')||(s.scene==='rental-corridor'&&id==='return'&&key==='return')){void cityDoor(id,key);return;}
  if(id==='window'&&key.startsWith('curtain-')){void cityCurtain(id,key);return;}
  cityUnlockAudio();
+ if(id==='desk'&&key==='journal-view'&&cityCore.seatedAtDesk(s)&&!BAG_TRIAL){cityObject('desk-journal');return;}
+ if(id==='desk-journal'&&['journal-write-view','journal-read-view'].includes(key)&&cityJournalAllowed(s,id)){cityObject(key==='journal-write-view'?'journal-write':'journal-read');return;}
  if(key==='desk-drawers-view'&&id==='desk'){cityObject('desk-drawers');return;}
  if(key==='desk-notice-view'&&id==='desk'){cityObject('desk-notice');return;}
  if(id==='desk-notice'&&['read','notice-take','notice-store'].includes(key)){if(cityCore.inspect(s,id)?.actions.some(([k])=>k===key))cityAction('desk',key);return;}
@@ -7852,6 +7888,9 @@ function cityObjectCardData(actor,id,view){
   lamp:{name:'室內吊燈',status:open?'點亮中':'已熄滅',description:'提供室內照明。',image:art.lamp},
   'desk-lamp':{name:'桌上油燈',status:open?'點亮中':'已熄滅',description:'照亮書桌。',image:icons['desk-lamp']},
   ...Object.fromEntries(cityCore.drawerIds.map(drawer=>[drawer,{name:'書桌'+cityCore.objects.find(o=>o.id===drawer).name,status:cityCore.isOpen(actor,drawer)?'已拉開':'關閉',description:cityCore.isOpen(actor,drawer)?view.text:'書桌右側的收納抽屜。',image:art.desk}])),
+  'desk-journal':{name:'個人日記',description:view.text},
+  'journal-write':{name:'撰寫日記',description:view.text},
+  'journal-read':{name:'閱讀日記',description:view.text},
   'desk-drawers':{name:'抽屜',description:view.text,image:art.desk},
   'desk-notice':{name:'校方通知',description:view.text,image:icons.desk||art.desk},
   desk:{name:'木製書桌',status:cityCore.seatedAtDesk(actor)?'坐在書桌前':({desk:'通知在桌上',carried:'通知已攜帶',delivered:'通知已交付'})[actor.reportV1.notice],description:view.text,image:art.desk},
@@ -7869,9 +7908,9 @@ function cityObjectCardData(actor,id,view){
 }
 function renderCityObjectPanel(out){
  const selected=cityRoomSelection();if(!selected)return;
- const id=selected.objectId,view=cityCore.interactionView(s,id,{standalone:true});
+ const id=selected.objectId,view=cityCore.interactionView(s,id,{standalone:true,journalAvailable:!BAG_TRIAL});
  if(!view||(cityCore.isBagId(id)&&!['bed','sleep'].includes(cityCore.bagById(s,id)?.location))){sceneActionView=null;return;}
- const name=cityCore.objects.find(o=>o.id===id)?.name||(cityCore.isBagId(id)?cityCore.bagById(s,id)?.label:id==='bag-place-select'?'選擇旅行袋':id==='wardrobe-items'?'衣物管理':id==='report-notice'?'報到通知':id==='desk-drawers'?'抽屜':id==='desk-notice'?'校方通知':cityCore.wardrobeItems.find(i=>'wardrobe-item:'+i.id===id)?.name)||'物件資訊';
+ const name=cityCore.objects.find(o=>o.id===id)?.name||(cityCore.isBagId(id)?cityCore.bagById(s,id)?.label:id==='bag-place-select'?'選擇旅行袋':id==='wardrobe-items'?'衣物管理':id==='report-notice'?'報到通知':id==='desk-drawers'?'抽屜':id==='desk-notice'?'校方通知':id==='desk-journal'?'個人日記':id==='journal-write'?'撰寫日記':id==='journal-read'?'閱讀日記':cityCore.wardrobeItems.find(i=>'wardrobe-item:'+i.id===id)?.name)||'物件資訊';
  $('sidePanelTitle').textContent=name;$('placeDrawerSummary').textContent='物件互動';$('placeDrawerPanel').setAttribute('aria-label',name);
  const list=document.createElement('section');list.className='city-object-panel scene-action-list';
  const card=cityObjectCardData(s,id,view),head=document.createElement('div');head.className='city-object-card-head';
@@ -7913,6 +7952,7 @@ function renderCityObjectPanel(out){
  }
  const actionPanel=window.DungeonActionButtonsV1.panelActions(view.actions,{skip:([key])=>(cityCore.isBagId(id)&&key.startsWith('supply-'))||(cityObserving&&id==='window'&&key==='look')||(id==='door'&&['door-open','door-close'].includes(key)),isExit:([key])=>window.DungeonObjectInteractionV1.returnAction(id,key,{isDrawer:cityCore.isDrawer})});
  if(actionPanel.exit){const [key,label]=actionPanel.exit;exit={label,action:()=>cityAction(id,key)};}
+ if(['journal-write','journal-read'].includes(id))renderCityJournalPages(section,id);
  if(id==='bed'&&actionPanel.visible.some(([key])=>key==='sleep'))renderCitySleepControls(section);
  for(const [key,label] of actionPanel.visible){
   if(id==='bed'&&key==='sleep')continue;
@@ -7920,7 +7960,7 @@ function renderCityObjectPanel(out){
   add(shown,()=>cityAction(id,key),key==='leave'?'route':key);
  }
  if(cityObserving&&id==='window')exit={label:'離開窗前',action:()=>{cityObserving=false;cityObject('window');}};
- if(!exit)exit=cityCore.isDrawer(id)?{label:'返回抽屜',action:()=>cityObject('desk-drawers')}:['desk-drawers','desk-notice'].includes(id)?{label:'返回書桌',action:()=>cityObject('desk')}:{label:'返回',action:cityClearSelection};
+ if(!exit)exit=cityCore.isDrawer(id)?{label:'返回抽屜',action:()=>cityObject('desk-drawers')}:['journal-write','journal-read'].includes(id)?{label:'返回日記',action:()=>cityObject('desk-journal')}:['desk-drawers','desk-notice','desk-journal'].includes(id)?{label:'返回書桌',action:()=>cityObject('desk')}:{label:'返回',action:cityClearSelection};
  if(!cityCore.isBagId(id)&&section.childElementCount===1)section.remove();
  add(exit.label,exit.action,'back');out.append(list);
 }

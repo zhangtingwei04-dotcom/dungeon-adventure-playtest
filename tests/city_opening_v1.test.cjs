@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const window={};
-for(const name of ['engine_foundation_v1','audio_core_v1','engine_events_save_v1','scene_action_time_v1','timed_tasks_v1','furniture_storage_v1','life_actions_v1','interaction_core_v1','character_location_core_v1','city_opening_v1','city_investigation_v1','city_campaign_save_v1','city_transitions_v1']){
+for(const name of ['engine_foundation_v1','audio_core_v1','engine_events_save_v1','scene_action_time_v1','timed_tasks_v1','furniture_storage_v1','life_actions_v1','interaction_core_v1','character_location_core_v1','city_opening_v1','city_investigation_v1','city_campaign_save_v1','journal_save_v1','city_transitions_v1']){
  new Function('window',fs.readFileSync(path.join(__dirname,'../assets',name+'.js'),'utf8'))(window);
 }
 const c=window.DungeonCityOpeningV1,save=window.DungeonCityCampaignSaveV1;
@@ -150,6 +150,27 @@ const drawerPlan=c.quickClaimPlan(drawerActor,'desk-drawers');ck(drawerPlan.coun
 const drawerClaim=batch(drawerActor,'desk-drawers');ck(drawerClaim.count>0&&drawerActor.reportV1.notice==='desk'&&c.seatedAtDesk(drawerActor),'batch drawers preserves notice and seat');
 const drawerStore=batch(drawerActor,'desk-drawers','store');ck(drawerStore.count>0&&c.drawerIds.every(id=>!c.isOpen(drawerActor,id)),'drawer store closes all');
 drawerActor.scene='rental-street';ck(!c.inspect(drawerActor,'desk-drawers')&&!c.inspect(drawerActor,'desk-notice')&&c.quickClaimPlan(drawerActor,'desk-drawers').count===0,'groups unavailable outside room');
+// Independent manual journal, no autosave overwrite.
+const journalActor=c.create(),journalStorage=new Map(),journalDisk={getItem:k=>journalStorage.get(k)??null,setItem:(k,v)=>journalStorage.set(k,v)};
+const journal=window.DungeonJournalSaveV1.create({key:save.key+'_journal_v1',valid:save.valid,capacity:5});
+ck(!c.inspect(journalActor,'desk-journal'),'journal only seated');
+act(journalActor,'desk','sit-desk');
+ck(c.interactionView(journalActor,'desk',{journalAvailable:true}).actions.some(([k])=>k==='journal-view')&&c.inspect(journalActor,'desk-journal').actions.length===2,'journal menu');
+ck(!c.interactionView(journalActor,'desk').actions.some(([k])=>k==='journal-view'),'preview does not advertise unsupported persistence');
+ck(journal.list(journalDisk).slots.length===5&&journal.list(journalDisk).slots.every(x=>x.empty),'empty five slots');
+save.write(journalDisk,journalActor);const autoBefore=journalDisk.getItem(save.key);
+const written=journal.write(journalDisk,1,journalActor);ck(written.ok&&journalDisk.getItem(save.key)===autoBefore,'manual independent of auto');
+const minuteBefore=journalActor.worldMinutes;act(journalActor,'desk','read');
+ck(journal.read(journalDisk,1).state.worldMinutes===minuteBefore,'snapshot detached');
+ck(!journal.write(journalDisk,1,journalActor).ok,'overwrite requires confirmation');
+ck(!journal.write(journalDisk,1,journalActor,{overwrite:true,expectedSavedAt:written.savedAt-1}).ok,'stale confirmation rejected');
+const replaced=journal.write(journalDisk,1,journalActor,{overwrite:true,expectedSavedAt:written.savedAt});
+ck(replaced.ok&&journal.read(journalDisk,1).state.worldMinutes===journalActor.worldMinutes,'explicit overwrite');
+ck(!journal.read(journalDisk,1,written.savedAt).ok,'stale read rejected');
+ck(journal.write(journalDisk,2,journalActor).ok&&journal.list(journalDisk).slots.filter(x=>!x.empty).length===2,'separate slots');
+ck(!journal.read(journalDisk,3).ok&&!journal.write(journalDisk,6,journalActor).ok,'empty and invalid slot rejected');
+ck(!journal.write({getItem:()=>null,setItem:()=>{throw Error('quota')}},1,journalActor).ok,'quota failure');
+journalDisk.setItem(journal.key,'broken');ck(!journal.list(journalDisk).ok&&!journal.write(journalDisk,1,journalActor).ok&&journalDisk.getItem(journal.key)==='broken','corrupt journal protected');
 // Independent service contracts: no rental-room IDs are needed by the container or flow.
 const shared=window.DungeonContainerCoreV1.create({items:()=>[{id:'x'},{id:'y'}],home:(a,i)=>a.homes[i.id],carried:(a,i)=>a.pocket.includes(i.id),capacity:()=>2,accepts:()=>true});
 const demo={homes:{x:'locker',y:'locker'},pocket:['y']};
