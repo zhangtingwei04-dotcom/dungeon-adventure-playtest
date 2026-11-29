@@ -4714,7 +4714,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <!-- Heavy battle visuals load on first encounter or explicit combat test. -->
 <script src="./assets/encounter_motion_v1.js?v=4-body-scale"></script>
 <script src="./assets/battle_playtest_v1.js?v=encounter-motion-v1"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=31-render-fix"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=2-locks"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=5"></script><script src="./assets/city_transitions_v1.js?v=7-item-sync"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=32-quick-claim"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=2-locks"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=5"></script><script src="./assets/city_transitions_v1.js?v=7-item-sync"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -7255,7 +7255,7 @@ function cityTurnCorridor(){if(cityBusy||s.scene!=='rental-corridor')return;city
 function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:previewLightMinute()};}
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=156';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=157';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(s,cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -8695,7 +8695,7 @@ const ACTION_GLYPHS=Object.freeze({
 function cityActionStyle(label,kind){
  const match=label.match(/\s*(?:[·・]\s*|[（(])([0-9]+\s*分鐘)\s*[）)]?$/);
  const title=match?label.slice(0,match.index).trim():label;
- let icon=kind==='back'||/^返回|^離開窗前/.test(title)?'back':kind==='turn'||/^轉向/.test(title)?'turn':kind==='route'||/^前往|^離開房間/.test(title)?'walk':/衣物|制服|換裝|穿戴|穿上|脫下/.test(title)?'shirt':/燈|點亮|熄滅/.test(title)?'lamp':/休息|睡眠/.test(title)?'bed':/閱讀|通知|公文/.test(title)?'book':/窗|窗簾/.test(title)?'window':/打開|關上|開啟|關閉/.test(title)?'door':/調查|觀察|查看/.test(title)?'search':/拿取|收納|存放|取出|放回/.test(title)?'box':kind==='event'?'star':'chevron';
+ let icon=kind==='back'||/^返回|^離開窗前/.test(title)?'back':kind==='turn'||/^轉向/.test(title)?'turn':kind==='route'||/^前往|^離開房間/.test(title)?'walk':/衣物|制服|換裝|穿戴|穿上|脫下/.test(title)?'shirt':/燈|點亮|熄滅/.test(title)?'lamp':/休息|睡眠/.test(title)?'bed':/閱讀|通知|公文/.test(title)?'book':/窗|窗簾/.test(title)?'window':/打開|關上|開啟|關閉/.test(title)?'door':/調查|觀察|查看/.test(title)?'search':/領取|拿取|收納|存放|取出|放回/.test(title)?'box':kind==='event'?'star':'chevron';
  return {title,time:match?match[1]:'',icon,back:kind==='back'};
 }
 function paintCityAction(button,label,kind){
