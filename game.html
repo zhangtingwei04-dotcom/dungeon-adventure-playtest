@@ -4657,7 +4657,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <script src="./assets/bird_motion_live_v1.js?v=2-hop-joints"></script>
 <script src="./assets/scene_environment_v1.js?v=17-species-wind"></script>
 <script src="./assets/winter_surfaces_v1.js?v=8-contour-snow"></script>
-<script src="./assets/ui_audio_v1.js?v=2-wood"></script>
+<script src="./assets/ui_audio_v1.js?v=3-lock"></script>
 <script src="./assets/music_core_v1.js?v=1"></script>
 <script src="./assets/engine_foundation_v1.js?v=2-periods"></script>
 <script src="./assets/engine_events_save_v1.js?v=1.5-journal-time"></script>
@@ -4714,7 +4714,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <!-- Heavy battle visuals load on first encounter or explicit combat test. -->
 <script src="./assets/encounter_motion_v1.js?v=4-body-scale"></script>
 <script src="./assets/battle_playtest_v1.js?v=encounter-motion-v1"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=25"></script><script src="./assets/interior_furniture_v1.js?v=21"></script><script src="./assets/city_campaign_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=5"></script><script src="./assets/city_transitions_v1.js?v=6"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=26-locks"></script><script src="./assets/interior_furniture_v1.js?v=21"></script><script src="./assets/city_campaign_save_v1.js?v=2-locks"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=5"></script><script src="./assets/city_transitions_v1.js?v=6"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -5542,6 +5542,7 @@ function backpackContents(){
  for(const item of s.recovery.items){
   const def=RECOVERABLE[item.id];if(def)push('items',item.known?def.name:def.raw);
  }
+ if(CITY_NATIVE)for(const key of cityCore.keys(s))push('special',key.name);
  for(const name of s.items)if(typeof name==='string')push(CITY_NATIVE&&name==='academy_report_notice'?'special':'items',CITY_NATIVE&&name==='academy_report_notice'?'軍校報到通知':name);
  for(const [name,n] of Object.entries(s.recovery.parts))push('materials',name,n);
  for(const [name,n] of Object.entries(s.forestRare.ingredients))push('materials',name,n);
@@ -7254,7 +7255,7 @@ function cityTurnCorridor(){if(cityBusy||s.scene!=='rental-corridor')return;city
 function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:previewLightMinute()};}
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=136';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=145';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(s,cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -7305,9 +7306,12 @@ function cityLock(locked){cityBusy=locked;$('app').inert=locked;}
 const cityTransitions=window.DungeonCityTransitionsV1.create({core:cityCore,wait:cityWait,show:cityVisual,commit:(actor,id,key)=>cityCore.act(actor,id,key),valid:actor=>actor===s});
 async function cityDoor(id,key){
  if(cityBusy)return;const before=s.scene;let result;
+ if(!cityCore.inspect(s,id)?.actions.some(x=>x[0]===key)){inspectInScene('房門已上鎖，需要對應的鑰匙。',[{label:'返回',fn:()=>{}}]);return;}
+ const unlockFirst=cityCore.locked(s,'rental_room_door');
  cityUnlockAudio();cityLock(true);
  try{
   openSceneDialogue([{kind:'narration',text:key==='leave'?'準備走出房間……':'準備返回房間……'}],'city-transit');
+  if(unlockFirst&&s.sound){await cityWait(80);void window.DungeonUIAudioV1?.play('lock');await cityWait(180);}
   const renderer=cityFrame?.contentWindow?.DungeonCitySceneRendererV1;
   if(!renderer?.passage||!renderer?.animateRentalDoor){result=await cityTransitions.door(s,id,key);}
   else if(!cityCore.inspect(s,id)?.actions.some(x=>x[0]===key)){result={ok:false,reason:'目前無法移動。'};}
@@ -7334,6 +7338,7 @@ async function cityDoor(id,key){
     else{visual(snapshot(false));await cityWait(timing.timing.door);}
    }else{renderer.setRentalDoor(0);visual(s);}
   }
+  if(result?.ok&&s.scene==='rental-corridor'&&cityCore.locked(s,'rental_room_door')&&s.sound){void window.DungeonUIAudioV1?.play('lock');await cityWait(180);}
  }catch(error){console.warn('City transition',error);result={ok:false,reason:'未能完成移動，請再試一次。'};}
  finally{cityLock(false);closeSceneDialogue();}
  if(result?.ok&&s.scene!==before){if(s.scene==='rental-corridor')cityCorridorFacing='stairs';cityObserving=false;sceneActionView=null;s.visits[s.scene]=(s.visits[s.scene]||0)+1;}
@@ -7372,6 +7377,7 @@ function cityAction(id,key){
   const movement=before==='rental-corridor'&&s.scene==='rental-street'?'downstairs':before==='rental-street'&&s.scene==='rental-corridor'?'upstairs':null;
   if(movement&&s.sound)cityFrame?.contentWindow?.DungeonCitySceneRendererV1?.playMovement?.(movement);
  }
+ if((key==='door-lock'||key==='door-unlock')&&s.sound)void window.DungeonUIAudioV1?.play('lock');
  if(key==='look')cityObserving=true;
  if(key==='curtain-close')cityObserving=false;
  render();
@@ -7465,7 +7471,7 @@ function cityObjectCardData(actor,id,view){
  const info={
   wardrobe:{name:'木製衣櫃',status:open?'已打開':'關閉',description:open?'櫃內有 '+cityCore.wardrobeContents(actor).length+' 件衣物。':'收放私人衣物。',image:open?art['wardrobe-open']:art.wardrobe},
   chest:{name:'木製收納箱',status:open?'已打開':'關閉',description:open?view.text:'收納私人用品。',image:open?art['chest-open']:art.chest},
-  door:{name:'木製房門',status:open?'已打開':'關閉',description:'通往二樓公共走廊。',image:icons.door},
+  door:{name:'木製房門',status:open?'已打開':cityCore.locked(actor,'rental_room_door')?'已上鎖':'未上鎖',description:'通往二樓公共走廊。',image:icons.door},
   window:{name:'採光窗',status:({open:'窗簾拉開',half:'窗簾半開',closed:'窗簾關閉'})[cityCore.curtainState(actor)],description:view.text,image:art.window},
   lamp:{name:'室內吊燈',status:open?'點亮中':'已熄滅',description:'提供室內照明。',image:art.lamp},
   'desk-lamp':{name:'桌上油燈',status:open?'點亮中':'已熄滅',description:'照亮書桌。',image:icons['desk-lamp']},
@@ -9434,7 +9440,7 @@ $('soundBtn').onclick=()=>{s.sound=!s.sound;if(s.sound){if(CITY_NATIVE)cityUnloc
  if(CITY_NATIVE)document.addEventListener('click',event=>{
   if(event.defaultPrevented||cityBusy||!s.sound)return;
   const button=event.target.closest?.('button,[role="button"]');
-  if(!button||button.disabled||button.closest('[inert],[aria-disabled="true"],.hidden')||button.id==='soundBtn')return;
+  if(!button||button.disabled||button.closest('[inert],[aria-disabled="true"],.hidden')||button.id==='soundBtn'||/^(上鎖|解鎖房門)$/.test(button.textContent.trim()))return;
   const active=activeDialogueSurface();if(active&&!active.contains(button)&&!dialogueInfoAllowed(button))return;
   void window.DungeonUIAudioV1?.play(button.classList.contains('scene-object-card')?'select':'click');
  },true);
