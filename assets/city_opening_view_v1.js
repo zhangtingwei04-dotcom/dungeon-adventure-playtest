@@ -63,8 +63,13 @@
   };
   let chestPreview = 'open';
   const sceneOnly=new URLSearchParams(location.search).get('mode')==='scene';
-  const furnitureAudio = !sceneOnly && new URLSearchParams(location.search).get('furniture-audio') === '1'
-    ? window.DungeonRoomFurnitureAudioPreview : null;
+  const furniturePreview = !sceneOnly && new URLSearchParams(location.search).get('furniture-audio') === '1';
+  const furnitureAudio = furniturePreview ? window.DungeonRoomFurnitureAudioPreview : null;
+  const doorDuration = furniturePreview ? 620 : 360;
+  if (furniturePreview) {
+    document.documentElement.style.setProperty('--room-door-duration', doorDuration + 'ms');
+    document.documentElement.style.setProperty('--furniture-open-close-duration', '420ms');
+  }
   const audibleFurniture = new Set(['door', 'wardrobe', 'chest']);
   function actWithFurnitureAudio(item, key) {
     const audible = furnitureAudio && audibleFurniture.has(item);
@@ -638,13 +643,13 @@
         if(!city.isOpen(game,'door')){
           actWithFurnitureAudio('door','door-open');
           show('打開房門……');
-          await wait(380);
+          await wait(doorDuration + 20);
         }
         show('走出房間……');
         await wait(80);
         actWithFurnitureAudio('door','door-close');
         show('隨手關上房門……');
-        await wait(380);
+        await wait(doorDuration + 20);
       }catch(error){
         console.warn('Door animation interrupted; completing travel.',error);
       }

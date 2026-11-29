@@ -105,9 +105,9 @@ a{color:#e3c88f}
 #windowWeather{max-width:100%;font:inherit;color:inherit;background:#253a30}
 .furniture .furniture-open-image{
   position:absolute;left:0;bottom:0;width:100%;height:109%;object-fit:contain;object-position:center bottom;
-  opacity:0;transition:opacity .18s ease-out;
+  opacity:0;transition:opacity var(--furniture-open-close-duration, 180ms) ease-out;
 }
-.furniture .furniture-closed-image{transition:opacity .18s ease-out}
+.furniture .furniture-closed-image{transition:opacity var(--furniture-open-close-duration, 180ms) ease-out}
 .furniture[data-open=true] .furniture-open-image{opacity:1}
 .furniture[data-open=true] .furniture-closed-image{opacity:0}
 @media(prefers-reduced-motion:reduce){.furniture .furniture-open-image,.furniture .furniture-closed-image{transition:none}}
@@ -145,7 +145,7 @@ a{color:#e3c88f}
 
 .furniture .chest-open-image{
   position:absolute;left:0;bottom:0;width:123.076923%;height:auto;
-  opacity:0;transition:opacity .18s ease-out;
+  opacity:0;transition:opacity var(--furniture-open-close-duration, 180ms) ease-out;
 }
 .furniture[data-open=true] .chest-open-image{opacity:1}
 .furniture .chest-open-image{display:block;pointer-events:none}
@@ -180,19 +180,19 @@ main:has(#layoutEditor[open]:not([hidden])) .furniture[aria-pressed=true]{outlin
 
 /* Interior interactions: reversible, independent visual states. */
 /* Door: original closed art and shadow-only interior portal. */
-.door-opening{position:absolute;display:block;inset:0;pointer-events:none;z-index:4;overflow:hidden;clip-path:polygon(25% 12%,98% 6%,98% 98%,25% 93%);background:linear-gradient(180deg,var(--portal-dark,#211811) 0%,transparent 19%,transparent 82%,var(--portal-edge,#3c2c20) 100%),linear-gradient(100deg,var(--portal-edge,#59412d) 0%,var(--portal-mid,#33261d) 38%,var(--portal-dark,#2c2119) 78%,var(--portal-mid,#39291d) 100%);opacity:0;transition:opacity .36s ease}
+.door-opening{position:absolute;display:block;inset:0;pointer-events:none;z-index:4;overflow:hidden;clip-path:polygon(25% 12%,98% 6%,98% 98%,25% 93%);background:linear-gradient(180deg,var(--portal-dark,#211811) 0%,transparent 19%,transparent 82%,var(--portal-edge,#3c2c20) 100%),linear-gradient(100deg,var(--portal-edge,#59412d) 0%,var(--portal-mid,#33261d) 38%,var(--portal-dark,#2c2119) 78%,var(--portal-mid,#39291d) 100%);opacity:0;transition:opacity var(--room-door-duration, 360ms) ease}
 .door-opening::after{content:'';position:absolute;inset:0;box-shadow:inset 3px 0 5px #241b1744;pointer-events:none}
 .furniture .door-reveal{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;image-rendering:auto}
 .furniture .door-seam{position:absolute;inset:0;width:100%;height:100%;z-index:7;pointer-events:none;color:var(--door-seam-color,#e6b875);opacity:var(--door-seam-strength,0);image-rendering:auto}
 .door-reveal .jamb-light{fill:var(--door-light-core,#a18a69);opacity:var(--door-light-strength,.14)}
-.door-leaf{position:relative;z-index:6;opacity:1;transition:opacity 0s .36s}
-.door-frame{position:absolute;inset:0;background:url('assets/interiors/rental-room/reference/door.webp') center/100% 100% no-repeat;pointer-events:none;z-index:3;opacity:0;transition:opacity 0s .36s}
-.door-swing{position:absolute;inset:0;z-index:5;pointer-events:none;transform-origin:98% 50%;transform:perspective(320px) rotateY(0deg);opacity:0;visibility:visible;transition:transform .36s cubic-bezier(.42,0,.22,1),opacity 0s .36s,visibility 0s;backface-visibility:hidden}
+.door-leaf{position:relative;z-index:6;opacity:1;transition:opacity 0s var(--room-door-duration, 360ms)}
+.door-frame{position:absolute;inset:0;background:url('assets/interiors/rental-room/reference/door.webp') center/100% 100% no-repeat;pointer-events:none;z-index:3;opacity:0;transition:opacity 0s var(--room-door-duration, 360ms)}
+.door-swing{position:absolute;inset:0;z-index:5;pointer-events:none;transform-origin:98% 50%;transform:perspective(320px) rotateY(0deg);opacity:0;visibility:visible;transition:transform var(--room-door-duration, 360ms) cubic-bezier(.42,0,.22,1),opacity 0s var(--room-door-duration, 360ms),visibility 0s;backface-visibility:hidden}
 .door-swing::before{content:'';position:absolute;inset:0;background:url('assets/interiors/rental-room/reference/door.webp') center/100% 100% no-repeat;clip-path:polygon(25% 12%,98% 6%,98% 98%,25% 93%)}
 .furniture[data-item=door][data-open=true] .door-opening{opacity:1}
 .furniture[data-item=door][data-open=true] .door-leaf{opacity:0;transition:opacity 0s}
 .furniture[data-item=door][data-open=true] .door-frame{opacity:1;transition:opacity 0s}
-.furniture[data-item=door][data-open=true] .door-swing{transform:perspective(320px) rotateY(-90deg);opacity:1;visibility:hidden;transition:transform .36s cubic-bezier(.42,0,.22,1),opacity 0s,visibility 0s .36s;animation:door-motion-soften .36s ease}
+.furniture[data-item=door][data-open=true] .door-swing{transform:perspective(320px) rotateY(-90deg);opacity:1;visibility:hidden;transition:transform var(--room-door-duration, 360ms) cubic-bezier(.42,0,.22,1),opacity 0s,visibility 0s var(--room-door-duration, 360ms);animation:door-motion-soften var(--room-door-duration, 360ms) ease}
 @keyframes door-motion-soften{0%,100%{filter:blur(0)}45%{filter:blur(.8px)}}
 @media(prefers-reduced-motion:reduce){.furniture[data-item=door] .door-leaf,.furniture[data-item=door] .door-frame,.furniture[data-item=door] .door-swing,.furniture[data-item=door] .door-opening{transition:none!important;animation:none!important}}
 
@@ -253,7 +253,7 @@ html[data-renderer=scene] .furniture{outline:none!important}
 <script src="assets/city_transitions_v1.js?v=3"></script>
 <script src="assets/chest_close_v4.js?v=6"></script>
 <script src="assets/room_furniture_audio_preview_v1.js?v=1"></script>
-<script src="assets/city_opening_view_v1.js?v=77"></script>
+<script src="assets/city_opening_view_v1.js?v=78"></script>
 <script>
 (function(){
  const panel=document.getElementById('layoutEditor'), quick=document.getElementById('layoutQuick');
