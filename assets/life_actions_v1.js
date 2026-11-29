@@ -24,8 +24,8 @@
  function until(a,target){if(!Number.isSafeInteger(target)||target<0||target>=1440)return null;const diff=(target-a.worldMinutes%1440+1440)%1440||1440;return validSleepMinutes(diff)?diff:null;}
  const bedMade=a=>a.flags?.bedMadeV1!==false;
  function makeBed(a){a.flags.bedMadeV1=true;}
- function beforeSleep(a){a.flags.bedMadeV1=false;if(preference(a,'autoSleepCurtains')){a.flags.curtainState='closed';(a.flags.furnitureOpen??={}).window=false;}if(preference(a,'autoSleepLights')){(a.flags.furnitureOpen??={}).lamp=false;a.flags.furnitureOpen['desk-lamp']=false;}}
- function afterWake(a){if(preference(a,'autoMakeBed'))makeBed(a);const m=a.worldMinutes%1440;if(preference(a,'autoWakeCurtains')&&m>=360&&m<1080){a.flags.curtainState='open';(a.flags.furnitureOpen??={}).window=true;}}
+ function beforeSleep(a){if(preference(a,'autoSleepCurtains')){a.flags.curtainState='closed';(a.flags.furnitureOpen??={}).window=false;}if(preference(a,'autoSleepLights')){(a.flags.furnitureOpen??={}).lamp=false;a.flags.furnitureOpen['desk-lamp']=false;}}
+ function afterWake(a,{make=preference(a,'autoMakeBed')}={}){a.flags.bedMadeV1=false;if(make)makeBed(a);const m=a.worldMinutes%1440;if(preference(a,'autoWakeCurtains')&&m>=360&&m<1080){a.flags.curtainState='open';(a.flags.furnitureOpen??={}).window=true;}}
  function beforeLeave(a){
   const furniture=a.flags.furnitureOpen??={};
   if(preference(a,'autoLeaveCurtains')){a.flags.curtainState='closed';furniture.window=false;}
@@ -68,7 +68,7 @@
  }
  // Future washroom or inn adapters can explicitly call this after a successful hygiene action.
  function clean(a,amount=100){if(!Number.isFinite(amount)||amount<0)return false;const v=ensure(a);v.cleanliness=clamp(v.cleanliness+amount);return true;}
- root.DungeonLifeActionsV1=Object.freeze({version:'1.4.0',defaults,settings,routines,createRoutine,valid,ensure,preference,snapshot,timeUpdate,validSleepMinutes,until,bedMade,makeBed,beforeSleep,afterWake,beforeLeave,afterReturn,clean});
- root.DungeonEngineV1.register({id:'character.life-actions',version:'1.4.0',requires:['engine.time']});
+ root.DungeonLifeActionsV1=Object.freeze({version:'1.4.1',defaults,settings,routines,createRoutine,valid,ensure,preference,snapshot,timeUpdate,validSleepMinutes,until,bedMade,makeBed,beforeSleep,afterWake,beforeLeave,afterReturn,clean});
+ root.DungeonEngineV1.register({id:'character.life-actions',version:'1.4.1',requires:['engine.time']});
  root.DungeonEngineV1.onTime('character.life-actions',timeUpdate);
 })(window);

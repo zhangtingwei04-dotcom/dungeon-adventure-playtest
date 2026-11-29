@@ -72,6 +72,10 @@ homeActor.flags.autoReturnLights='false';ck(!save.valid(homeActor),'home routine
 const boundary=c.create();boundary.worldMinutes=1078;life.beforeLeave(boundary);boundary.worldMinutes=1081;life.afterReturn(boundary);ck(c.isOpen(boundary,'lamp')&&c.curtainState(boundary)==='closed','arrival uses actual arrival time');
 // Flexible sleep and bed state preserve legacy defaults.
 const bedActor=c.create();bedActor.flags.autoMakeBed=false;
+const bedPrep=c.sleepVisualPreparation(bedActor);
+ck(life.bedMade(bedPrep)&&life.bedMade(bedActor),'sleep preparation preserves made bed');
+const restBed=c.create();act(restBed,'bed','rest');ck(life.bedMade(restBed),'short rest does not disturb bedding');
+const wakeVisual=c.create();life.afterWake(wakeVisual,{make:false});ck(!life.bedMade(wakeVisual),'wake visual explicitly shows unmade bed even with auto make on');life.makeBed(wakeVisual);ck(life.bedMade(wakeVisual),'visual make bed restores tidy state');
 const bedStart=bedActor.worldMinutes;const bedResult=c.act(bedActor,'bed','sleep',{sleepMinutes:90});
 ck(bedResult.ok&&bedActor.worldMinutes===bedStart+90&&!life.bedMade(bedActor),'90 minute sleep leaves bed unmade');
 ck(choices(bedActor,'bed').includes('make-bed')&&save.valid(bedActor),'unmade bed persists');

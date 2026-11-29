@@ -4795,7 +4795,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <!-- Heavy battle visuals load on first encounter or explicit combat test. -->
 <script src="./assets/encounter_motion_v1.js?v=4-body-scale"></script>
 <script src="./assets/battle_playtest_v1.js?v=encounter-motion-v1"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=6-bed-routines"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=55-bed-routines"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=10-bed-routines"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=6-location"></script><script src="./assets/city_transitions_v1.js?v=3-bed-state"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=7-wake-bedding"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=55-bed-routines"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=10-bed-routines"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=6-location"></script><script src="./assets/city_transitions_v1.js?v=3-bed-state"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -7398,7 +7398,7 @@ function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind
 let citySleepVisualOverride=null;
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=183';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=184';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -7619,16 +7619,20 @@ async function citySleep(sleepMinutes=480){
   save();render();
   show('安靜地睡著了……',before);
   if(!reduced){await cityWait(400);for(let i=1;i<=8;i++){time.textContent=clockLabel(before+Math.round((actor.worldMinutes-before)*i/8));await cityWait(145);}}
+  // Reveal the unmade bed only at the actual wake-up stage, never during preparation.
+  const life=window.DungeonLifeActionsV1;
+  prepared.flags.bedMadeV1=false;citySleepVisualOverride=prepared;syncCityScene();
   show('醒來了',actor.worldMinutes);await cityWait(550);await fade(1,0,850);
   overlay.remove();
-  const beforeWakeCurtain=cityCore.curtainState(prepared),bedWasMade=window.DungeonLifeActionsV1.bedMade(prepared);
-  window.DungeonLifeActionsV1.afterWake(prepared);
-  const madeNow=!bedWasMade&&window.DungeonLifeActionsV1.bedMade(prepared);
-  if(madeNow){const unmade=JSON.parse(JSON.stringify(prepared));unmade.flags.bedMadeV1=false;citySleepVisualOverride=unmade;syncCityScene();await cityWait(120);}
+  const beforeWakeCurtain=cityCore.curtainState(prepared);
+  life.afterWake(prepared,{make:false});
   if(beforeWakeCurtain!==cityCore.curtainState(prepared)){
    cityCurtainAnimating=true;citySleepVisualOverride=prepared;syncCityScene();await cityWait(840);cityCurtainAnimating=false;syncCityScene();
   }
-  if(madeNow){citySleepVisualOverride=prepared;syncCityScene();await cityWait(450);}
+  if(life.preference(actor,'autoMakeBed')){
+   await cityWait(600);
+   life.makeBed(prepared);citySleepVisualOverride=prepared;syncCityScene();await cityWait(450);
+  }
   if(cityCore.autoDressOnWake(actor))await citySleepGearMotion(prepared,actor,'take');
  }catch(error){console.warn('Sleep transition',error);if(!result)result={ok:false,reason:'睡眠操作中斷，請重試。'};}
  finally{overlay.remove();cityCurtainAnimating=false;citySleepVisualOverride=null;cityLock(false);if(actor===s&&result){cityObject('bed');cityActionDialogue(result.ok?'你睜開眼睛，休息時間已結束。'+(window.DungeonLifeActionsV1.preference(s,'autoMakeBed')?' 床鋪已整理好。':'')+(cityCore.hasSleepPending(s)?' 睡前收好的裝備還在原處。':''):result.reason,[...(result.ok&&cityCore.hasSleepPending(s)?[{label:'取回睡前裝備',fn:()=>void citySleepDress()}]:[]),{label:'繼續',fn:()=>{}}]);}else syncCityScene();}
