@@ -1214,10 +1214,27 @@
         for (const [layer, image] of layers) {
           const layerFilter = getComputedStyle(layer).filter;
           g.filter = [hallFilter, layerFilter].filter(value => value && value !== 'none').join(' ') || 'none';
-          g.drawImage(image, Number(layer.getAttribute('x')) * width / 1672,
-            Number(layer.getAttribute('y')) * height / 941,
-            Number(layer.getAttribute('width')) * width / 1672,
-            Number(layer.getAttribute('height')) * height / 941);
+          const inner=group.firstElementChild, base=inner.getCTM(), current=layer.getCTM();
+          if(!base||!current)continue;
+          const m=base.inverse().multiply(current);
+          g.save();
+          g.scale(width/1672,height/941);
+          const fixture=layer.closest('[data-fixture]');
+          const mask=fixture?.querySelector('[clip-path]');
+          if(mask&&typeof Path2D!=='undefined'){
+            const id=mask.getAttribute('clip-path').slice(5,-1);
+            const path=hall.querySelector('#'+id+' path'),cm=mask.getCTM();
+            if(path&&cm){
+              const c=base.inverse().multiply(cm);
+              g.transform(c.a,c.b,c.c,c.d,c.e,c.f);
+              g.clip(new Path2D(path.getAttribute('d')));
+              const back=c.inverse();g.transform(back.a,back.b,back.c,back.d,back.e,back.f);
+            }
+          }
+          g.transform(m.a,m.b,m.c,m.d,m.e,m.f);
+          g.drawImage(image,Number(layer.getAttribute('x')),Number(layer.getAttribute('y')),
+            Number(layer.getAttribute('width')),Number(layer.getAttribute('height')));
+          g.restore();
         }
       } finally { g.restore(); }
       return true;
