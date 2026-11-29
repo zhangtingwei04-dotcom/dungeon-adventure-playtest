@@ -4787,7 +4787,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <!-- Heavy battle visuals load on first encounter or explicit combat test. -->
 <script src="./assets/encounter_motion_v1.js?v=4-body-scale"></script>
 <script src="./assets/battle_playtest_v1.js?v=encounter-motion-v1"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=2-default-on"></script><script src="./assets/city_opening_v1.js?v=49-default-on"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=7-life-core"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=5"></script><script src="./assets/city_transitions_v1.js?v=sleep-bags-1"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=2-default-on"></script><script src="./assets/interaction_core_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=50-interaction-core"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=7-life-core"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=5"></script><script src="./assets/city_transitions_v1.js?v=sleep-bags-1"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -5629,9 +5629,9 @@ function backpackContents(){
 // One travel-bag presentation for the bedside and carried inventory.
 function travelBagQuickActions(id,onTransfer){
  const bar=document.createElement('div');bar.className='city-object-quick-actions carried-bag-shortcuts travel-bag-quick-actions';
- for(const [mode,label,plan] of [['store','一鍵存放',cityCore.quickStorePlan(s,id)],['take','一鍵領取',cityCore.quickClaimPlan(s,id)]]){
-  const btn=document.createElement('button');btn.type='button';btn.className='city-object-quick-claim carried-bag-quick travel-bag-quick';btn.dataset.transfer=mode;btn.textContent=label;btn.disabled=cityBusy||!plan.count;
-  btn.setAttribute('aria-label',label+'旅行袋內物品（'+plan.count+' 件）');
+ for(const {mode,label,count,disabled} of window.DungeonActionButtonsV1.transferButtons({store:cityCore.quickStorePlan(s,id),take:cityCore.quickClaimPlan(s,id),busy:cityBusy})){
+  const btn=document.createElement('button');btn.type='button';btn.className='city-object-quick-claim carried-bag-quick travel-bag-quick';btn.dataset.transfer=mode;btn.textContent=label;btn.disabled=disabled;
+  btn.setAttribute('aria-label',label+'旅行袋內物品（'+count+' 件）');
   btn.onclick=()=>onTransfer(mode,btn);bar.append(btn);
  }
  return bar;
@@ -7390,7 +7390,7 @@ function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind
 let citySleepVisualOverride=null;
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=174';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=175';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -7536,17 +7536,17 @@ async function citySleepGearMotion(from,to,mode){
  const show=state=>{citySleepVisualOverride=state;syncCityScene();};
  try{
   show(from);
-  for(const step of steps){
+  await window.DungeonAnimationFlowV1.sequence(steps,{valid:()=>cityBusy,run:async step=>{
    if(step.kind==='wardrobe'){
     label.textContent=step.state.flags.furnitureOpen.wardrobe?'打開衣櫃……':'關上衣櫃……';
-    show(step.state);await cityWait(step.wait);continue;
+    show(step.state);await cityWait(step.wait);return;
    }
    label.textContent=(taking?(step.kind==='bag'?'拿起':'穿回'):'放好')+step.label+'……';
    show(taking?step.before:step.state);
    const renderer=cityFrame?.contentWindow?.DungeonCitySceneRendererV1;
    try{if(renderer?.sleepItemMotion)await renderer.sleepItemMotion(step.id,step.kind,mode);else await cityWait(360);}catch(error){console.warn('Sleep equipment motion',error);}
    show(step.state);await cityWait(80);
-  }
+  }});
  }finally{label.remove();citySleepVisualOverride=to;syncCityScene();}
 }
 async function citySleepDress(){
@@ -7765,9 +7765,9 @@ function renderCityObjectPanel(out){
   titleRow.append(travelBagQuickActions(id,(mode,btn)=>guardedAction(()=>void cityStorageQuickClaim(id,btn,mode))));
  }else if(['desk','wardrobe','chest'].includes(id)){
   const quickActions=document.createElement('div');quickActions.className='city-object-quick-actions';
-  for(const [mode,label,plan] of [['store','一鍵存放',cityCore.quickStorePlan(s,id)],['take','一鍵領取',cityCore.quickClaimPlan(s,id)]]){
-   const quick=document.createElement('button');quick.type='button';quick.className='city-object-quick-claim';quick.dataset.transfer=mode;quick.textContent=label;quick.disabled=cityBusy||!plan.count;
-   quick.setAttribute('aria-label',label+card.name+'（'+plan.count+' 件）');
+  for(const {mode,label,count,disabled} of window.DungeonActionButtonsV1.transferButtons({store:cityCore.quickStorePlan(s,id),take:cityCore.quickClaimPlan(s,id),busy:cityBusy})){
+   const quick=document.createElement('button');quick.type='button';quick.className='city-object-quick-claim';quick.dataset.transfer=mode;quick.textContent=label;quick.disabled=disabled;
+   quick.setAttribute('aria-label',label+card.name+'（'+count+' 件）');
    quick.onclick=()=>guardedAction(()=>void cityStorageQuickClaim(id,quick,mode));quickActions.append(quick);
   }
   titleRow.append(quickActions);
@@ -7789,12 +7789,9 @@ function renderCityObjectPanel(out){
   heading.remove();
   renderTravelBagItems(section,view,(mode,step)=>guardedAction(()=>cityAction(id,step.key)));
  }
- for(const [key,label] of view.actions){
-  if(cityCore.isBagId(id)&&key.startsWith('supply-'))continue;
-  if(cityObserving&&id==='window'&&key==='look')continue;
-  if(id==='door'&&['door-open','door-close'].includes(key))continue;
-  const returns=['bag-back','notice-back','storage-back','report-back'].includes(key)||(key==='storage-list'&&id!=='wardrobe')||(key==='close'&&(cityCore.isDrawer(id)||id==='wardrobe'||id==='chest'));
-  if(returns){exit={label,action:()=>cityAction(id,key)};continue;}
+ const actionPanel=window.DungeonActionButtonsV1.panelActions(view.actions,{skip:([key])=>(cityCore.isBagId(id)&&key.startsWith('supply-'))||(cityObserving&&id==='window'&&key==='look')||(id==='door'&&['door-open','door-close'].includes(key)),isExit:([key])=>window.DungeonObjectInteractionV1.returnAction(id,key,{isDrawer:cityCore.isDrawer})});
+ if(actionPanel.exit){const [key,label]=actionPanel.exit;exit={label,action:()=>cityAction(id,key)};}
+ for(const [key,label] of actionPanel.visible){
   const shown=id==='bed'&&key==='supply-take:travel-bag'?'攜帶旅行袋':label;
   add(shown,()=>cityAction(id,key),key==='leave'?'route':key);
  }
