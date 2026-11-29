@@ -19,16 +19,21 @@
  }
  root.DungeonObjectInteractionV1=freeze({version:'1.0.0',allows,view,returnAction});
  function transfer({plan,mode='take',execute,free,onFinish}){
-  const storing=mode==='store',verb=storing?'存放':'領取',moved=[];let done=false,reason='',blocked=false;
+  const storing=mode==='store',verb=storing?'存放':'領取',moved=[];let done=false,busy=false,reason='',blocked=false;
   function step(x){
+   if(busy)return {ok:false,reason:'操作進行中。'};
    if(done||reason)return {ok:false,reason:reason||'操作已結束。'};
    if(!storing&&x.key!=='close'&&!free()){blocked=true;reason='口袋空間不足，物品留在原處。';return {ok:false,capacityBlocked:true,reason};}
-   const r=execute(x);if(r.ok&&r.moved)moved.push(...r.moved);
-   if(!r.ok||r.capacityBlocked){blocked=!!r.capacityBlocked;reason=r.reason||r.message||'無法繼續轉移。';}
-   return r;
+   busy=true;
+   try{
+    const r=execute(x);if(r.ok&&r.moved)moved.push(...r.moved);
+    if(!r.ok||r.capacityBlocked){blocked=!!r.capacityBlocked;reason=r.reason||r.message||'無法繼續轉移。';}
+    return r;
+   }catch(error){reason='操作中斷，請重新檢視物品。';throw error;}finally{busy=false;}
   }
   function finish(interrupted=''){
-   if(!done){if(interrupted&&!reason)reason=interrupted;if(moved.length)onFinish?.([...moved]);done=true;}
+   if(busy)throw Error('Cannot finish a transfer during execution');
+   if(!done){if(interrupted&&!reason)reason=interrupted;done=true;if(moved.length)onFinish?.([...moved]);}
    return {count:moved.length,moved:[...moved],blocked,reason,message:'已'+verb+' '+moved.length+' 件物品。'+(reason?' '+reason:'')};
   }
   return {plan,step,finish};
