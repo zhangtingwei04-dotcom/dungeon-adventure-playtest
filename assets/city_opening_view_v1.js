@@ -1232,7 +1232,7 @@
       const choice=button(label, () => {
         if(doorTransit||curtainAnimating)return;
         if(key.startsWith('drawer-view:')){select(key.slice(12));return;}
-        if(key==='bag-view'){const bag=city.bedBag(game);if(bag)select(bag.id);return;}
+        if(key==='bag-view'||key.startsWith('bag-view:')){const bag=key==='bag-view'?city.bedBag(game):city.bagById(game,key.slice(9));if(bag)select(bag.id);return;}
         if(key==='bag-place-select'){select('bag-place-select');return;}
         if(key==='bag-back'){select('bed');return;}
         if(key==='notice-back'){select('desk');return;}
