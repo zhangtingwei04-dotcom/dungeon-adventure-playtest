@@ -4428,6 +4428,15 @@ html.stage-locked #app[data-city-native=true] #placeActionPanel #placePrimaryAct
 #app[data-city-native=true] #placeDrawerList .city-object-quick-actions button.city-object-quick-claim{font-size:14px!important;padding:4px 7px!important;min-height:30px!important}
 #app[data-city-native=true] #placeDrawerList button.city-object-quick-claim[data-transfer=store]{background:linear-gradient(#62816b,#3a5c49)!important;color:#f5efda!important;border-color:#9bb397!important}
 #app[data-city-native=true] #placeDrawerList button.city-object-quick-claim:disabled{background:#39433e!important;color:#a2aaa0!important;border-color:#666d60!important;opacity:.85;box-shadow:none;cursor:default}
+</style><style id="city-carried-bag-v1">
+.carried-travel-bag{display:flex;flex-direction:column;gap:5px;border:1px solid #9b885b70;border-radius:7px;padding:6px;margin:6px 0 9px;background:#17392d90}
+.carried-bag-toggle{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-height:40px;padding:7px 9px;background:linear-gradient(#375747,#233f34);color:#f1dfb8;border:1px solid #ad9868;border-radius:7px;font:inherit;text-align:left}
+.carried-bag-toggle span:last-child{font-size:.85em;color:#d9c79d;white-space:nowrap}
+.carried-bag-shortcuts{display:flex;justify-content:flex-end;gap:5px}
+.carried-bag-quick{border:1px solid #e3c58b;border-radius:999px;padding:5px 10px;background:#d6b476;color:#29291e;font:inherit;font-weight:600;min-height:30px}
+.carried-bag-quick[data-transfer=store]{background:#52745e;border-color:#9bb397;color:#f5efda}
+.carried-bag-quick:disabled{background:#39433e;color:#a2aaa0;border-color:#666d60}
+.carried-bag-item{width:100%;text-align:left;border:1px solid #8e8058;border-radius:6px;background:#29473a;color:#eee2c8;font:inherit;padding:7px 9px;min-height:36px}
 </style></head>
 <body>
 <div id="app"><div id="worldFrame" aria-hidden="true">
@@ -4763,7 +4772,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <!-- Heavy battle visuals load on first encounter or explicit combat test. -->
 <script src="./assets/encounter_motion_v1.js?v=4-body-scale"></script>
 <script src="./assets/battle_playtest_v1.js?v=encounter-motion-v1"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=35-quick-store"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=2-locks"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=5"></script><script src="./assets/city_transitions_v1.js?v=7-item-sync"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=36-carried-bag"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=2-locks"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=5"></script><script src="./assets/city_transitions_v1.js?v=7-item-sync"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -5601,6 +5610,38 @@ function backpackContents(){
  if(s.beetle.terrarium)push('special','小型生態箱');
  return entries;
 }
+let carriedTravelBagExpanded=false;
+function renderCarriedTravelBag(out){
+ if(!CITY_NATIVE||!s.items.includes('旅行袋')){carriedTravelBagExpanded=false;return;}
+ const box=document.createElement('section');box.className='carried-travel-bag';
+ const cap=cityCore.containerSpace(s,'travel-bag'),toggle=document.createElement('button');toggle.type='button';toggle.className='carried-bag-toggle';
+ toggle.setAttribute('aria-expanded',String(carriedTravelBagExpanded));
+ const name=document.createElement('span');name.textContent='旅行袋';
+ const state=document.createElement('span');state.textContent=cap.used+'/'+cap.limit+' 格 '+(carriedTravelBagExpanded?'▴':'▾');toggle.append(name,state);
+ function refresh(){const y=out.scrollTop;if(out.id==='journalContent')journal('items');else renderPlaceDrawer();out.scrollTop=y;}
+ toggle.onclick=()=>{if(cityBusy||activeDialogueSurface())return;carriedTravelBagExpanded=!carriedTravelBagExpanded;refresh();};
+ box.append(toggle);out.append(box);
+ if(!carriedTravelBagExpanded)return;
+ function transfer(steps,verb){
+  if(cityBusy||activeDialogueSurface()||!s.items.includes('旅行袋'))return;
+  let count=0,reason='';
+  for(const step of steps){const result=cityCore.act(s,step.id,step.key);if(!result.ok){reason=result.reason;break;}count++;if(result.capacityBlocked){reason=result.message;break;}}
+  save();refresh();toast(reason||'已'+verb+' '+count+' 件物品。');
+ }
+ const shortcuts=document.createElement('div');shortcuts.className='carried-bag-shortcuts';
+ for(const [mode,label,plan] of [['store','一鍵存放',cityCore.quickStorePlan(s,'travel-bag')],['take','一鍵領取',cityCore.quickClaimPlan(s,'travel-bag')]]){
+  const btn=document.createElement('button');btn.type='button';btn.className='carried-bag-quick';btn.dataset.transfer=mode;btn.textContent=label;btn.disabled=!plan.count||cityBusy;
+  btn.onclick=()=>transfer((mode==='store'?cityCore.quickStorePlan:cityCore.quickClaimPlan)(s,'travel-bag').steps,mode==='store'?'存放':'領取');shortcuts.append(btn);
+ }
+ box.append(shortcuts);
+ const view=cityCore.inspect(s,'travel-bag');
+ const note=document.createElement('p');note.className='side-info-note';note.textContent=view.text;box.append(note);
+ for(const [key,label] of view.actions){
+  if(!key.startsWith('supply-'))continue;
+  const row=document.createElement('button');row.type='button';row.className='carried-bag-item';row.textContent=label;
+  row.onclick=()=>transfer([{id:'travel-bag',key}],key.startsWith('supply-store:')?'存放':'領取');box.append(row);
+ }
+}
 function renderBackpackPanel(out){
 
  normalizeEquipmentV1();
@@ -5626,6 +5667,7 @@ function renderBackpackPanel(out){
  const cityCapacity=CITY_NATIVE?cityCore.carryStatus(s):null;
  meta.textContent=cityCapacity?'隨身空間 '+cityCapacity.used+'/'+cityCapacity.limit+' 格 · 剩餘 '+cityCapacity.free+' 格':entries.length+' 種物品 · '+entries.reduce((n,e)=>n+e.count,0)+' 件／份 · 尚無負重限制';
  out.appendChild(meta);
+ renderCarriedTravelBag(out);
  const filters=document.createElement('div');filters.className='bag-filters';
  for(const [key,label] of [['all','全部'],['items','物品'],['materials','材料'],['special','特殊']]){
   const btn=document.createElement('button');btn.type='button';
@@ -5641,7 +5683,7 @@ function renderBackpackPanel(out){
  let visible=0;
  for(const [category,title] of [['items','隨身物品'],['materials','探索與採集材料'],['special','特殊物品']]){
   if(backpackView!=='all'&&backpackView!==category)continue;
-  const items=entries.filter(e=>e.category===category);
+  const items=entries.filter(e=>e.category===category&&!(CITY_NATIVE&&e.name==='旅行袋'));
   if(!items.length)continue;
   visible+=items.length;
   const heading=document.createElement('div');heading.className='bag-group-heading';heading.textContent=title;
@@ -7305,7 +7347,7 @@ function cityTurnCorridor(){if(cityBusy||s.scene!=='rental-corridor')return;city
 function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:previewLightMinute()};}
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=160';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=161';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(s,cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
