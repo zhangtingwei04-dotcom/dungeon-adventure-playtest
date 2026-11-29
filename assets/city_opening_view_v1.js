@@ -832,7 +832,7 @@
       const angle=progress*Math.PI/2, inward=Math.sin(angle);
       // In an oblique hallway view a fully open door is not necessarily
       // edge-on. Keep a small visible face inside the room, with depth.
-      const sx=Math.cos(angle)+.24*inward;
+      const sx=Math.max(0,Math.cos(angle));
       const dx=ft[0]-hinge, hingeCenter=(ht[1]+hb[1])/2;
       const projectX=x=>hinge+(x-hinge)*sx;
       function verticalAt(x){
@@ -848,7 +848,7 @@
       const thickness=Math.sign(dx)*Math.max(.7,Math.abs(dx)*.027)*inward;
       edge.setAttribute('points',[[px,top],[px+thickness,top+Math.abs(thickness)*.3],[px+thickness,bottom-Math.abs(thickness)*.3],[px,bottom]].map(p=>p.join(',')).join(' '));
       edge.setAttribute('opacity',String(inward));
-      leaf.setAttribute('visibility','visible');
+      leaf.setAttribute('visibility',progress>=1?'hidden':'visible');
     }
   }
   function returnToClosed(leaf,edge){
