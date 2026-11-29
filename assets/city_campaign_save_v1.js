@@ -17,6 +17,8 @@
    const slots=ids.map(id=>defs.find(v=>v.id===id).slot);
    if(new Set(slots).size!==slots.length)return false;
   }
+  if(a.lifeV1!==undefined&&(!root.DungeonLifeActionsV1?.valid(a.lifeV1)||a.lifeV1.lastSleep!==null&&a.lifeV1.lastSleep>a.worldMinutes))return false;
+  for(const key of ['autoSleepLights','autoWakeCurtains'])if(a.flags[key]!==undefined&&typeof a.flags[key]!=='boolean')return false;
   const extra=a.flags.extraBagsV1;
   if(extra!==undefined){
    if(!map(extra))return false;
