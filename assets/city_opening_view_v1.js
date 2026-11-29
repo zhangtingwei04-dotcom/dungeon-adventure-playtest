@@ -63,9 +63,9 @@
   };
   let chestPreview = 'open';
   const sceneOnly=new URLSearchParams(location.search).get('mode')==='scene';
-  const furniturePreview = !sceneOnly && new URLSearchParams(location.search).get('furniture-audio') === '1';
+  const furniturePreview = sceneOnly || new URLSearchParams(location.search).get('furniture-audio') === '1';
   const furnitureAudio = furniturePreview ? window.DungeonRoomFurnitureAudioPreview : null;
-  const doorDuration = furniturePreview ? 620 : 360;
+  const doorDuration = furniturePreview ? window.DungeonCityTransitionsV1.timing.door : 360;
   if (furniturePreview) {
     document.documentElement.style.setProperty('--room-door-duration', doorDuration + 'ms');
     document.documentElement.style.setProperty('--furniture-open-close-duration', '420ms');
@@ -912,6 +912,7 @@
   render();
   if(sceneOnly){
     let svgSource='',svgImage=null,lastVisualKey='',visualRevision=0;
+    let lastRoomState = null;
     const thumbState=new WeakMap();
     get('scene').addEventListener('load',()=>visualRevision++,true);
     window.addEventListener('resize',()=>visualRevision++);
@@ -943,9 +944,21 @@
     window.DungeonCitySceneRendererV1=Object.freeze({update(state,observe=false,options={}){
       const next=window.DungeonCityTransitionsV1.visualState(state,observe,options),key=JSON.stringify(next);
       if(key===lastVisualKey)return false;
+      const previous = lastRoomState;
+      lastRoomState = next;
+      if (!next.sound) furnitureAudio?.stopAll();
+      if (next.sound && previous?.sound && next.scene === 'rental-room') {
+        const stayedInRoom = previous.scene === 'rental-room';
+        for (const item of audibleFurniture) {
+          const opened = !!next.flags.furnitureOpen[item];
+          if (stayedInRoom ? opened !== !!previous.flags.furnitureOpen[item] : item === 'door' && opened) {
+            void furnitureAudio?.play(item, opened);
+          }
+        }
+      }
       game={scene:next.scene,seed:next.seed,worldMinutes:next.worldMinutes,flags:next.flags,storageV1:next.storageV1};
       observingWindow=next.observe;curtainAnimating=next.curtainAnimating;thunderSound=next.sound;parentPreview=next.preview;selected=null;
       render();lastVisualKey=key;visualRevision++;return true;
-    },unlockAudio(){weather.unlockAudio();},thumbnail});
+    },unlockAudio(){weather.unlockAudio();void furnitureAudio?.unlock();},thumbnail});
   }
 })();

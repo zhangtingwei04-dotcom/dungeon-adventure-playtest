@@ -46,17 +46,26 @@
     for (const item of new Set([...pending.keys(), ...active.keys()])) stop(item);
   }
 
-  async function play(item, opened) {
+  function unlock() {
     const AudioContext = root.AudioContext || root.webkitAudioContext;
-    if (!AudioContext || document.hidden) return;
+    if (!AudioContext) return Promise.resolve(false);
+    try {
+      context ??= new AudioContext();
+      for (const id of Object.keys(files)) getBuffer(id).catch(() => {});
+      return (context.state === 'running' ? Promise.resolve() : context.resume()).then(() => true, () => false);
+    } catch {
+      return Promise.resolve(false);
+    }
+  }
+
+  async function play(item, opened) {
+    if (document.hidden) return;
     stop(item);
     const token = Symbol();
     pending.set(item, token);
     try {
-      context ??= new AudioContext();
-      const running = context.state === 'running' ? Promise.resolve() : context.resume();
-      for (const id of Object.keys(files)) getBuffer(id).catch(() => {});
-      const [, buffer] = await Promise.all([running, getBuffer(item + (opened ? '-open' : '-close'))]);
+      if (!await unlock() || pending.get(item) !== token || document.hidden) return;
+      const buffer = await getBuffer(item + (opened ? '-open' : '-close'));
       if (pending.get(item) !== token || document.hidden) return;
       const source = context.createBufferSource();
       const gain = context.createGain();
@@ -82,5 +91,5 @@
     if (document.hidden) stopAll();
   });
   root.addEventListener('pagehide', stopAll);
-  root.DungeonRoomFurnitureAudioPreview = Object.freeze({ play, stopAll });
+  root.DungeonRoomFurnitureAudioPreview = Object.freeze({ unlock, play, stopAll });
 })(window);

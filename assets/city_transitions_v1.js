@@ -1,6 +1,6 @@
 /* Housing animation orchestration. Visual snapshots never mutate the live actor. */
 (function(root){'use strict';
- const timing=Object.freeze({door:360,settle:80});
+ const timing=Object.freeze({door:620,settle:80});
  function visualState(actor,observe=false,options={}){
   const flags=actor.flags||{};
   return {scene:actor.scene,seed:actor.seed,worldMinutes:actor.worldMinutes,
@@ -21,7 +21,7 @@
      show(snapshot(actor,true,true),'走出房間……');await wait(timing.settle);show(snapshot(actor,false,true),'隨手關上房門……');await wait(timing.door+20);}catch(error){console.warn('Door visual fallback',error);}}
     if(!valid(actor))return {ok:false,reason:'移動已取消。'};
     const result=commit(actor,id,key);
-    if(result.ok&&enter){try{show(snapshot(actor,true),'走進房間……');await wait(timing.settle);show(snapshot(actor,false),'隨手關上房門……');await wait(timing.door+20);}catch(error){console.warn('Door visual fallback',error);}}
+    if(result.ok&&enter){try{show(snapshot(actor,true),'走進房間……');await wait(timing.door+timing.settle);show(snapshot(actor,false),'隨手關上房門……');await wait(timing.door+20);}catch(error){console.warn('Door visual fallback',error);}}
     return result;
    }finally{busy=false;}
   }
