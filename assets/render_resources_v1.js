@@ -80,5 +80,21 @@
   if(sources.length)doc.write(sources.map(src=>'<script src="'+src+'"><'+'/script>').join(''));
   return sources.length;
  }
- root.DungeonRenderResourcesV1=Object.freeze({onceLoad,imageCache,frameCache,sharedFrames,entryTarget,launchTarget,savePresence,shouldLoadForestArt,scriptLoader,campaignProfile,forestArtSources,insertForestArt});
+ // Optional combat visuals preserve the original dependency order.
+ const battleArtSources=Object.freeze(["./assets/monsters/moss_beast_art_v2.js?v=2-direct-png","./assets/creature_rig_math_v1.js?v=1","./assets/creature_motion_core_v1.js?v=1","./assets/monsters/moss_beast_v3_profile.js?v=2","./assets/creature_mouth_v1.js?v=3","./assets/monsters/moss_beast_v3_mouth_profile.js?v=2","./assets/creature_head_v1.js?v=3","./assets/monsters/moss_beast_v3_head_profile.js?v=1","./assets/monsters/moss_beast_v3_front_quarter_head_profiles.js?v=1","./assets/monsters/moss_beast_v3_rear_back_head_profiles.js?v=1","./assets/creature_secondary_v1.js?v=2","./assets/monsters/moss_beast_v3_secondary_profile.js?v=1","./assets/monsters/moss_beast_v3_directional_secondary_profiles.js?v=1","./assets/monsters/moss_beast_v3_adapter.js?v=6","./assets/monsters/moss_beast_v3_quarter_profile.js?v=1","./assets/monsters/moss_beast_v3_quarter_mouth_profile.js?v=2","./assets/monsters/moss_beast_v3_quarter_adapter.js?v=5","./assets/monsters/moss_beast_v3_axial_profiles.js?v=1","./assets/monsters/moss_beast_v3_front_mouth_profile.js?v=1","./assets/monsters/moss_beast_v3_axial_adapter.js?v=6","./assets/monsters/moss_beast_v3_rear_profile.js?v=1","./assets/monsters/moss_beast_v3_rear_mouth_profile.js?v=1","./assets/monsters/moss_beast_v3_rear_adapter.js?v=5","./assets/creature_direction_v1.js?v=3","./assets/battle_exit_v1.js?v=3","./assets/creature_close_attack_v1.js?v=2","./assets/battle_impact_v1.js?v=1","./assets/player_attack_v1.js?v=4","./assets/monsters/moss_beast_live_v3.js?v=2"]);
+ function featureLoader(loader,sources,ready){
+  let current=null,complete=false;
+  function load(){
+   if(complete)return Promise.resolve(true);
+   if(current)return current;
+   current=Promise.resolve().then(()=>loader.sequence(sources)).then(()=>{
+    if(!ready())throw Error('Feature loaded without required exports');
+    complete=true;return true;
+   }).catch(error=>{current=null;throw error;});
+   return current;
+  }
+  return Object.freeze({load,ready:()=>complete,loading:()=>!!current&&!complete});
+ }
+ function battleVisualLoader(doc=document){return featureLoader(scriptLoader(doc),battleArtSources,()=>Boolean(root.DungeonMossBeastLiveV3&&root.DungeonMossBeastArtV2));}
+ root.DungeonRenderResourcesV1=Object.freeze({onceLoad,imageCache,frameCache,sharedFrames,entryTarget,launchTarget,savePresence,shouldLoadForestArt,scriptLoader,campaignProfile,forestArtSources,insertForestArt,battleArtSources,featureLoader,battleVisualLoader});
 })(window);
