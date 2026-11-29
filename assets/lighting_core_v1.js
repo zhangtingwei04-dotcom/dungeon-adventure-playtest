@@ -17,6 +17,12 @@ function adjacent({exterior,naturalReach=.48,lamps=[]}){
 // A doorway transfers light only if the adjacent space actually has a source.
 // Room emission is sampled from actual sources, independently of the viewer.
 // Other rooms can supply their own source lists without changing the renderer.
+// Shared interior daylight profile. Geometry-specific renderers place the
+// local window bounce; the exterior sample remains the single clock/weather source.
+function windowDaylight(exterior,{reach=.48,bounce=.28}={}){
+ const level=clamp((exterior.outsideBrightness-.10)/.98);
+ return {level,natural:level*reach,bounce:level*bounce,color:exterior.color};
+}
 function roomEmission({exterior,curtain='open',lamp=false,deskLamp=false}){
  return adjacent({exterior,naturalReach:.62*(transmission[curtain]??1),lamps:[
   {on:lamp,strength:.77,color:[255,204,133]},
@@ -129,5 +135,5 @@ function paint(canvas,state){
  }
  paintPortal(ctx,w,h,state.portalProjection,'tint');
 }
-root.DungeonLightingV1=Object.freeze({version:'1.3.6',kinds,transmission,adjacent,roomEmission,doorwayEmission,doorwayCavity,portalProjection,sample,interpolate,paint});
+root.DungeonLightingV1=Object.freeze({version:'1.3.7',kinds,transmission,adjacent,windowDaylight,roomEmission,doorwayEmission,doorwayCavity,portalProjection,sample,interpolate,paint});
 })(window);
