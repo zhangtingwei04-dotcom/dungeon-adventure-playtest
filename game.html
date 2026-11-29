@@ -4422,7 +4422,13 @@ html.stage-locked #app[data-city-native=true] #placeActionPanel #placePrimaryAct
 #app[data-city-native=true] #placeDrawerList .city-object-actions{gap:6px}
 @media(prefers-reduced-motion:reduce){#app[data-city-native=true] .city-action-row,#app[data-city-native=true] .city-object-quick-claim{transition:none!important;transform:none!important}}
 </style>
-</head>
+<style id="city-storage-quick-pair">
+#app[data-city-native=true] #placeDrawerList .city-object-title-row{flex-wrap:wrap;gap:3px 5px}
+#app[data-city-native=true] #placeDrawerList .city-object-quick-actions{display:flex;flex:0 0 auto;gap:4px;margin-left:auto;max-width:100%}
+#app[data-city-native=true] #placeDrawerList .city-object-quick-actions button.city-object-quick-claim{font-size:14px!important;padding:4px 7px!important;min-height:30px!important}
+#app[data-city-native=true] #placeDrawerList button.city-object-quick-claim[data-transfer=store]{background:linear-gradient(#62816b,#3a5c49)!important;color:#f5efda!important;border-color:#9bb397!important}
+#app[data-city-native=true] #placeDrawerList button.city-object-quick-claim:disabled{background:#39433e!important;color:#a2aaa0!important;border-color:#666d60!important;opacity:.85;box-shadow:none;cursor:default}
+</style></head>
 <body>
 <div id="app"><div id="worldFrame" aria-hidden="true">
  <svg class="worldFrameArt" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" preserveAspectRatio="none">
@@ -4757,7 +4763,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <!-- Heavy battle visuals load on first encounter or explicit combat test. -->
 <script src="./assets/encounter_motion_v1.js?v=4-body-scale"></script>
 <script src="./assets/battle_playtest_v1.js?v=encounter-motion-v1"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=34-storage-capacity"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=2-locks"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=5"></script><script src="./assets/city_transitions_v1.js?v=7-item-sync"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=35-quick-store"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=2-locks"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=5"></script><script src="./assets/city_transitions_v1.js?v=7-item-sync"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -7299,7 +7305,7 @@ function cityTurnCorridor(){if(cityBusy||s.scene!=='rental-corridor')return;city
 function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:previewLightMinute()};}
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=159';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=160';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(s,cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -7404,37 +7410,37 @@ async function cityCurtain(id,key){
  }finally{cityCurtainAnimating=false;cityLock(false);render();}
  if(cityObserving)cityWindowMenu(result.message);else cityObject('window');
 }
-async function cityStorageQuickClaim(id,button){
+async function cityStorageQuickClaim(id,button,mode='take'){
  if(cityBusy||s.scene!=='rental-room'||cityRoomSelection()?.objectId!==id)return;
- const actor=s,plan=cityCore.quickClaimPlan(actor,id);
+ const actor=s,storing=mode==='store',planFor=storing?cityCore.quickStorePlan:cityCore.quickClaimPlan,plan=planFor(actor,id),verb=storing?'存放':'領取';
  if(!plan.count)return;
- cityUnlockAudio();cityLock(true);button.disabled=true;button.textContent='領取中…';
- let failure='',blocked=false;
+ cityUnlockAudio();cityLock(true);button.disabled=true;button.textContent=verb+'中…';
+ let failure='',blocked=false,reason='';
  try{
   for(const step of plan.steps){
-   if(actor!==s||actor.scene!=='rental-room'){failure='領取已中止。';break;}
-   if(step.key!=='close'&&id!=='bed'&&!cityCore.carryStatus(actor).free){blocked=true;break;}
+   if(actor!==s||actor.scene!=='rental-room'){failure='操作已中止。';break;}
    const result=cityCore.act(actor,step.id,step.key);
-   if(!result.ok){if(result.capacityBlocked)blocked=true;else failure=result.reason;break;}
+   if(!result.ok){if(result.capacityBlocked){blocked=true;reason=result.reason;}else failure=result.reason;break;}
    syncCityScene();
-   if(step.key.startsWith('supply-take')||step.key==='notice-take'||step.key==='item-take')save();
+   if(/^(supply-(take|store)|notice-take|item-(take|store))/.test(step.key))save();
    if(step.wait)await cityWait(step.wait);
-   if(result.capacityBlocked){blocked=true;break;}
+   if(result.capacityBlocked){blocked=true;reason=result.message;break;}
   }
- }catch(error){console.warn('Storage quick claim',error);failure='領取中斷，已取得的物品仍保留。';}
+ }catch(error){console.warn('Storage quick transfer',error);failure='操作中斷，已轉移的物品仍保留。';}
  finally{
-  if(actor===s&&actor.scene==='rental-room'){
-   const targets=id==='desk'?cityCore.drawerIds:id==='bed'?[]:[id];
-   for(const target of targets)if(cityCore.isOpen(actor,target)){
-    cityCore.act(actor,target,'close');syncCityScene();await cityWait(400);
+  try{
+   if(actor===s&&actor.scene==='rental-room'){
+    const targets=id==='desk'?cityCore.drawerIds:['bed','travel-bag'].includes(id)?[]:[id];
+    for(const target of targets)if(cityCore.isOpen(actor,target)){
+     cityCore.act(actor,target,'close');syncCityScene();await cityWait(400);
+    }
    }
-  }
-  cityLock(false);
+  }finally{cityLock(false);}
   if(actor===s&&actor.scene==='rental-room'){
-   const remaining=cityCore.quickClaimPlan(actor,id).count, gained=Math.max(0,plan.count-remaining);
-   const message=failure||('已領取 '+gained+' 件物品。'+(blocked?'隨身空間不足，剩餘 '+remaining+' 件留在原處。':''));
+   const remaining=planFor(actor,id).count,gained=Math.max(0,plan.count-remaining);
+   const message=failure||('已'+verb+' '+gained+' 件物品。'+(blocked?(reason||'空間不足，剩餘物品留在原處。'):''));
    cityObject(id,message);
-   if(blocked)toast('隨身空間不足，未領取的物品留在原處。');
+   if(blocked)toast(reason||'空間不足，未轉移的物品留在原處。');
   }else render();
  }
 }
@@ -7444,6 +7450,8 @@ function cityAction(id,key){
  if(id==='window'&&key.startsWith('curtain-')){void cityCurtain(id,key);return;}
  cityUnlockAudio();
  if(key.startsWith('drawer-view:')){cityObject(key.slice(12));return;}
+ if(key==='bag-view'){cityObject('travel-bag');return;}
+ if(key==='bag-back'){cityObject('bed');return;}
  if(key==='storage-list'){cityObject('wardrobe-items');return;}
  if(key==='storage-back'){cityObject('wardrobe');return;}
  if(key.startsWith('item:')){cityObject('wardrobe-item:'+key.slice(5));return;}
@@ -7561,6 +7569,7 @@ function cityObjectCardData(actor,id,view){
   ...Object.fromEntries(cityCore.drawerIds.map(drawer=>[drawer,{name:'書桌'+cityCore.objects.find(o=>o.id===drawer).name,status:cityCore.isOpen(actor,drawer)?'已拉開':'關閉',description:cityCore.isOpen(actor,drawer)?view.text:'書桌右側的收納抽屜。',image:art.desk}])),
   desk:{name:'木製書桌',status:({desk:'通知在桌上',carried:'通知已攜帶',delivered:'通知已交付'})[actor.reportV1.notice],description:view.text,image:art.desk},
   bed:{name:'木製單人床',status:'',description:view.text,image:art.bed},
+  'travel-bag':{name:'旅行袋',status:'袋內 '+cityCore.containerSpace(actor,'travel-bag').used+'/'+cityCore.containerSpace(actor,'travel-bag').limit+' 格',description:view.text,image:'assets/interiors/furniture/travel-bag-v1.svg?v=2-original'},
   mirror:{name:'立式鏡子',status:'',description:view.text,image:icons.mirror},
   'wardrobe-items':{name:'衣物管理',status:cityCore.wardrobeContents(actor).length+' 件存於衣櫃',description:view.text,image:art['wardrobe-open']}
  };
@@ -7575,7 +7584,7 @@ function renderCityObjectPanel(out){
  const selected=cityRoomSelection();if(!selected)return;
  const id=selected.objectId,view=cityCore.interactionView(s,id,{standalone:true});
  if(!view){sceneActionView=null;return;}
- const name=cityCore.objects.find(o=>o.id===id)?.name||(id==='wardrobe-items'?'衣物管理':id==='report-notice'?'報到通知':cityCore.wardrobeItems.find(i=>'wardrobe-item:'+i.id===id)?.name)||'物件資訊';
+ const name=cityCore.objects.find(o=>o.id===id)?.name||(id==='travel-bag'?'旅行袋':id==='wardrobe-items'?'衣物管理':id==='report-notice'?'報到通知':cityCore.wardrobeItems.find(i=>'wardrobe-item:'+i.id===id)?.name)||'物件資訊';
  $('sidePanelTitle').textContent=name;$('placeDrawerSummary').textContent='物件互動';$('placeDrawerPanel').setAttribute('aria-label',name);
  const list=document.createElement('section');list.className='city-object-panel scene-action-list';
  const card=cityObjectCardData(s,id,view),head=document.createElement('div');head.className='city-object-card-head';
@@ -7587,15 +7596,19 @@ function renderCityObjectPanel(out){
  const info=document.createElement('div');info.className='city-object-card-info';
  const titleRow=document.createElement('div');titleRow.className='city-object-title-row';
  const title=document.createElement('strong');title.className='city-object-card-name';title.textContent=card.name;titleRow.append(title);
- if(['desk','wardrobe','chest','bed'].includes(id)&&cityCore.quickClaimPlan(s,id).count){
-  const quick=document.createElement('button');quick.type='button';quick.className='city-object-quick-claim';quick.textContent='一鍵領取';quick.disabled=cityBusy;
-  quick.setAttribute('aria-label','一鍵領取'+card.name+'內可攜帶的物品');
-  quick.onclick=()=>guardedAction(()=>void cityStorageQuickClaim(id,quick));titleRow.append(quick);
+ if(['desk','wardrobe','chest','bed','travel-bag'].includes(id)){
+  const quickActions=document.createElement('div');quickActions.className='city-object-quick-actions';
+  for(const [mode,label,plan] of [['store','一鍵存放',cityCore.quickStorePlan(s,id)],['take','一鍵領取',cityCore.quickClaimPlan(s,id)]]){
+   const quick=document.createElement('button');quick.type='button';quick.className='city-object-quick-claim';quick.dataset.transfer=mode;quick.textContent=label;quick.disabled=cityBusy||!plan.count;
+   quick.setAttribute('aria-label',label+card.name+'（'+plan.count+' 件）');
+   quick.onclick=()=>guardedAction(()=>void cityStorageQuickClaim(id,quick,mode));quickActions.append(quick);
+  }
+  titleRow.append(quickActions);
  }
  info.append(titleRow);
  const metaRow=document.createElement('div');metaRow.className='city-object-meta-row';
  if(card.status){const status=document.createElement('span');status.className='city-object-state';status.textContent=card.status;metaRow.append(status);}
- if(['desk','wardrobe','chest','bed'].includes(id)||cityCore.isDrawer(id)||cityCore.isWardrobeInteraction(id)){const cap=cityCore.carryStatus(s),status=document.createElement('span');status.className='city-object-capacity';status.dataset.full=String(!cap.free);status.textContent='空間 '+cap.used+'/'+cap.limit;status.setAttribute('aria-label','隨身空間 '+cap.used+'/'+cap.limit+' 格');metaRow.append(status);}
+ if(['desk','wardrobe','chest','bed','travel-bag'].includes(id)||cityCore.isDrawer(id)||cityCore.isWardrobeInteraction(id)){const cap=cityCore.carryStatus(s),status=document.createElement('span');status.className='city-object-capacity';status.dataset.full=String(!cap.free);status.textContent='空間 '+cap.used+'/'+cap.limit;status.setAttribute('aria-label','隨身空間 '+cap.used+'/'+cap.limit+' 格');metaRow.append(status);}
  if(metaRow.childElementCount)info.append(metaRow);
  if(card.description){const description=document.createElement('p');description.className='city-object-description';description.textContent=card.description;info.append(description);}
  head.append(info);list.append(head);
@@ -7603,9 +7616,9 @@ function renderCityObjectPanel(out){
  const section=document.createElement('div');section.className='city-object-actions';
  const heading=document.createElement('div');heading.className='city-object-actions-heading';heading.textContent='可執行行動';section.append(heading);list.append(section);
  function add(label,action,kind='object'){const button=document.createElement('button');button.type='button';button.className='choice';paintCityAction(button,label,kind);button.disabled=cityBusy;button.onclick=()=>guardedAction(action);(kind==='back'?list:section).append(button);}
- for(const [key,label] of view.actions){if(cityObserving&&id==='window'&&key==='look')continue;if(id==='door'&&['door-open','door-close'].includes(key))continue;add(label,()=>cityAction(id,key),key==='leave'?'route':key);}
+ for(const [key,label] of view.actions){if(key==='bag-back')continue;if(cityObserving&&id==='window'&&key==='look')continue;if(id==='door'&&['door-open','door-close'].includes(key))continue;add(label,()=>cityAction(id,key),key==='leave'?'route':key);}
  if(cityObserving)add('離開窗前',()=>{cityObserving=false;cityObject('window');});
- add('返回',cityCore.isDrawer(id)?()=>cityObject('desk'):cityClearSelection,'back');out.append(list);
+ add('返回',id==='travel-bag'?()=>cityObject('bed'):cityCore.isDrawer(id)?()=>cityObject('desk'):cityClearSelection,'back');out.append(list);
 }
 function renderSceneActionView(out){
  const title='調查／其他行動';
