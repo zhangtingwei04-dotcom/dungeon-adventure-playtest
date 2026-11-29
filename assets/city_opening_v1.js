@@ -311,10 +311,10 @@
   else if(key==="read"){a.flags.noticeRead=true;message="閱讀校方通知。";thought="九點到十一點得去燈火會報到，別忘了制服和這份通知。";}
   else if(key==="look"){message="你走到窗前，望向外面的街道。"}
   else if(key==="mirror"){message="整理了自己的儀容。"}
-  else if(key==="leave"){const opened=leaveWardrobe(a);closeStorage(a);a.flags.furnitureOpen.door=false;const secured=setLock(a,rentalLock,true);minutes=route.minutes;to=route.to;message=(opened?"關上衣櫃後，":"")+"走出私人房間，關上房門"+(secured?"並上鎖":"")+"，來到二樓公共走廊。"}
+  else if(key==="leave"){const opened=leaveWardrobe(a);closeStorage(a);life.beforeLeave(a);a.flags.furnitureOpen.door=false;const secured=setLock(a,rentalLock,true);minutes=route.minutes;to=route.to;message=(opened?"關上衣櫃後，":"")+"走出私人房間，關上房門"+(secured?"並上鎖":"")+"，來到二樓公共走廊。"}
   else if(key==="downstairs"){minutes=route.minutes;to=route.to;message="沿樓梯下樓，走到城鎮街道。"}
   else if(key==="return"){(a.flags.furnitureOpen??={}).door=false;minutes=route.minutes;to=route.to;const wasLocked=locked(a,rentalLock);if(to==="rental-room"&&wasLocked)setLock(a,rentalLock,false);message=to==="rental-corridor"?"回到二樓公共走廊。":wasLocked?"用鑰匙解鎖房門，回到私人房間。":"回到私人房間。"}
-  const before=a.scene;clock.advance(a,minutes,{reason:"city-opening:"+key,fromScene:before,toScene:to});a.scene=to;events.appendTravel(a,"daily",message,thought);return {ok:true,message:thought||message,minutes}
+  const before=a.scene;clock.advance(a,minutes,{reason:"city-opening:"+key,fromScene:before,toScene:to});a.scene=to;if(key==="return"&&to==="rental-room")life.afterReturn(a);events.appendTravel(a,"daily",message,thought);return {ok:true,message:thought||message,minutes}
  }
  // Read-only inventory projection, retaining legacy storage and save structures.
  function inventoryEntries(a){
@@ -335,5 +335,5 @@
    events.appendTravel(a,'daily',(storing?'將物品存入':'從'+target+'取出')+(storing?target+'：':'：')+moved.join('、')+'。','');
   }});
  }
- return Object.freeze({version:"1.10.0",itemCatalog,locationGraph,sleepVisualPreparation,sleepVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
-})(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.10.0',requires:['items.catalog','engine.time','engine.events','character.life-actions','items.containers','scene.object-interaction','scene.action-flow','character.equipment','world.access','world.locations'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);
+ return Object.freeze({version:"1.11.0",itemCatalog,locationGraph,sleepVisualPreparation,sleepVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
+})(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.11.0',requires:['items.catalog','engine.time','engine.events','character.life-actions','items.containers','scene.object-interaction','scene.action-flow','character.equipment','world.access','world.locations'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);

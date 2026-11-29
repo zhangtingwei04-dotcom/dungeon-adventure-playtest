@@ -51,6 +51,25 @@ ck(save.valid(d),'batch save valid');
 const e=c.create();for(let i=2;i<=25;i++){const id=c.addBag(e);ck(c.isBagId(id),'valid generated bag ID '+id);}
 ck(c.inventoryEntries(e).filter(v=>v.kind==='bag').length===25,'all bags projected');
 const life=window.DungeonLifeActionsV1,f=c.create();ck(life.snapshot(f).vitality===100,'initial vitality');window.DungeonGameTimeV1.advance(f,120,{reason:'activity'});ck(life.snapshot(f).vitality===90,'activity consumes SP');act(f,'bed','rest');ck(life.snapshot(f).vitality===94,'rest restores SP');f.flags.autoSleepLights=true;f.flags.autoWakeCurtains=true;act(f,'window','curtain-close');act(f,'bed','sleep');ck(life.snapshot(f).vitality===100&&life.snapshot(f).lastSleep===f.worldMinutes,'sleep restores SP');ck(!c.isOpen(f,'lamp')&&!c.isOpen(f,'desk-lamp'),'optional lights');ck(c.curtainState(f)==='open','daylight wake curtains');ck(save.valid(f),'life save valid');
+// Departure and arrival routines apply only to actual private-room travel.
+const homeActor=c.create();act(homeActor,'wardrobe','open');act(homeActor,'wardrobe','dress-academy');act(homeActor,'wardrobe','close');
+const bagId=c.bedBag(homeActor).id;act(homeActor,bagId,'bag-pick:'+bagId);
+act(homeActor,'window','curtain-half');homeActor.flags.furnitureOpen.chest=true;
+const carryBefore=JSON.stringify(c.carriedBags(homeActor)),equipBefore=JSON.stringify(homeActor.equipmentV1),beforeLeaveTime=homeActor.worldMinutes;
+act(homeActor,'door','leave');
+ck(c.curtainState(homeActor)==='closed'&&!c.isOpen(homeActor,'lamp')&&!c.isOpen(homeActor,'desk-lamp'),'departure turns off lights and closes curtains');
+ck(!c.isOpen(homeActor,'chest')&&c.locked(homeActor,'rental_room_door'),'departure closes storage and locks door');
+ck(homeActor.worldMinutes-beforeLeaveTime===3,'departure has original travel time');
+act(homeActor,'return','return');
+ck(c.curtainState(homeActor)==='open'&&!c.isOpen(homeActor,'lamp'),'daytime return opens curtain without switching lights');
+ck(JSON.stringify(c.carriedBags(homeActor))===carryBefore&&JSON.stringify(homeActor.equipmentV1)===equipBefore,'no automatic change of belongings');
+homeActor.worldMinutes=1200;act(homeActor,'door','leave');act(homeActor,'return','return');
+ck(c.isOpen(homeActor,'lamp')&&!c.isOpen(homeActor,'desk-lamp')&&c.curtainState(homeActor)==='closed','night return lights ceiling only');
+for(const key of ["autoLeaveLights","autoLeaveCurtains","autoReturnCurtains","autoReturnLights"])homeActor.flags[key]=false;
+act(homeActor,'window','curtain-half');act(homeActor,'door','leave');act(homeActor,'return','return');
+ck(c.curtainState(homeActor)==='half'&&c.isOpen(homeActor,'lamp')&&save.valid(homeActor),'disabled home routines preserve manual state');
+homeActor.flags.autoReturnLights='false';ck(!save.valid(homeActor),'home routine preference type validated');
+const boundary=c.create();boundary.worldMinutes=1078;life.beforeLeave(boundary);boundary.worldMinutes=1081;life.afterReturn(boundary);ck(c.isOpen(boundary,'lamp')&&c.curtainState(boundary)==='closed','arrival uses actual arrival time');
 // Sleep curtains: default-on, optional, night and daylight behavior, old saves.
 const curtainActor=c.create();
 ck(life.preference(curtainActor,'autoSleepCurtains'),'sleep curtains default on');
