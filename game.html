@@ -4437,6 +4437,15 @@ html.stage-locked #app[data-city-native=true] #placeActionPanel #placePrimaryAct
 .carried-bag-quick[data-transfer=store]{background:#52745e;border-color:#9bb397;color:#f5efda}
 .carried-bag-quick:disabled{background:#39433e;color:#a2aaa0;border-color:#666d60}
 .carried-bag-item{width:100%;text-align:left;border:1px solid #8e8058;border-radius:6px;background:#29473a;color:#eee2c8;font:inherit;padding:7px 9px;min-height:36px}
+.travel-bag-group{display:flex;flex-direction:column;gap:4px;margin:3px 0}
+.travel-bag-heading{font-size:13px;font-weight:600;color:#e1cda5;padding:2px 0}
+.travel-bag-empty{font-size:12px;line-height:1.4;color:#b8c6b8;padding:2px 0}
+.travel-bag-item,.city-object-panel .travel-bag-item{display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:left}
+.travel-bag-item-action{flex:none;font-size:.88em;color:#e8d3a2;padding-left:8px;border-left:1px solid #9c895f70}
+#app[data-city-native=true] #placeDrawerList button.travel-bag-quick,.travel-bag-quick{border-radius:5px!important;font-size:14px!important;min-height:30px!important;padding:4px 7px!important;font-weight:600;white-space:nowrap}
+#app[data-city-native=true] #placeDrawerList button.travel-bag-quick[data-transfer=take]:not(:disabled),.travel-bag-quick[data-transfer=take]:not(:disabled){background:linear-gradient(#dfc28b,#c7a36a)!important;color:#29291e!important;border-color:#e3c58b!important}
+#app[data-city-native=true] #placeDrawerList button.travel-bag-quick[data-transfer=store]:not(:disabled),.travel-bag-quick[data-transfer=store]:not(:disabled){background:linear-gradient(#62816b,#3a5c49)!important;color:#f5efda!important;border-color:#9bb397!important}
+.travel-bag-quick:disabled{background:#39433e!important;color:#a2aaa0!important;border-color:#666d60!important}
 </style></head>
 <body>
 <div id="app"><div id="worldFrame" aria-hidden="true">
@@ -5610,6 +5619,34 @@ function backpackContents(){
  if(s.beetle.terrarium)push('special','小型生態箱');
  return entries;
 }
+// One travel-bag presentation for the bedside and carried inventory.
+function travelBagQuickActions(id,onTransfer){
+ const bar=document.createElement('div');bar.className='city-object-quick-actions carried-bag-shortcuts travel-bag-quick-actions';
+ for(const [mode,label,plan] of [['store','一鍵存放',cityCore.quickStorePlan(s,id)],['take','一鍵領取',cityCore.quickClaimPlan(s,id)]]){
+  const btn=document.createElement('button');btn.type='button';btn.className='city-object-quick-claim carried-bag-quick travel-bag-quick';btn.dataset.transfer=mode;btn.textContent=label;btn.disabled=cityBusy||!plan.count;
+  btn.setAttribute('aria-label',label+'旅行袋內物品（'+plan.count+' 件）');
+  btn.onclick=()=>onTransfer(mode,btn);bar.append(btn);
+ }
+ return bar;
+}
+function renderTravelBagItems(parent,view,onTransfer){
+ for(const [mode,title,empty] of [['take','袋內物品','目前沒有物品。'],['store','可存入的隨身物品','目前沒有可存入的生活用品。']]){
+  const group=document.createElement('div');group.className='travel-bag-group';
+  const heading=document.createElement('div');heading.className='travel-bag-heading';heading.textContent=title;group.append(heading);
+  const items=view.actions.filter(([key])=>key.startsWith('supply-'+mode+':'));
+  if(!items.length){const note=document.createElement('div');note.className='travel-bag-empty';note.textContent=empty;group.append(note);}
+  for(const [key,label] of items){
+   const item=cityCore.roomSupplies.find(v=>v.id===key.split(':')[1]);
+   const row=document.createElement('button');row.type='button';row.className='carried-bag-item travel-bag-item';row.disabled=cityBusy;
+   const name=document.createElement('span');name.textContent=item?.name||label;
+   const action=document.createElement('span');action.className='travel-bag-item-action';action.textContent=mode==='take'?'取出':'存入';
+   row.setAttribute('aria-label',action.textContent+name.textContent);row.append(name,action);
+   row.onclick=()=>onTransfer(mode,{id:'travel-bag',key});group.append(row);
+  }
+  parent.append(group);
+ }
+ const hint=document.createElement('div');hint.className='travel-bag-empty';hint.textContent='僅存放可收納的生活用品；鑰匙、報到通知及裝備不會移入。';parent.append(hint);
+}
 let carriedTravelBagExpanded=false;
 function renderCarriedTravelBag(out){
  if(!CITY_NATIVE||!s.items.includes('旅行袋')){carriedTravelBagExpanded=false;return;}
@@ -5632,19 +5669,9 @@ function renderCarriedTravelBag(out){
   finally{cityLock(false);}
   const result=batch.finish(failure);save();refresh();toast(result.message);
  }
- const shortcuts=document.createElement('div');shortcuts.className='carried-bag-shortcuts';
- for(const [mode,label,plan] of [['store','一鍵存放',cityCore.quickStorePlan(s,'travel-bag')],['take','一鍵領取',cityCore.quickClaimPlan(s,'travel-bag')]]){
-  const btn=document.createElement('button');btn.type='button';btn.className='carried-bag-quick';btn.dataset.transfer=mode;btn.textContent=label;btn.disabled=!plan.count||cityBusy;
-  btn.onclick=()=>transfer(mode);shortcuts.append(btn);
- }
- box.append(shortcuts);
- const view=cityCore.inspect(s,'travel-bag');
- const note=document.createElement('p');note.className='side-info-note';note.textContent=view.text;box.append(note);
- for(const [key,label] of view.actions){
-  if(!key.startsWith('supply-'))continue;
-  const row=document.createElement('button');row.type='button';row.className='carried-bag-item';row.textContent=label;
-  row.onclick=()=>transfer(key.startsWith('supply-store:')?'store':'take',{id:'travel-bag',key});box.append(row);
- }
+ const pocket=cityCore.carryStatus(s),summary=document.createElement('div');summary.className='travel-bag-empty';summary.textContent='口袋 '+pocket.used+'/'+pocket.limit+' 格';box.append(summary);
+ box.append(travelBagQuickActions('travel-bag',mode=>transfer(mode)));
+ renderTravelBagItems(box,cityCore.inspect(s,'travel-bag'),transfer);
 }
 function renderBackpackPanel(out){
 
@@ -7614,7 +7641,7 @@ function cityObjectCardData(actor,id,view){
   ...Object.fromEntries(cityCore.drawerIds.map(drawer=>[drawer,{name:'書桌'+cityCore.objects.find(o=>o.id===drawer).name,status:cityCore.isOpen(actor,drawer)?'已拉開':'關閉',description:cityCore.isOpen(actor,drawer)?view.text:'書桌右側的收納抽屜。',image:art.desk}])),
   desk:{name:'木製書桌',status:({desk:'通知在桌上',carried:'通知已攜帶',delivered:'通知已交付'})[actor.reportV1.notice],description:view.text,image:art.desk},
   bed:{name:'木製單人床',status:actor.items.includes('旅行袋')?'旅行袋已攜帶':'旅行袋 '+cityCore.containerSpace(actor,'travel-bag').used+'/'+cityCore.containerSpace(actor,'travel-bag').limit+' 格',description:view.text,image:art.bed},
-  'travel-bag':{name:'旅行袋',status:'袋內 '+cityCore.containerSpace(actor,'travel-bag').used+'/'+cityCore.containerSpace(actor,'travel-bag').limit+' 格',description:view.text,image:'assets/interiors/furniture/travel-bag-v1.svg?v=2-original'},
+  'travel-bag':{name:'旅行袋',status:'袋內 '+cityCore.containerSpace(actor,'travel-bag').used+'/'+cityCore.containerSpace(actor,'travel-bag').limit+' 格',description:actor.items.includes('旅行袋')?'目前隨身攜帶。':'目前放在床邊。',image:'assets/interiors/furniture/travel-bag-v1.svg?v=2-original'},
   mirror:{name:'立式鏡子',status:'',description:view.text,image:icons.mirror},
   'wardrobe-items':{name:'衣物管理',status:cityCore.wardrobeContents(actor).length+' 件存於衣櫃',description:view.text,image:art['wardrobe-open']}
  };
@@ -7641,7 +7668,9 @@ function renderCityObjectPanel(out){
  const info=document.createElement('div');info.className='city-object-card-info';
  const titleRow=document.createElement('div');titleRow.className='city-object-title-row';
  const title=document.createElement('strong');title.className='city-object-card-name';title.textContent=card.name;titleRow.append(title);
- if(['desk','wardrobe','chest','bed','travel-bag'].includes(id)){
+ if(['bed','travel-bag'].includes(id)){
+  titleRow.append(travelBagQuickActions(id,(mode,btn)=>guardedAction(()=>void cityStorageQuickClaim(id,btn,mode))));
+ }else if(['desk','wardrobe','chest'].includes(id)){
   const quickActions=document.createElement('div');quickActions.className='city-object-quick-actions';
   for(const [mode,label,plan] of [['store','一鍵存放',cityCore.quickStorePlan(s,id)],['take','一鍵領取',cityCore.quickClaimPlan(s,id)]]){
    const quick=document.createElement('button');quick.type='button';quick.className='city-object-quick-claim';quick.dataset.transfer=mode;quick.textContent=label;quick.disabled=cityBusy||!plan.count;
@@ -7663,16 +7692,22 @@ function renderCityObjectPanel(out){
  function add(label,action,kind='object'){const button=document.createElement('button');button.type='button';button.className='choice';paintCityAction(button,label,kind);button.disabled=cityBusy;button.onclick=()=>guardedAction(action);(kind==='back'?list:section).append(button);}
  // A child panel or open container has exactly one exit to its parent.
  let exit=null;
+ if(id==='travel-bag'){
+  heading.remove();
+  renderTravelBagItems(section,view,(mode,step)=>guardedAction(()=>cityAction('travel-bag',step.key)));
+ }
  for(const [key,label] of view.actions){
+  if(id==='travel-bag'&&key.startsWith('supply-'))continue;
   if(cityObserving&&id==='window'&&key==='look')continue;
   if(id==='door'&&['door-open','door-close'].includes(key))continue;
   const returns=['bag-back','notice-back','storage-back','report-back'].includes(key)||(key==='storage-list'&&id!=='wardrobe')||(key==='close'&&(cityCore.isDrawer(id)||id==='wardrobe'||id==='chest'));
   if(returns){exit={label,action:()=>cityAction(id,key)};continue;}
-  add(label,()=>cityAction(id,key),key==='leave'?'route':key);
+  const shown=id==='bed'&&key==='supply-take:travel-bag'?'攜帶旅行袋':label;
+  add(shown,()=>cityAction(id,key),key==='leave'?'route':key);
  }
  if(cityObserving&&id==='window')exit={label:'離開窗前',action:()=>{cityObserving=false;cityObject('window');}};
  if(!exit)exit=cityCore.isDrawer(id)?{label:'返回書桌',action:()=>cityObject('desk')}:{label:'返回',action:cityClearSelection};
- if(section.childElementCount===1)section.remove();
+ if(id!=='travel-bag'&&section.childElementCount===1)section.remove();
  add(exit.label,exit.action,'back');out.append(list);
 }
 function renderSceneActionView(out){
