@@ -847,19 +847,19 @@
           const side=x<836?1:-1;
           const near=[(bottomA[0]+bottomB[0])/2,(bottomA[1]+bottomB[1])/2];
           const reach=facing==='stairs'?205:405;
-          const spread=facing==='stairs'?1.65:1.24;
+          const spread=facing==='stairs'?1.65:2.05;
           const half=[(bottomB[0]-bottomA[0])*spread/2,(bottomB[1]-bottomA[1])*spread/2];
           // The near window-facing doorway opens toward the foreground.
           // Positive screen Y means light extends down; the floor clip lets
           // the beam naturally continue beyond the lower edge of the scene.
-          const dy=facing==='stairs'?reach*.51:reach*.15;
+          const dy=facing==='stairs'?reach*.51:reach*.10;
           const far=[near[0]+side*reach,near[1]+dy];
           const farA=[far[0]-half[0],far[1]-half[1]];
           const farB=[far[0]+half[0],far[1]+half[1]];
           const poly=p=>p.map(q=>q.join(',')).join(' ');
           const grad=svg('linearGradient',{id:gid,gradientUnits:'userSpaceOnUse',x1:near[0],y1:near[1],x2:far[0],y2:far[1]});
-          const nearStop=svg('stop',{offset:'0%','stop-opacity':'.82'});
-          const midStop=svg('stop',{offset:'42%','stop-opacity':'.35'});
+          const nearStop=svg('stop',{offset:'0%','stop-opacity':facing==='window'?'.98':'.82'});
+          const midStop=svg('stop',{offset:'42%','stop-opacity':facing==='window'?'.70':'.35'});
           const farStop=svg('stop',{offset:'100%','stop-opacity':'0'});
           grad.append(nearStop,midStop,farStop);
           const blurId=gid+'-soft';
@@ -902,7 +902,7 @@
     const p=lighting.doorwayEmission({source:hallRoomLight,receiver:hallReceiverLight,opening:layer.progress});
     const {spill,seam,nearStop,midStop,farStop,reflection,cavityStops}=layer.emission;
     const rgb='rgb('+p.color.map(Math.round).join(',')+')';
-    const cavityFactors=layer.facing==='window'?[.12,.37,.22]:[.26,.58,.40];
+    const cavityFactors=layer.facing==='window'?[.26,.78,.52]:[.26,.58,.40];
     for(const [i,factor] of cavityFactors.entries()){
       const cavity=p.color.map(c=>Math.round(c*p.interior*factor));
       const color='rgb('+cavity.join(',')+')';
@@ -912,9 +912,9 @@
     seam.setAttribute('stroke',rgb);
     seam.setAttribute('opacity',String(p.seam));
     nearStop.setAttribute('stop-color',rgb);midStop.setAttribute('stop-color',rgb);farStop.setAttribute('stop-color',rgb);
-    spill.setAttribute('opacity',String(p.spill*(layer.facing==='window'?.78:.9)));
+    spill.setAttribute('opacity',String(Math.min(.90,p.spill*(layer.facing==='window'?1.48:.9))));
     reflection.setAttribute('stroke',rgb);
-    reflection.setAttribute('opacity',String(p.spill*.24));
+    reflection.setAttribute('opacity',String(p.spill*(layer.facing==='window'?.38:.24)));
   }
   function updateHallDoorLight(exteriorLight,receiver){
     if(!corridorTrial||!lighting.roomEmission)return;
