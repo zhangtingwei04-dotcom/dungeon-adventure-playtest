@@ -111,10 +111,13 @@
   for(const target of targets){
    const items=target==='wardrobe'?wardrobeItems.filter(v=>itemLocation(a,v.id)==='carried'):storableAt(a,target);
    if(!items.length)continue;count+=items.length;
-   if(target!=='travel-bag'&&!isOpen(a,target))steps.push({id:target,key:'open',wait:400});
+   // Opening another drawer closes the previously open drawer. For a desk batch,
+   // every target is explicitly opened after the initial close sequence.
+   if(target!=='travel-bag'&&(id==='desk'||!isOpen(a,target)))steps.push({id:target,key:'open',wait:400});
    for(const item of items)steps.push(target==='wardrobe'?{id:'wardrobe-item:'+item.id,key:'item-store',wait:100}:{id:target,key:'supply-store:'+item.id,wait:100});
    if(target!=='travel-bag')steps.push({id:target,key:'close',wait:400});
   }
+  if(id==='desk'&&count)steps.unshift(...drawerIds.filter(drawer=>isOpen(a,drawer)).map(drawer=>({id:drawer,key:'close',wait:400})));
   return {count,steps};
  }
  const isOpen=(a,id)=>a.flags.furnitureOpen?.[id]===true;
@@ -289,5 +292,5 @@
   }
   return {plan,step,finish};
  }
- return Object.freeze({version:"1.2.1",ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
-})(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.2.1',requires:['engine.time','engine.events'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);
+ return Object.freeze({version:"1.2.2",ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
+})(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.2.2',requires:['engine.time','engine.events'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);
