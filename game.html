@@ -7509,7 +7509,7 @@ function renderCityObjectPanel(out){
  const section=document.createElement('div');section.className='city-object-actions';
  const heading=document.createElement('div');heading.className='city-object-actions-heading';heading.textContent='可執行行動';section.append(heading);list.append(section);
  function add(label,action,kind='object'){const button=document.createElement('button');button.type='button';button.className='choice';paintCityAction(button,label,kind);button.disabled=cityBusy;button.onclick=()=>guardedAction(action);(kind==='back'?list:section).append(button);}
- for(const [key,label] of view.actions){if(cityObserving&&id==='window'&&key==='look')continue;add(label,()=>cityAction(id,key),key==='leave'?'route':key);}
+ for(const [key,label] of view.actions){if(cityObserving&&id==='window'&&key==='look')continue;if(id==='door'&&['door-open','door-close'].includes(key))continue;add(label,()=>cityAction(id,key),key==='leave'?'route':key);}
  if(cityObserving)add('離開窗前',()=>{cityObserving=false;cityObject('window');});
  add('返回',cityClearSelection,'back');out.append(list);
 }
