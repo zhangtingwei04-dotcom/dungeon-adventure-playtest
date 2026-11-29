@@ -4355,7 +4355,16 @@ html.stage-locked #app[data-city-native=true] #placeActionPanel #placePrimaryAct
 #app[data-city-native=true] .city-sleep-controls{display:grid;gap:6px;padding:7px 8px;border:1px solid #85734c;border-radius:6px;background:rgba(15,26,22,.65);min-width:0}
 #app[data-city-native=true] .city-sleep-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:center;gap:6px;color:#e1cda5;font-size:13px}
 #app[data-city-native=true] .city-sleep-field[hidden]{display:none!important}
-#app[data-city-native=true] .city-sleep-field select,#app[data-city-native=true] .city-sleep-field input{width:100%;min-width:0;box-sizing:border-box;background:#263a30;color:#f2e5c9;border:1px solid #aa9565;border-radius:5px;padding:5px;font-size:16px;min-height:34px;color-scheme:dark}
+#app[data-city-native=true] #placeDrawerList .city-sleep-option{box-sizing:border-box;min-width:0;min-height:34px;width:100%;margin:0;padding:4px 3px;border:1px solid #85734c;border-radius:5px;background:#263a30;color:#f2e5c9;font-size:13px;line-height:1.2;text-align:center;white-space:normal;touch-action:manipulation}
+#app[data-city-native=true] #placeDrawerList .city-sleep-option[aria-pressed=true]{background:#415440;border-color:#d1b77a;color:#fff0c7}
+#app[data-city-native=true] #placeDrawerList .city-sleep-option:focus-visible{outline:2px solid #d1b77a;outline-offset:1px}
+#app[data-city-native=true] .city-sleep-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+#app[data-city-native=true] .city-sleep-options[hidden],#app[data-city-native=true] .city-sleep-target[hidden]{display:none!important}
+#app[data-city-native=true] .city-sleep-target{display:grid;gap:4px;border-top:1px solid #645c42;padding-top:5px}
+#app[data-city-native=true] .city-sleep-target-title{font-size:12px;color:#d5c6a4}
+#app[data-city-native=true] .city-sleep-time-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#app[data-city-native=true] .city-sleep-time-unit{display:grid;grid-template-columns:minmax(22px,.7fr) minmax(0,1.3fr) minmax(22px,.7fr);align-items:center;gap:2px}
+#app[data-city-native=true] .city-sleep-time-value{font-size:12px;text-align:center;color:#e7d8b5;font-variant-numeric:tabular-nums;white-space:nowrap}
 #app[data-city-native=true] .city-sleep-preview{font-size:12px;color:#d5c6a4;line-height:1.35}
 #app[data-city-native=true] .city-sleep-controls>.choice{width:100%;margin:0}
 
@@ -7666,26 +7675,46 @@ function cityStartSelectedSleep(){
 }
 function renderCitySleepControls(section){
  const actor=s,selection=citySleepSelection(actor);
+ const options=[['60','1小時'],['120','2小時'],['240','4小時'],['360','6小時'],['480','8小時'],['600','10小時'],['720','12小時'],['until','指定時間']];
  const box=document.createElement('div');box.className='city-sleep-controls';
- const label=document.createElement('label');label.className='city-sleep-field';label.textContent='睡眠時間';
- const mode=document.createElement('select');mode.setAttribute('aria-label','睡眠時間');mode.disabled=cityBusy;
- for(const [value,text] of [['60','1小時'],['120','2小時'],['240','4小時'],['360','6小時'],['480','8小時'],['600','10小時'],['720','12小時'],['until','睡到指定時間']]){
-  const option=document.createElement('option');option.value=value;option.textContent=text;mode.append(option);
+ const allowed=()=>!cityBusy&&actor===s&&cityRoomSelection()?.objectId==='bed'&&!activeDialogueSurface();
+ const control=(label,fn)=>{const button=document.createElement('button');button.type='button';button.className='city-sleep-option';button.textContent=label;button.disabled=cityBusy;button.onclick=()=>{if(allowed())fn();};return button;};
+ const row=document.createElement('div');row.className='city-sleep-field';
+ const label=document.createElement('span');label.textContent='睡眠時間';
+ const toggle=control('',()=>{optionsPanel.hidden=!optionsPanel.hidden;refresh();});
+ toggle.classList.add('city-sleep-toggle');toggle.setAttribute('aria-label','選擇睡眠時間');row.append(label,toggle);box.append(row);
+ const optionsPanel=document.createElement('div');optionsPanel.className='city-sleep-options';optionsPanel.hidden=true;optionsPanel.setAttribute('role','group');optionsPanel.setAttribute('aria-label','睡眠時間選項');
+ const optionButtons=options.map(([value,text])=>{const button=control(text,()=>{selection.mode=value;optionsPanel.hidden=true;refresh();toggle.focus({preventScroll:true});});button.dataset.value=value;optionsPanel.append(button);return button;});box.append(optionsPanel);
+ const targetPanel=document.createElement('div');targetPanel.className='city-sleep-target';targetPanel.setAttribute('role','group');targetPanel.setAttribute('aria-label','指定起床時間');
+ const targetTitle=document.createElement('span');targetTitle.textContent='起床時間';targetTitle.className='city-sleep-target-title';targetPanel.append(targetTitle);
+ const targetRow=document.createElement('div');targetRow.className='city-sleep-time-row';
+ const hourValue=document.createElement('span'),minuteValue=document.createElement('span');
+ const wrap=(n,max)=>(n%max+max)%max;
+ function changeTime(part,delta){
+  const [h,m]=selection.target.split(':').map(Number);
+  const hour=part==='hour'?wrap(h+delta,24):h,minute=part==='minute'?wrap(m+delta,60):m;
+  selection.target=String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');refresh();
  }
- mode.value=selection.mode;label.append(mode);box.append(label);
- const targetLabel=document.createElement('label');targetLabel.className='city-sleep-field';targetLabel.textContent='起床時間';
- const target=document.createElement('input');target.type='time';target.step='900';target.value=selection.target;target.disabled=cityBusy;target.setAttribute('aria-label','指定起床時間');targetLabel.append(target);box.append(targetLabel);
+ for(const [part,value,step] of [['hour',hourValue,1],['minute',minuteValue,15]]){
+  const unit=document.createElement('div');unit.className='city-sleep-time-unit';
+  const minus=control('−',()=>changeTime(part,-step)),plus=control('+',()=>changeTime(part,step));
+  minus.setAttribute('aria-label',part==='hour'?'減少一小時':'減少15分鐘');plus.setAttribute('aria-label',part==='hour'?'增加一小時':'增加15分鐘');
+  value.className='city-sleep-time-value';unit.append(minus,value,plus);targetRow.append(unit);
+ }
+ targetPanel.append(targetRow);box.append(targetPanel);
  const preview=document.createElement('div');preview.className='city-sleep-preview';preview.setAttribute('aria-live','polite');box.append(preview);
  const sleep=document.createElement('button');sleep.type='button';sleep.className='choice';paintCityAction(sleep,'入睡','sleep');sleep.onclick=()=>guardedAction(cityStartSelectedSleep);box.append(sleep);
  function refresh(){
-  targetLabel.hidden=selection.mode!=='until';
+  toggle.textContent=(options.find(([value])=>value===selection.mode)?.[1]||'8小時')+(optionsPanel.hidden?' ▾':' ▴');
+  toggle.setAttribute('aria-expanded',String(!optionsPanel.hidden));
+  for(const button of optionButtons)button.setAttribute('aria-pressed',String(button.dataset.value===selection.mode));
+  targetPanel.hidden=selection.mode!=='until';
+  const [h,m]=selection.target.split(':');hourValue.textContent=h+'時';minuteValue.textContent=m+'分';
   const n=citySelectedSleepMinutes(actor);
   sleep.disabled=cityBusy||n===null;
   preview.textContent=n===null?'請選擇至少30分鐘後的起床時間。':'預計醒來：'+window.DungeonGameTimeV1.format(actor.worldMinutes+n);
  }
- mode.onchange=()=>{if(cityBusy||actor!==s||activeDialogueSurface()){mode.value=selection.mode;return;}selection.mode=mode.value;refresh();};
- target.oninput=()=>{if(cityBusy||actor!==s||activeDialogueSurface())return;selection.target=target.value;refresh();};
- target.onchange=target.oninput;
+ box.addEventListener('keydown',event=>{if(event.key==='Escape'&&!optionsPanel.hidden){event.preventDefault();event.stopPropagation();optionsPanel.hidden=true;refresh();toggle.focus({preventScroll:true});}});
  refresh();section.append(box);
 }
 function cityAction(id,key){
