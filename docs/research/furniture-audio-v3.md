@@ -66,3 +66,9 @@ V4 用較亮的薄木門板碰合聲作主撞擊，約 67 毫秒後加上一聲�
 待驗收。使用 Mariayolanda511 的 [Puerta de madera abriendo y cerrando](https://freesound.org/people/Mariayolanda511/sounds/850566/)（[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)）公開高音質 MP3 預覽。原始 WAV 需登入，未使用。
 
 以 24 kHz 單聲道解碼後量測 50 毫秒 RMS，4.35 秒窗為主峰 0.328，4.60 秒窗另有次峰 0.162。選取來源 3.85–4.89 秒，保留前段門扇移動和後段兩組碰響，避開 4.90 秒開始的下一組較弱聲響。碰框與扣件是依聲響順序做的判讀。將剪輯音量乘以 0.62，加入 35 毫秒淡入和 90 毫秒淡出，輸出 1.04 秒、24 kHz 單聲道 MP3。僅加入試聽頁。
+
+## 木門開啟實錄試聽版
+
+待驗收。與關閉版採同一份 [Mariayolanda511 木門錄音](https://freesound.org/people/Mariayolanda511/sounds/850566/)（[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)）。使用公開高音質 MP3 預覽。
+
+以 24 kHz 解碼，選取來源 2.15–3.07 秒。50 毫秒 RMS 顯示 2.30 秒短音達 0.078，2.50 秒另有較低峰值 0.068，之後漸弱。這段少了關閉候選的強烈碰框，依聲響判作開啟候選，來源未對片內動作逐段標記。音量倍率 1.25，35 毫秒淡入、100 毫秒淡出，輸出 0.92 秒的 24 kHz 單聲道 MP3。僅加入試聽頁。
