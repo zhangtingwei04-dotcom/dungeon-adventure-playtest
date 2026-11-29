@@ -499,7 +499,7 @@
     stage.style.setProperty('--storm-flash-origin',room?'48% 35%':hall&&facingWindow?'50% 42%':hall?'50% 72%':'50% 15%');
     const glass=get('corridorLightning');
     if(glass){
-      glass.style.opacity=String(hall&&facingWindow?flash*.78:0);
+      glass.style.opacity=String(hall&&facingWindow?flash*.82:0);
       const bolt=get('corridorLightningBolt');
       if(bolt)bolt.setAttribute('transform','translate('+((strikeId%3)-1)*7+' 0)');
     }
@@ -606,18 +606,17 @@
   window.addEventListener('resize',()=>{if(game.scene==='rental-room')renderWeather();});
 
   function renderCorridorWindow(visible, light, minute) {
-    const hall = get('corridor');
-    const twilight = (minute >= 300 && minute < 430) || (minute >= 1040 && minute < 1140);
-    const deepNight = minute < 300 || minute >= 1140;
-    const shade = deepNight ? .68 : Math.min(.84, Math.max(0, (1 - light.outsideBrightness) * .82));
-    const mist = Math.min(.48, (visible.fog || 0) * 1.1 + (visible.snow || 0) * .12) * (1 - shade * .64);
-    hall.style.setProperty('--hall-glass-color', twilight ? '#875444' : deepNight ? '#283956' : '#18223d');
-    hall.style.setProperty('--hall-glass-shade', shade.toFixed(3));
-    hall.style.setProperty('--hall-glass-fog', mist.toFixed(3));
-    hall.style.setProperty('--hall-glass-rain', String(.22 + (visible.rain || 0) * .35));
-    const facingWindow = game.scene === 'rental-corridor' && hall.dataset.facing === 'window';
-    hall.dataset.glassRain = String(facingWindow && !document.hidden && visible.rain > 0);
-    hall.dataset.glassSnow = String(facingWindow && !document.hidden && visible.snow > 0);
+    const hall=get('corridor'),look=exterior.windowAppearance(light,visible,minute);
+    hall.style.setProperty('--hall-exterior-brightness',look.brightness.toFixed(3));
+    hall.style.setProperty('--hall-glass-color',look.glassTint);
+    hall.style.setProperty('--hall-glass-shade',look.glassOpacity.toFixed(3));
+    hall.style.setProperty('--hall-glass-fog',look.fog.toFixed(3));
+    hall.style.setProperty('--hall-glass-rain',String(look.rain));
+    hall.style.setProperty('--hall-glass-snow',String(look.snow));
+    hall.style.setProperty('--hall-roof-snow',String(Math.max(look.roofSnow,visible.snow?visible.snow*.6:0)));
+    const facingWindow=game.scene==='rental-corridor'&&hall.dataset.facing==='window';
+    hall.dataset.glassRain=String(facingWindow&&!document.hidden&&visible.rain>0);
+    hall.dataset.glassSnow=String(facingWindow&&!document.hidden&&visible.snow>0);
   }
 
   function renderWeather() {
@@ -635,7 +634,9 @@
     const windowShade = furniture.get('window').querySelector('.window-exterior-shade');
     // Weather tone and canvas already provide cloud/fog attenuation; this layer is time-of-day only.
     const clearLight=exterior.ambient(previewMinute??game.worldMinutes,'clear');
-    windowShade.style.opacity=String(Math.max(0,Math.min(.80,(1-(clearLight.outsideBrightness-.1)/.98)*.80)));
+    const roomLook=exterior.windowAppearance(clearLight,visible,previewMinute??game.worldMinutes);
+    windowShade.style.opacity=String(roomLook.shade);
+    furniture.get('window').style.setProperty('--window-glass-opacity',String(roomLook.glassOpacity));
     const windowObject = furniture.get('window');
     windowObject.dataset.weather = visible.kind;
     const wetGlass = windowObject.querySelector('.window-wet-glass');
