@@ -69,5 +69,16 @@
   async function sequence(sources){for(const src of sources)await load(src);}
   return Object.freeze({load,sequence,size:()=>pending.size});
  }
- root.DungeonRenderResourcesV1=Object.freeze({onceLoad,imageCache,frameCache,sharedFrames,entryTarget,launchTarget,savePresence,shouldLoadForestArt,scriptLoader});
+ // Pure artwork packages are campaign-scoped. Keep the parser-time order of
+ // legacy forest globals; the fixed manifest is never populated from URL input.
+ const forestArtGroups=Object.freeze({opening:Object.freeze(["./assets/approved_wagon_art_v1.js","./assets/wreck_empty_forest_preview_v1.js?v=20261124","./assets/forest_v4_background.js?v=1","./assets/forest_v5_neutral_background.js?v=1","./assets/forest_v4_assets_1.js?v=1","./assets/forest_v4_assets_2.js?v=1","./assets/forest_v4_assets_3.js?v=1","./assets/forest_v4_assets_4.js?v=1"]),trail:Object.freeze(["./assets/trail_forest_v1.js"])});
+ function campaignProfile(search=''){const p=new URLSearchParams(search);return p.get('dev-preview')!=='1'&&p.get('campaign')==='city'?'city':'forest';}
+ function forestArtSources(search,group){return campaignProfile(search)==='city'?[]:[...(forestArtGroups[group]||[])];}
+ function insertForestArt(doc,search,group){
+  if(doc.readyState!=='loading')throw Error('Forest artwork bootstrap must run during HTML parsing');
+  const sources=forestArtSources(search,group);
+  if(sources.length)doc.write(sources.map(src=>'<script src="'+src+'"><'+'/script>').join(''));
+  return sources.length;
+ }
+ root.DungeonRenderResourcesV1=Object.freeze({onceLoad,imageCache,frameCache,sharedFrames,entryTarget,launchTarget,savePresence,shouldLoadForestArt,scriptLoader,campaignProfile,forestArtSources,insertForestArt});
 })(window);
