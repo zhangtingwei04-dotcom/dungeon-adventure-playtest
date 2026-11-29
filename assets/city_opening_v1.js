@@ -33,12 +33,12 @@
  const wardrobeContents=a=>storage.contents(a.storageV1,wardrobeItems,'wardrobe');
  const clothingText=(a,id)=>root.DungeonClothingStateV1?.text(a,id,root.DungeonCharacterEnvironmentV1?.gear||{})||'';
  const syncExposure=a=>root.DungeonWeatherV1?.exposure(a,root.DungeonWeatherV1.isIndoor(a.scene));
- const moveItems=(a,commands)=>{
+ const moveItems=(a,commands,{visual=false}={})=>{
   const staged={locations:{...a.storageV1.locations}},equipment={...a.equipmentV1};
   const trial=storage.apply(staged,wardrobeItems,equipment,commands);if(!trial.ok)return trial;
   const previous=carryStatus(a),next=carryStatus({...a,storageV1:staged});
   if(next.used>next.limit&&next.used>previous.used)return fullResult();
-  syncExposure(a);return storage.apply(a.storageV1,wardrobeItems,a.equipmentV1,commands);
+  if(!visual)syncExposure(a);return storage.apply(a.storageV1,wardrobeItems,a.equipmentV1,commands);
  };
  // Carry-only equipment action: no remote access to furniture.
  function wearCarried(a,id,equip){
@@ -67,14 +67,31 @@
   const remaining=a.flags.sleepOutfitV1.length+sleepBagsPending(a).length;
   return {ok:true,count:available.length+picked.length,remaining,message:[available.length?'穿回了'+available.map(item=>item.name).join('、')+'。':'',picked.length?'取回了'+picked.join('、')+'。':'',!available.length&&!picked.length?'沒有可立即取回的睡前裝備。':'',remaining?'其餘裝備保留原位，未替換目前衣著。':''].filter(Boolean).join(' ')};
  }
- function prepareSleep(a){
+ function prepareSleep(a,{visual=false}={}){
   const worn=wardrobeItems.filter(item=>itemLocation(a,item.id)===storage.equip(item));
   const record=[...worn,...sleepPending(a).filter(item=>!worn.some(w=>w.slot===item.slot))];
-  if(worn.length){const moved=moveItems(a,worn.map(item=>({id:item.id,to:storage.home(item)})));if(!moved.ok)return moved;}
+  if(worn.length){const moved=moveItems(a,worn.map(item=>({id:item.id,to:storage.home(item)})),{visual});if(!moved.ok)return moved;}
   a.flags.sleepOutfitV1=record.map(item=>item.id);
   const placed=[];for(const bag of carriedBags(a)){const result=moveBag(a,bag.id,bedBag(a)?'sleep':'bed',{sleep:true});if(result.ok)placed.push(bag.id);}
   a.flags.sleepBagsV1=[...new Set([...sleepBagsPending(a).map(b=>b.id),...placed])];closeStorage(a);
   return {ok:true,count:worn.length+placed.length};
+ }
+ // Visual plans never advance time, emit events, or mutate the live actor.
+ const visualCopy=a=>JSON.parse(JSON.stringify({scene:a.scene,seed:a.seed,worldMinutes:a.worldMinutes,flags:a.flags,storageV1:a.storageV1,equipmentV1:a.equipmentV1,items:a.items}));
+ function sleepVisualPreparation(a){const snapshot=visualCopy(a),result=prepareSleep(snapshot,{visual:true});return result.ok?snapshot:null;}
+ function sleepVisualSteps(from,to,mode){
+  const state=visualCopy(from),steps=[],taking=mode==='take';
+  const garments=wardrobeItems.filter(item=>itemLocation(from,item.id)!==itemLocation(to,item.id)&&(taking?itemLocation(to,item.id)===storage.equip(item):itemLocation(to,item.id)===storage.home(item)));
+  if(garments.length){
+   (state.flags.furnitureOpen??={}).wardrobe=true;steps.push({kind:'wardrobe',state:visualCopy(state),wait:460});
+   for(const item of garments){const before=visualCopy(state);const result=storage.apply(state.storageV1,wardrobeItems,state.equipmentV1,[{id:item.id,to:itemLocation(to,item.id)}]);if(result.ok)steps.push({kind:'item',id:item.id,label:item.name,before,state:visualCopy(state)});}
+   state.flags.furnitureOpen.wardrobe=false;steps.push({kind:'wardrobe',state:visualCopy(state),wait:460});
+  }
+  for(const bag of bags(from)){const target=bagById(to,bag.id);if(!target||target.location===bag.location||(taking?target.location!=='carried':bag.location!=='carried'))continue;
+   const before=visualCopy(state),result=moveBag(state,bag.id,target.location,{sleep:true});
+   if(result.ok)steps.push({kind:'bag',id:bag.id,label:bag.label,before,state:visualCopy(state)});
+  }
+  return steps;
  }
  const objects=Object.freeze([{id:"bed",name:"床",x:20,y:68},{id:"wardrobe",name:"衣櫃",x:13,y:35},{id:"desk",name:"書桌",x:71,y:59},{id:"desk-drawer",name:"上層抽屜"},{id:"desk-drawer-middle",name:"中層抽屜"},{id:"desk-drawer-bottom",name:"下層抽屜"},{id:"window",name:"窗戶",x:48,y:26},{id:"mirror",name:"鏡子",x:84,y:31},{id:"door",name:"房門",x:89,y:65},{id:"chest",name:"木箱"},{id:"lamp",name:"吊燈"},{id:"desk-lamp",name:"桌上油燈"}].map(Object.freeze));
  // Approved second-floor plan: viewed along corridor from the stair landing.
@@ -354,5 +371,5 @@
   }
   return {plan,step,finish};
  }
- return Object.freeze({version:"1.5.1",autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
+ return Object.freeze({version:"1.5.2",sleepVisualPreparation,sleepVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
 })(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.3.0',requires:['engine.time','engine.events'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);
