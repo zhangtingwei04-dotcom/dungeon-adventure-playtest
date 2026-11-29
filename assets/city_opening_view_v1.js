@@ -1019,8 +1019,67 @@
     leaf.setAttribute('visibility','hidden');
     edge.setAttribute('opacity','0');
   }
+  async function animateHallDoor(id,opening){
+    const duration=reduceMotion.matches?0:window.DungeonCityTransitionsV1.timing.door;
+    if(duration>0)await new Promise(resolve=>{
+      let start=null;
+      function frame(now){
+        if(start===null)start=now;
+        const t=Math.min(1,(now-start)/duration),eased=t*t*(3-2*t);
+        poseHallDoor(id,opening?eased:1-eased);
+        if(t<1)requestAnimationFrame(frame);else resolve();
+      }
+      requestAnimationFrame(frame);
+    });
+    poseHallDoor(id,opening?1:0);
+  }
+  // Returning is one travel action, with zero-minute visual door toggles.
+  async function returnThroughDoor(){
+    if(doorTransit||hallDoorBusy||curtainAnimating||game.scene!=='rental-corridor')return;
+    const activeGame=game;
+    doorTransit=true;
+    let result;
+    const wait=ms=>new Promise(resolve=>setTimeout(resolve,reduceMotion.matches?0:ms));
+    const show=message=>{render();get('status').textContent=message;};
+    try{
+      if(corridorTrial)prepareHallDoors();
+      const wasOpen=corridorTrial&&hallDoorOpen.has(rentalHallDoorId);
+      if(!wasOpen){
+        show('打開房門……');
+        void furnitureAudio?.play('door',true);
+        if(corridorTrial){
+          hallDoorOpen.add(rentalHallDoorId);
+          await animateHallDoor(rentalHallDoorId,true);
+        }else await wait(doorDuration);
+      }
+      show('走進房間……');
+      await wait(80);
+      if(game!==activeGame||game.scene!=='rental-corridor')return;
+      result=city.act(game,'return','return');
+      if(!result.ok)return;
+      // Render the already-open door from the interior before closing it.
+      city.act(game,'door','door-open');
+      hallDoorOpen.delete(rentalHallDoorId);
+      poseHallDoor(rentalHallDoorId,0);
+      hallDoorSelected=null;
+      selected=null;
+      show('走進房間……');
+      await wait(window.DungeonCityTransitionsV1.timing.fade);
+      actWithFurnitureAudio('door','door-close');
+      show('隨手關上房門……');
+      await wait(doorDuration);
+    }catch(error){
+      console.error('Room return failed',error);
+      result={ok:false,reason:'房門轉場未能完整播放。'};
+    }finally{
+      if(game===activeGame&&game.scene==='rental-room'&&city.isOpen(game,'door'))city.act(game,'door','door-close');
+      doorTransit=false;
+      if(result)get('status').textContent=result.ok?'回到私人房間，隨手關上房門。（'+result.minutes+'分鐘）':result.reason;
+      render();
+    }
+  }
   async function toggleHallDoor(id) {
-    if(hallDoorBusy||game.scene!=='rental-corridor'||!corridorTrial)return;
+    if(doorTransit||hallDoorBusy||game.scene!=='rental-corridor'||!corridorTrial)return;
     prepareHallDoors();
     if(!hallDoorLayers.has(id))return;
     hallDoorBusy=true;
@@ -1029,19 +1088,9 @@
     hallDoorSelected=id;
     get('status').textContent=opening?'正在打開門……':'正在關上門……';
     render();
-    const duration=reduceMotion.matches?0:window.DungeonCityTransitionsV1.timing.door;
     if(furnitureAudio)void furnitureAudio.play('door',opening);
     try {
-      if(duration>0)await new Promise(resolve=>{
-        let start=null;
-        function frame(now){
-          if(start===null)start=now;
-          const t=Math.min(1,(now-start)/duration), eased=t*t*(3-2*t);
-          poseHallDoor(id,opening?eased:1-eased);
-          if(t<1)requestAnimationFrame(frame);else resolve();
-        }
-        requestAnimationFrame(frame);
-      });
+      await animateHallDoor(id,opening);
     } finally {
       poseHallDoor(id,opening?1:0);
       hallDoorBusy=false;
@@ -1113,14 +1162,14 @@
       prepareHallDoors();
       for(const layers of hallDoorLayers.values())for(const layer of layers)paintHallDoorLight(layer);
       const addTrialControl=(label,action)=>{
-        const control=button(label,action);control.disabled=hallDoorBusy;choices.append(control);return control;
+        const control=button(label,action);control.disabled=hallDoorBusy||doorTransit;choices.append(control);return control;
       };
       addTrialControl(corridorFacing === 'stairs' ? '轉向採光窗' : '轉向樓梯', () => {
         corridorFacing = corridorFacing === 'stairs' ? 'window' : 'stairs';
         select(null);
         get('choices').firstElementChild?.focus({preventScroll:true});
       });
-      addTrialControl('返回房間', () => {hallDoorSelected=null;select('return');});
+      addTrialControl('返回房間', () => {void returnThroughDoor();});
       if (corridorFacing === 'stairs') addTrialControl('樓梯', () => {hallDoorSelected=null;select('stairs');});
       if(!view){
         for(const id of Object.keys(hallDoorGeometry[corridorFacing])){
@@ -1165,6 +1214,7 @@
         if(key.startsWith('item:')){select('wardrobe-item:'+key.slice(5));return;}
         if(key.startsWith('curtain-')){void changeCurtain(key);return;}
         if(key==='leave'){void leaveThroughDoor();return;}
+        if(key==='return'&&game.scene==='rental-corridor'){void returnThroughDoor();return;}
         const result = actWithFurnitureAudio(selected, key);
         get('status').textContent = result.ok
           ? result.message + (result.minutes ? '（' + result.minutes + '分鐘）' : '')
