@@ -485,6 +485,25 @@
     }
   }
 
+  let previousStormFlash=0;
+  function paintStormFlash(value,strikeId){
+    const flash=reduceMotion.matches||document.hidden?0:Math.max(0,Math.min(1,value));
+    if(flash===0&&previousStormFlash===0)return;
+    previousStormFlash=flash;
+    const stage=get('scene'),curtain=city.curtainState(game);
+    const transmission=curtain==='closed'?.16:curtain==='half'?.50:1;
+    const room=game.scene==='rental-room',hall=game.scene==='rental-corridor';
+    const facingWindow=corridorTrial?corridorFacing==='window':parentPreview?.corridorFacing!=='stairs';
+    const strength=room?.31*transmission:hall?(facingWindow?.29:.17):.32;
+    stage.style.setProperty('--storm-flash',(flash*strength).toFixed(3));
+    stage.style.setProperty('--storm-flash-origin',room?'48% 35%':hall&&facingWindow?'50% 42%':hall?'50% 72%':'50% 15%');
+    const glass=get('corridorLightning');
+    if(glass){
+      glass.style.opacity=String(hall&&facingWindow?flash*.78:0);
+      const bolt=get('corridorLightningBolt');
+      if(bolt)bolt.setAttribute('transform','translate('+((strikeId%3)-1)*7+' 0)');
+    }
+  }
   function drawWeather(ms) {
     if (ms - lastWeatherFrame >= 33) {
       weather.draw(ms, 1);
@@ -638,15 +657,17 @@
     const audioVisible = !portrait.matches && !document.hidden &&
       (room || game.scene === 'rental-corridor' || game.scene === 'rental-street');
     const active = room && audioVisible && visible.kind !== 'clear';
+    const stormActive=audioVisible&&visible.kind==='storm'&&!reduceMotion.matches;
     const audioActive = audioVisible && thunderSound && (visible.wind > 0 || visible.kind === 'storm');
     const audioShelter = room ? (city.curtainState(game) === 'closed' ? .42 : .66) :
       game.scene === 'rental-corridor' ? .52 : 1;
     weather.set(visible, !active, reduceMotion.matches, {
       scene: 'home', particleSize: 3.4, sound: thunderSound,
-      audioWeather: visible, audioShelter, audioVisible
+      audioWeather: visible, audioShelter, audioVisible, onStormFlash:paintStormFlash
     });
-    if ((active || audioActive) && !weatherFrame) weatherFrame = requestAnimationFrame(drawWeather);
-    if (!active && !audioActive && weatherFrame) {
+    if ((active || audioActive || stormActive) && !weatherFrame) weatherFrame = requestAnimationFrame(drawWeather);
+    if(!stormActive)paintStormFlash(0,0);
+    if (!active && !audioActive && !stormActive && weatherFrame) {
       cancelAnimationFrame(weatherFrame);
       weatherFrame = 0;
       lastWeatherFrame = 0;
