@@ -133,6 +133,7 @@
   let curtainAnimating=false;
   const curtainDuration=800;
   let doorTransit = false;
+  let externalPassage=false;
   let overrides = {};
 
   try {
@@ -872,7 +873,7 @@
   let hallDoorBusy = false;
   let hallDoorSelected = null;
   function prepareHallDoors() {
-    if (!corridorTrial || hallDoorLayers.size) return;
+    if ((!corridorTrial&&!sceneOnly) || hallDoorLayers.size) return;
     const ns = 'http://www.w3.org/2000/svg';
     function svg(tag, attrs={}) {
       const node = document.createElementNS(ns,tag);
@@ -881,6 +882,7 @@
     }
     for (const [facing, doors] of Object.entries(hallDoorGeometry)) {
       for (const [id,geometry] of Object.entries(doors)) {
+        if(sceneOnly&&id!==rentalHallDoorId)continue;
         const reverse=hallDoorGeometry[facing==='window'?'stairs':'window'][id];
         if(!reverse)throw new Error('Missing reverse door: '+id);
         const original=get('corridor').querySelector('[data-hall-view="'+facing+'"] [data-door-id="'+id+'"]');
@@ -1005,7 +1007,7 @@
   function updateHallDoorLight(exteriorLight,receiver){
     const controls=get('otherDoorLightControls');
     if(controls)controls.hidden=!corridorTrial||game.scene!=='rental-corridor';
-    if(!corridorTrial||!lighting.roomEmission)return;
+    if((!corridorTrial&&!sceneOnly)||!lighting.roomEmission)return;
     hallRoomLight=lighting.roomEmission({exterior:exteriorLight,curtain:city.curtainState(game),lamp:city.isOpen(game,'lamp'),deskLamp:city.isOpen(game,'desk-lamp')});
     hallReceiverLight=receiver;
     // Preview-only source, not a saved tenant schedule or real room state.
@@ -1107,7 +1109,7 @@
     get('scene').dataset.scene = game.scene;
     const viewKey = observingWindow ? 'window-view' : game.scene;
     const transitions = window.DungeonCityTransitionsV1;
-    if (!doorTransit && transitions.sceneFadeAllowed(lastSceneView, viewKey)) transitions.fadeScene(get('scene'));
+    if (!doorTransit && !externalPassage && transitions.sceneFadeAllowed(lastSceneView, viewKey)) transitions.fadeScene(get('scene'));
     lastSceneView = viewKey;
     get('room').dataset.observing=String(observingWindow);
     get('room').dataset.lamp = city.isOpen(game, 'lamp') ? 'on' : 'off';
@@ -1358,7 +1360,7 @@
       const hall = get('corridor');
       const group = hall.querySelector('[data-hall-view="' + hall.dataset.facing + '"]');
       if (!group) return false;
-      const layers = Array.from(group.querySelectorAll('image'), layer => {
+      const layers = Array.from(group.querySelectorAll('image')).filter(layer=>!layer.closest('#corridorExterior,#hallBakedFrameCorrection,#hallBakedFloorCorrection,.hall-door-leaf-art,defs')).map(layer => {
         const src = layer.getAttribute('href');
         if (!corridorThumbImages.has(src)) {
           const image = new Image();
@@ -1434,7 +1436,7 @@
       const previous = lastRoomState;
       lastRoomState = next;
       if (!next.sound) furnitureAudio?.stopAll();
-      if (next.sound && previous?.sound && previous.scene === 'rental-room' &&
+      if (!options.silentDoor && next.sound && previous?.sound && previous.scene === 'rental-room' &&
           next.scene === 'rental-corridor' && previous.flags.furnitureOpen.door) {
         void furnitureAudio?.play('door', false);
       }
@@ -1447,6 +1449,7 @@
         }
         for (const item of audibleFurniture) {
           const opened = !!next.flags.furnitureOpen[item];
+          if (item==='door'&&options.silentDoor)continue;
           if (stayedInRoom ? opened !== !!previous.flags.furnitureOpen[item] : item === 'door' && opened) {
             void furnitureAudio?.play(item, opened);
           }
@@ -1454,7 +1457,16 @@
       }
       game={scene:next.scene,seed:next.seed,worldMinutes:next.worldMinutes,flags:next.flags,storageV1:next.storageV1};
       observingWindow=next.observe;curtainAnimating=next.curtainAnimating;thunderSound=next.sound;parentPreview=next.preview;selected=null;
-      render();lastVisualKey=key;visualRevision++;return true;
-    },unlockAudio(){weather.unlockAudio();void furnitureAudio?.unlock();},thumbnail});
+      externalPassage=!!options.silentDoor;
+      try{render();}finally{externalPassage=false;}lastVisualKey=key;visualRevision++;return true;
+    },unlockAudio(){weather.unlockAudio();void furnitureAudio?.unlock();},
+      playMovement(kind){if(thunderSound)void movementAudio?.playMovement(kind);},
+      playDoor(open){if(thunderSound)void furnitureAudio?.play('door',open);},
+      setRentalDoor(progress){prepareHallDoors();poseHallDoor(rentalHallDoorId,progress);},
+      animateRentalDoor(open){prepareHallDoors();return animateHallDoor(rentalHallDoorId,open);},
+      passage(swap){const surface=game.scene==='rental-room'?get('room'):game.scene==='rental-corridor'?get('corridor'):get('street');
+        const facing=parentPreview?.corridorFacing;
+        return window.DungeonCityTransitionsV1.passage(get('scene'),surface,game.scene==='rental-room'?'98% 72%':game.scene==='rental-corridor'?(facing==='stairs'?'64% 58%':'12% 70%'):'50% 60%',swap);},
+      thumbnail});
   }
 })();
