@@ -4352,6 +4352,13 @@ html.stage-locked #app[data-city-native=true] #placeActionPanel #placePrimaryAct
 #app[data-city-native=true] #placeDrawerList .city-object-state{font-size:12px;line-height:1.25;color:#d0ba8e}
 #app[data-city-native=true] #placeDrawerList .city-object-card-info .city-object-description{font-size:14px;line-height:1.45;margin:0;color:#c2cebd;white-space:pre-line}
 #app[data-city-native=true] #placeDrawerList .city-object-actions{display:flex;flex-direction:column;gap:4px}
+#app[data-city-native=true] .city-sleep-controls{display:grid;gap:6px;padding:7px 8px;border:1px solid #85734c;border-radius:6px;background:rgba(15,26,22,.65);min-width:0}
+#app[data-city-native=true] .city-sleep-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:center;gap:6px;color:#e1cda5;font-size:13px}
+#app[data-city-native=true] .city-sleep-field[hidden]{display:none!important}
+#app[data-city-native=true] .city-sleep-field select,#app[data-city-native=true] .city-sleep-field input{width:100%;min-width:0;box-sizing:border-box;background:#263a30;color:#f2e5c9;border:1px solid #aa9565;border-radius:5px;padding:5px;font-size:16px;min-height:34px;color-scheme:dark}
+#app[data-city-native=true] .city-sleep-preview{font-size:12px;color:#d5c6a4;line-height:1.35}
+#app[data-city-native=true] .city-sleep-controls>.choice{width:100%;margin:0}
+
 #app[data-city-native=true] #placeDrawerList .city-object-actions-heading{font-size:12px;letter-spacing:.06em;color:#b9a47c;margin-bottom:1px}
 #app[data-city-native=true] #placeDrawerList .city-object-actions .city-action-row .action-title{font-size:15px}
 #app[data-city-native=true] #placeDrawerList .city-object-panel button.city-action-return{justify-content:center!important;gap:6px!important;min-height:31px!important;padding:4px 6px!important}
@@ -7628,24 +7635,55 @@ function cityActionDialogue(text,choices=[{label:'繼續',fn:()=>{}}]){
  const safeChoices=choices.length===1&&choices[0].label==='繼續'?[{...choices[0],tapToContinue:true}]:choices;
  openSceneDialogue([{kind:'narration',text}],'city-action',safeChoices);
 }
-function citySleepMenu(){
- const actor=s,life=window.DungeonLifeActionsV1;
- const current=()=>actor===s&&s.scene==='rental-room';
- const label=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
- const confirm=minutes=>{
-  if(!current()||!life.validSleepMinutes(minutes))return;
-  const end=s.worldMinutes+minutes,notice=cityCore.reportStatus(s),duration=(Math.floor(minutes/60)?Math.floor(minutes/60)+'小時':'')+(minutes%60?minutes%60+'分鐘':'');
-  const warning=!notice.completed&&end>=660?'\n醒來時可能已超過校方指定的報到時間。':'';
-  cityActionDialogue('睡眠 '+duration+'，預計第 '+(Math.floor(end/1440)+1)+' 日 '+label(end%1440)+' 醒來。'+warning,[{label:'入睡',fn:()=>{if(current())void citySleep(minutes);}},{label:'返回',fn:()=>{if(current())citySleepMenu();},secondary:true}]);
- };
- const chooseMinute=hour=>{if(!current())return;cityActionDialogue('選擇起床時間（下一次到達此時刻）。',[0,15,30,45].map(m=>({label:label(hour*60+m),fn:()=>{const n=life.until(s,hour*60+m);if(n===null){cityActionDialogue('距離指定時間不足30分鐘，請選擇其他時間。',[{label:'返回',fn:()=>chooseMinute(hour)}]);}else confirm(n);}})).concat([{label:'返回',fn:choosePeriod,secondary:true}]));};
- const chooseHour=start=>{if(!current())return;cityActionDialogue('選擇起床時刻。',Array.from({length:6},(_,i)=>({label:label((start+i)*60),fn:()=>chooseMinute(start+i)})).concat([{label:'返回',fn:choosePeriod,secondary:true}]));};
- const choosePeriod=()=>{if(!current())return;cityActionDialogue('選擇起床時段。',[0,6,12,18].map(h=>({label:label(h*60)+'–'+label((h+5)*60+59),fn:()=>chooseHour(h)})).concat([{label:'返回',fn:citySleepMenu,secondary:true}]));};
- cityActionDialogue('想睡多久？',[1,2,4,6,8,10,12].map(h=>({label:h+'小時',fn:()=>confirm(h*60)})).concat([{label:'睡到指定時間',fn:choosePeriod},{label:'先不睡',fn:()=>{},secondary:true}]));
+// Only the bedroom's side panel owns the sleep selection; no world-time mutation.
+const citySleepSelections=new WeakMap();
+function citySleepSelection(actor){
+ if(!citySleepSelections.has(actor))citySleepSelections.set(actor,{mode:'480',target:'06:00'});
+ return citySleepSelections.get(actor);
+}
+function citySelectedSleepMinutes(actor){
+ const selection=citySleepSelection(actor),life=window.DungeonLifeActionsV1;
+ if(selection.mode!=='until'){const n=Number(selection.mode);return life.validSleepMinutes(n)?n:null;}
+ const match=/^(\d{2}):(\d{2})$/.exec(selection.target);
+ if(!match||Number(match[1])>23||Number(match[2])>59)return null;
+ return life.until(actor,Number(match[1])*60+Number(match[2]));
+}
+function cityStartSelectedSleep(){
+ const actor=s,minutes=citySelectedSleepMinutes(actor);
+ if(cityBusy||actor.scene!=='rental-room'||minutes===null)return;
+ const start=actor.worldMinutes,notice=cityCore.reportStatus(actor);
+ const sleep=()=>{if(s===actor&&actor.scene==='rental-room'&&actor.worldMinutes===start)void citySleep(minutes);};
+ if(!notice.completed&&start<660&&start+minutes>=660){
+  cityActionDialogue('醒來時可能已超過校方指定的報到時間，仍要入睡嗎？',[{label:'入睡',fn:sleep},{label:'取消',fn:()=>{},secondary:true}]);
+ }else sleep();
+}
+function renderCitySleepControls(section){
+ const actor=s,selection=citySleepSelection(actor);
+ const box=document.createElement('div');box.className='city-sleep-controls';
+ const label=document.createElement('label');label.className='city-sleep-field';label.textContent='睡眠時間';
+ const mode=document.createElement('select');mode.setAttribute('aria-label','睡眠時間');mode.disabled=cityBusy;
+ for(const [value,text] of [['60','1小時'],['120','2小時'],['240','4小時'],['360','6小時'],['480','8小時'],['600','10小時'],['720','12小時'],['until','睡到指定時間']]){
+  const option=document.createElement('option');option.value=value;option.textContent=text;mode.append(option);
+ }
+ mode.value=selection.mode;label.append(mode);box.append(label);
+ const targetLabel=document.createElement('label');targetLabel.className='city-sleep-field';targetLabel.textContent='起床時間';
+ const target=document.createElement('input');target.type='time';target.step='900';target.value=selection.target;target.disabled=cityBusy;target.setAttribute('aria-label','指定起床時間');targetLabel.append(target);box.append(targetLabel);
+ const preview=document.createElement('div');preview.className='city-sleep-preview';preview.setAttribute('aria-live','polite');box.append(preview);
+ const sleep=document.createElement('button');sleep.type='button';sleep.className='choice';paintCityAction(sleep,'入睡','sleep');sleep.onclick=()=>guardedAction(cityStartSelectedSleep);box.append(sleep);
+ function refresh(){
+  targetLabel.hidden=selection.mode!=='until';
+  const n=citySelectedSleepMinutes(actor);
+  sleep.disabled=cityBusy||n===null;
+  preview.textContent=n===null?'請選擇至少30分鐘後的起床時間。':'預計醒來：'+window.DungeonGameTimeV1.format(actor.worldMinutes+n);
+ }
+ mode.onchange=()=>{if(cityBusy||actor!==s||activeDialogueSurface()){mode.value=selection.mode;return;}selection.mode=mode.value;refresh();};
+ target.oninput=()=>{if(cityBusy||actor!==s||activeDialogueSurface())return;selection.target=target.value;refresh();};
+ target.onchange=target.oninput;
+ refresh();section.append(box);
 }
 function cityAction(id,key){
  if(cityBusy)return;
- if(id==='bed'&&key==='sleep'){citySleepMenu();return;}
+ if(id==='bed'&&key==='sleep'){cityStartSelectedSleep();return;}
  if(id==='bed'&&key==='sleep-dress'){void citySleepDress();return;}
  if((s.scene==='rental-room'&&id==='door'&&key==='leave')||(s.scene==='rental-corridor'&&id==='return'&&key==='return')){void cityDoor(id,key);return;}
  if(id==='window'&&key.startsWith('curtain-')){void cityCurtain(id,key);return;}
@@ -7833,6 +7871,7 @@ function renderCityObjectPanel(out){
  const actionPanel=window.DungeonActionButtonsV1.panelActions(view.actions,{skip:([key])=>(cityCore.isBagId(id)&&key.startsWith('supply-'))||(cityObserving&&id==='window'&&key==='look')||(id==='door'&&['door-open','door-close'].includes(key)),isExit:([key])=>window.DungeonObjectInteractionV1.returnAction(id,key,{isDrawer:cityCore.isDrawer})});
  if(actionPanel.exit){const [key,label]=actionPanel.exit;exit={label,action:()=>cityAction(id,key)};}
  for(const [key,label] of actionPanel.visible){
+  if(id==='bed'&&key==='sleep'){renderCitySleepControls(section);continue;}
   const shown=id==='bed'&&key==='supply-take:travel-bag'?'攜帶旅行袋':label;
   add(shown,()=>cityAction(id,key),key==='leave'?'route':key);
  }
