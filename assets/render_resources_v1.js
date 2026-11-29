@@ -49,5 +49,25 @@
   }
   return Object.freeze({draw,clear:cache.clear,stats:cache.stats});
  }
- root.DungeonRenderResourcesV1=Object.freeze({onceLoad,imageCache,frameCache,sharedFrames});
+ function entryTarget(search='',hash=''){return search&&search!=='?'?'game.html'+search+hash:null;}
+ function launchTarget(mode){return ({city:'game.html?campaign=city',newCity:'game.html?campaign=city&start=new',forest:'game.html?launch=new',continueForest:'game.html?launch=continue',saveTools:'game.html',residence:'city-opening-playtest.html'})[mode]||null;}
+ function savePresence(storage){const has=key=>{try{return storage.getItem(key)!==null;}catch{return false;}};return {city:has('dungeon_city_campaign_v1'),forest:has('dungeon_adventure_ch1_v01'),previous:has('dungeon_adventure_ch1_v01.previous-v1')};}
+ function shouldLoadForestArt(cityNative){return !cityNative;}
+ // Dynamic feature loading: share in-flight and successful requests; retry failures.
+ function scriptLoader(doc=document){
+  const pending=new Map();
+  function load(src){
+   const url=new URL(src,doc.baseURI).href;
+   if(pending.has(url))return pending.get(url);
+   const promise=new Promise((resolve,reject)=>{
+    const tag=doc.createElement('script');tag.src=url;tag.async=false;
+    tag.onload=()=>resolve(url);tag.onerror=()=>{tag.remove();reject(Error('Resource failed: '+url));};
+    doc.head.appendChild(tag);
+   });
+   pending.set(url,promise);promise.catch(()=>{if(pending.get(url)===promise)pending.delete(url);});return promise;
+  }
+  async function sequence(sources){for(const src of sources)await load(src);}
+  return Object.freeze({load,sequence,size:()=>pending.size});
+ }
+ root.DungeonRenderResourcesV1=Object.freeze({onceLoad,imageCache,frameCache,sharedFrames,entryTarget,launchTarget,savePresence,shouldLoadForestArt,scriptLoader});
 })(window);
