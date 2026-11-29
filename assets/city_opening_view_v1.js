@@ -757,10 +757,10 @@
   // and in the source-cover mask, so a protruding knob cannot remain on the jamb.
   const hallDoorGeometry = {
     window: {
-      'door-05': {leaf:[81,105,237,184,237,867,81,936],handle:'left',knob:[98,588,19,20]},
+      'door-05': {leaf:[81,105,237,184,237,864,81,985],handle:'left',knob:[98,588,19,20]},
       'door-04': {leaf:[25,51,88,76,88,442,25,489],handle:'left',knob:[44,265,10,12]},
       'door-03': {leaf:[9,24,49,36,49,291,9,320],handle:'left',knob:[16,180,7,9]},
-      'door-02': {leaf:[47,185,213,92,213,936,47,871],handle:'right',knob:[200,588,18,20]},
+      'door-02': {leaf:[47,185,213,92,213,1008,47,886],handle:'right',knob:[200,588,18,20]},
       'door-01': {leaf:[12,44,55,27,55,337,12,301],handle:'right',knob:[46,194,9,10]}
     },
     stairs: {
