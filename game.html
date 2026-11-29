@@ -8483,7 +8483,7 @@ function entries(){if(CITY_NATIVE)return [];const a={
  const opening=openingView();
  if(openingAdventure()&&!routeKnown(s.scene,s.scene==='wreck'?'trail':'gate')){
   filtered.unshift(eventAction(s.scene==='wreck'?(s.flags.openingTracks?'循著車轍':'觀察馬車'):'留意前方動靜',observeOpening,true));
- }else if(nextHiddenRoute(s.scene))filtered.unshift(eventAction('尋找隱藏通道',searchNearbyRoute,primary));
+ }else if(nextHiddenRoute(s.scene))filtered.unshift(eventAction('調查周遭',searchNearbyRoute,primary));
  else if(opening.needsCue)filtered.unshift(eventAction('辨認離開方向',openingDepartureCue,primary,!primary));
  return filtered;
 }
