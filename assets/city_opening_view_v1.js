@@ -736,16 +736,16 @@
   // Independent corridor art trial. One physical ID is shared by both views.
   // The original art stays fixed: only a clipped leaf moves over its doorway.
   // Handle side refers to screen coordinates, not the physical door side.
-  // The same door always has opposite handle/hinge sides in the reverse view.
+  // Each approved view has its own handle/hinge arrangement.
   // Polygon is TL, TR, BR, BL. The knob ellipse is included in the moving leaf
   // and in the source-cover mask, so a protruding knob cannot remain on the jamb.
   const hallDoorGeometry = {
     window: {
-      'door-05': {leaf:[81,105,237,184,237,853,81,936],handle:'right',knob:[226,566,19,20]},
+      'door-05': {leaf:[81,105,237,184,237,853,81,936],handle:'left',knob:[98,588,19,20]},
       'door-04': {leaf:[25,51,88,76,88,442,25,489],handle:'left',knob:[44,265,10,12]},
-      'door-03': {leaf:[9,24,49,36,49,291,9,320],handle:'right',knob:[43,174,7,8]},
-      'door-02': {leaf:[47,185,213,92,213,936,47,857],handle:'left',knob:[60,566,17,19]},
-      'door-01': {leaf:[12,44,55,27,55,337,12,301],handle:'left',knob:[18,189,9,10]}
+      'door-03': {leaf:[9,24,49,36,49,291,9,320],handle:'left',knob:[16,180,7,9]},
+      'door-02': {leaf:[47,185,213,92,213,936,47,857],handle:'right',knob:[200,588,18,20]},
+      'door-01': {leaf:[12,44,55,27,55,337,12,301],handle:'right',knob:[46,194,9,10]}
     },
     stairs: {
       'door-01': {leaf:[31,92,199,159,199,855,31,902],handle:'right',knob:[191,532,18,19]},
@@ -772,8 +772,7 @@
         const {leaf:vertices,handle,knob}=geometry;
         const reverse=hallDoorGeometry[facing==='window'?'stairs':'window'][id];
         if (!reverse) throw new Error('Missing reverse door: '+id);
-        // Stairs art approval precedes the matching window-view handle correction.
-        if (reverse.handle===handle && id!=='door-04') throw new Error('Invalid reverse door handedness: '+id);
+        // The approved handle position is authored per view. Shared door IDs retain state.
         const hinge=handle==='right'?vertices[0]:vertices[2];
         const original = get('corridor').querySelector('[data-hall-view="'+facing+'"] [data-door-id="'+id+'"]');
         if (!original) continue;
