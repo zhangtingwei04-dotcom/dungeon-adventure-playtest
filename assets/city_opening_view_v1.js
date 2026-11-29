@@ -240,6 +240,7 @@
         const box=document.createElement('span');box.className='desk-drawer-box';
         const face=document.createElement('span');face.className='desk-drawer-face';face.style.backgroundImage='url("'+catalog.desk+'")';face.style.backgroundPosition='89.298893% '+[49.787234,65.53,82.13][i]+'%';
         drawer.append(cavity,box,face);element.append(drawer);
+        const hit=document.createElement('span');hit.className='desk-drawer-hit';hit.dataset.drawerHit=id;hit.style.top=drawer.style.top;hit.title=city.objects.find(o=>o.id===id).name;hit.setAttribute('aria-hidden','true');hit.addEventListener('click',event=>{event.stopPropagation();select(id);});element.append(hit);
 
       }
     }
@@ -1239,10 +1240,12 @@
 
     get('dialogTitle').textContent = selected==='report-notice'?'報到須知':selected==='report-office'?'燈火會報到（流程測試）':room ? (labels.get(selected)??(selected==='wardrobe-items'?'衣物管理':city.wardrobeItems.find(item=>'wardrobe-item:'+item.id===selected)?.name??'衣櫃')) : selected==='stairs'?'樓梯':corridor?'返回房間':'返回住宅走廊';
     get('dialogText').textContent = view.text;
-    if(view.exitLabel){const exit=button(view.exitLabel,()=>select(null));exit.disabled=doorTransit||curtainAnimating;choices.append(exit);}
+    if(view.exitLabel){const parent=city.isDrawer(selected)?'desk-drawers':['desk-drawers','desk-notice'].includes(selected)?'desk':null;const exit=button(parent==='desk-drawers'?'返回抽屜':parent==='desk'?'返回書桌':view.exitLabel,()=>select(parent));exit.disabled=doorTransit||curtainAnimating;choices.append(exit);}
     for (const [key, label] of view.actions) {
       const choice=button(label, () => {
         if(doorTransit||curtainAnimating)return;
+        if(key==='desk-drawers-view'){select('desk-drawers');return;}
+        if(key==='desk-notice-view'){select('desk-notice');return;}
         if(key.startsWith('drawer-view:')){select(key.slice(12));return;}
         if(key==='bag-view'||key.startsWith('bag-view:')){const bag=key==='bag-view'?city.bedBag(game):city.bagById(game,key.slice(9));if(bag)select(bag.id);return;}
         if(key==='bag-place-select'){select('bag-place-select');return;}
@@ -1257,7 +1260,7 @@
         if(key==='leave'){void leaveThroughDoor();return;}
         if(key==='return'&&game.scene==='rental-corridor'){void returnThroughDoor();return;}
         const fromScene=game.scene;
-        const result = actWithFurnitureAudio(selected, key);
+        const result = actWithFurnitureAudio(selected==='desk-notice'?'desk':selected, key);
         if(result.ok&&key==='downstairs'&&fromScene==='rental-corridor'&&game.scene==='rental-street')playMovement('downstairs');
         if(result.ok&&key==='return'&&fromScene==='rental-street'&&game.scene==='rental-corridor')playMovement('upstairs');
         get('status').textContent = result.ok
@@ -1266,7 +1269,7 @@
         if(result.ok&&(key.startsWith('bag-place:')||key.startsWith('bag-pick:')))selected='bed';
         if(result.ok&&key==='read')selected='report-notice';
         if(result.ok&&key==='look'){observingWindow=true;editor.open=false;}
-        if(result.ok&&city.isDrawer(selected)&&key==='close')selected='desk';
+        if(result.ok&&city.isDrawer(selected)&&key==='close')selected='desk-drawers';
         else if (result.ok && (['leave','return','downstairs'].includes(key)||city.interactionEnds(selected,key))) selected = null;
         render();
       });
@@ -1542,6 +1545,7 @@
           for(const node of document.elementsFromPoint(x,y)){
             if(bagPresent&&node.closest('[data-item="bedside-bag"]')===bedsideBag)return city.bedBag(game).id;
             if(node.closest('.desk-lamp-hit'))return 'desk-lamp';
+            const drawer=node.closest('.desk-drawer-hit');if(drawer)return drawer.dataset.drawerHit;
 
             const stored=node.closest('[data-stored-item]');
             if(stored&&!stored.hidden)return 'wardrobe-item:'+stored.dataset.storedItem;

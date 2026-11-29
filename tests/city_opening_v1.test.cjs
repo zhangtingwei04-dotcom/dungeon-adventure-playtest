@@ -140,6 +140,16 @@ act(deskActor,'desk','sit-desk');ck(!c.seatedAtDesk(c.sleepVisualPreparation(des
 act(deskActor,'bed','sleep');ck(!c.seatedAtDesk(deskActor),'sleep releases chair');
 act(deskActor,'desk','sit-desk');act(deskActor,'door','leave');ck(!deskActor.flags.furnitureOpen.chair&&save.valid(deskActor),'departure releases chair');
 deskActor.flags.furnitureOpen.chair=true;ck(!save.valid(deskActor),'no seated chair outside room');
+// Drawer group and notice are presentation siblings; old desk transfer stays compatible.
+const drawerActor=c.create();act(drawerActor,'desk','sit-desk');
+const deskMenu=c.interactionView(drawerActor,'desk',{standalone:true}).actions.map(([key])=>key);
+ck(deskMenu.includes('desk-drawers-view')&&deskMenu.includes('desk-notice-view')&&!deskMenu.some(k=>k.startsWith('drawer-view:')||k==='notice-take'),'desk menu groups drawers and notice');
+ck(c.inspect(drawerActor,'desk-drawers').actions.length===3&&c.deskContext('desk-drawers')&&c.deskContext('desk-notice'),'three drawers and seating context');
+ck(c.inspect(drawerActor,'desk-notice').actions.some(([key])=>key==='read'),'notice reading preserved');
+const drawerPlan=c.quickClaimPlan(drawerActor,'desk-drawers');ck(drawerPlan.count>0&&drawerPlan.steps.every(x=>c.isDrawer(x.id))&&c.quickClaimPlan(drawerActor,'desk').count===drawerPlan.count+1,'drawer quick claim excludes notice on desktop');
+const drawerClaim=batch(drawerActor,'desk-drawers');ck(drawerClaim.count>0&&drawerActor.reportV1.notice==='desk'&&c.seatedAtDesk(drawerActor),'batch drawers preserves notice and seat');
+const drawerStore=batch(drawerActor,'desk-drawers','store');ck(drawerStore.count>0&&c.drawerIds.every(id=>!c.isOpen(drawerActor,id)),'drawer store closes all');
+drawerActor.scene='rental-street';ck(!c.inspect(drawerActor,'desk-drawers')&&!c.inspect(drawerActor,'desk-notice')&&c.quickClaimPlan(drawerActor,'desk-drawers').count===0,'groups unavailable outside room');
 // Independent service contracts: no rental-room IDs are needed by the container or flow.
 const shared=window.DungeonContainerCoreV1.create({items:()=>[{id:'x'},{id:'y'}],home:(a,i)=>a.homes[i.id],carried:(a,i)=>a.pocket.includes(i.id),capacity:()=>2,accepts:()=>true});
 const demo={homes:{x:'locker',y:'locker'},pocket:['y']};
