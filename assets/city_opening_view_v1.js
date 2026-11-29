@@ -183,6 +183,7 @@
     if(city.isWardrobeInteraction(selected)&&!city.isWardrobeInteraction(id)&&city.leaveWardrobe(game)){
       void furnitureAudio?.play('wardrobe', false);
     }
+    if(city.isDrawer(selected)&&selected!==id)city.closeDrawers(game);
     selected = id;
     get('status').textContent = '';
     render();
@@ -221,12 +222,15 @@
       hit.setAttribute('aria-hidden','true');
       hit.addEventListener('click',event=>{event.stopPropagation();select('desk-lamp');});
       element.append(hit);
-      const drawer=document.createElement('span');drawer.className='desk-drawer-motion';drawer.setAttribute('aria-hidden','true');
-      const cavity=document.createElement('span');cavity.className='desk-drawer-cavity';
-      const box=document.createElement('span');box.className='desk-drawer-box';
-      const face=document.createElement('span');face.className='desk-drawer-face';face.style.backgroundImage='url("'+catalog.desk+'")';
-      drawer.append(cavity,box,face);element.append(drawer);
-      const drawerHit=document.createElement('span');drawerHit.className='desk-drawer-hit';drawerHit.title='書桌抽屜';drawerHit.addEventListener('click',event=>{event.stopPropagation();select('desk-drawer');});element.append(drawerHit);
+      for(const [i,id] of city.drawerIds.entries()){
+        const drawer=document.createElement('span');drawer.className='desk-drawer-motion';drawer.dataset.drawer=id;drawer.setAttribute('aria-hidden','true');
+        drawer.style.top=[43.49,57.25,71.75][i]+'%';
+        const cavity=document.createElement('span');cavity.className='desk-drawer-cavity';
+        const box=document.createElement('span');box.className='desk-drawer-box';
+        const face=document.createElement('span');face.className='desk-drawer-face';face.style.backgroundImage='url("'+catalog.desk+'")';face.style.backgroundPosition='89.298893% '+[49.787234,65.53,82.13][i]+'%';
+        drawer.append(cavity,box,face);element.append(drawer);
+        const hit=document.createElement('span');hit.className='desk-drawer-hit';hit.dataset.drawer=id;hit.style.top=[42,56,70.5][i]+'%';hit.title=city.objects.find(o=>o.id===id).name;hit.addEventListener('click',event=>{event.stopPropagation();select(id);});element.append(hit);
+      }
     }
     if (item.id === 'wardrobe') {
       const open = document.createElement('span');
@@ -489,7 +493,7 @@
       }
       if(item.id==='desk'){
         element.dataset.deskLamp=city.isOpen(game,'desk-lamp')?'on':'off';
-        element.dataset.drawerOpen=String(city.isOpen(game,'desk-drawer'));
+        for(const node of element.querySelectorAll('[data-drawer]'))node.dataset.open=String(city.isOpen(game,node.dataset.drawer));
         element.setAttribute('aria-pressed',String(selected==='desk'||selected==='desk-lamp'));
       }
       if (item.id === 'window') updateCurtainState(element, city.curtainState(game));
@@ -1226,6 +1230,7 @@
     for (const [key, label] of view.actions) {
       const choice=button(label, () => {
         if(doorTransit||curtainAnimating)return;
+        if(key.startsWith('drawer-view:')){select(key.slice(12));return;}
         if(key==='notice-back'){select('desk');return;}
         if(key==='report-back'){select(selected==='report-notice'?'report-office':null);return;}
         if(key==='notice-view'){select('report-notice');return;}
@@ -1493,7 +1498,7 @@
         try{
           for(const node of document.elementsFromPoint(x,y)){
             if(node.closest('.desk-lamp-hit'))return 'desk-lamp';
-            if(node.closest('.desk-drawer-hit'))return 'desk-drawer';
+            if(node.closest('.desk-drawer-hit'))return node.closest('.desk-drawer-hit').dataset.drawer;
             const stored=node.closest('[data-stored-item]');
             if(stored&&!stored.hidden)return 'wardrobe-item:'+stored.dataset.storedItem;
             const item=node.closest('button.furniture');
