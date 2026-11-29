@@ -36,10 +36,11 @@ function portalProjection({portal,open=false,bounds}){
  const color=portal?.color??[55,48,43];
  const b=bounds??{x:.91,y:.17,w:.09,h:.72};
  const nearA=[b.x+b.w*.34,b.y+b.h*.924],nearB=[b.x+b.w*.98,b.y+b.h*.968];
- // Expand the visible floor footprint without moving the door threshold.
- const length=.175+.105*strength;
- const farA=[nearA[0]-length,Math.min(.992,nearA[1]+.008)];
- const farB=[nearB[0]-length*.83,Math.min(.998,nearB[1]+.12)];
+ // Open the fan on the visible floor, not beyond the bottom of the screen.
+ // Keep the threshold fixed; widen the far side toward the room centre.
+ const length=.23+.135*strength;
+ const farA=[nearA[0]-length,Math.max(.75,nearA[1]-.045)];
+ const farB=[nearB[0]-length*.86,Math.min(.998,nearB[1]+.16)];
  return {strength:open?strength:0,seam:open?0:strength*.28,color,polygon:[nearA,nearB,farB,farA]};
 }
 function paintPortal(ctx,w,h,p,mode){
@@ -50,17 +51,18 @@ function paintPortal(ctx,w,h,p,mode){
  const near=midpoint(a,b),far=midpoint(c,d);
  const g=ctx.createLinearGradient(near[0]*w,near[1]*h,far[0]*w,far[1]*h);
  const rgb=p.color.map(Math.round).join(',');
- const alpha=p.strength*(mode==='cut'?.88:.29);
+ const alpha=p.strength*(mode==='cut'?.94:.33);
  g.addColorStop(0,'rgba('+ (mode==='cut'?'0,0,0':rgb)+','+alpha+')');
- g.addColorStop(.55,'rgba('+(mode==='cut'?'0,0,0':rgb)+','+alpha*.62+')');
+ g.addColorStop(.55,'rgba('+(mode==='cut'?'0,0,0':rgb)+','+alpha*.69+')');
  g.addColorStop(1,'rgba('+(mode==='cut'?'0,0,0':rgb)+',0)');
- ctx.save();trace(p.polygon);ctx.fillStyle=g;ctx.fill();
- if(mode==='tint'){
-  // Narrow occlusion bands on the illuminated footprint, not a dark sticker on an unlit floor.
-  const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
-  ctx.clip();ctx.fillStyle='rgba(38,26,21,'+p.strength*.24+')';
-  trace([a,lerp(a,b,.10),lerp(d,c,.13),d]);ctx.fill();
-  trace([lerp(a,b,.91),b,c,lerp(d,c,.88)]);ctx.fill();
+ // Feather both sides of the fan with nested footprints. No additional
+ // canvas, filter pass or full-screen layer is needed on mobile.
+ const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+ ctx.save();ctx.fillStyle=g;
+ for(const [inset,weight] of [[0,.22],[.07,.27],[.15,.32],[.24,.39]]){
+  ctx.globalAlpha=weight;
+  trace([lerp(a,b,inset*.35),lerp(b,a,inset*.35),lerp(c,d,inset),lerp(d,c,inset)]);
+  ctx.fill();
  }
  ctx.restore();
 }
@@ -107,5 +109,5 @@ function paint(canvas,state){
  }
  paintPortal(ctx,w,h,state.portalProjection,'tint');
 }
-root.DungeonLightingV1=Object.freeze({version:'1.3.3',kinds,transmission,adjacent,roomEmission,doorwayEmission,portalProjection,sample,interpolate,paint});
+root.DungeonLightingV1=Object.freeze({version:'1.3.4',kinds,transmission,adjacent,roomEmission,doorwayEmission,portalProjection,sample,interpolate,paint});
 })(window);
