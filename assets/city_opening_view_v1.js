@@ -17,6 +17,7 @@
   const lighting=window.DungeonLightingV1;
   const lightPreview=get('lightingPreview');
   const corridorPreview=get('corridorLightingPreview');
+  const otherDoorLightPreview=get('otherDoorLightPreview');
   const lightCanvas=get('roomLighting');
   const lightBeam=get('windowLightBeam');
   let lightState=null,lightTarget=null,lightFrame=0;
@@ -657,6 +658,7 @@
   };
   lightPreview.onchange=renderWeather;
   corridorPreview.onchange=renderWeather;
+  if(otherDoorLightPreview)otherDoorLightPreview.onchange=renderWeather;
   weatherPicker.onchange = () => {
     const next = weatherPicker.value;
     if (next === 'auto' || weather.kinds[next]?.snow) previewRainEndedAt = null;
@@ -772,7 +774,7 @@
   // The first left-side room in the approved stair-to-window plan.
   // This is the provisional art-to-scene mapping, not a new room.
   const rentalHallDoorId='door-05';
-  let hallRoomLight=null,hallReceiverLight=null;
+  let hallRoomLight=null,hallReceiverLight=null,hallOtherRoomLight=null;
   const hallDoorOpen = new Set();
   const hallDoorLayers = new Map();
   let hallDoorBusy = false;
@@ -806,8 +808,7 @@
         const tl=vertices.slice(0,2), tr=vertices.slice(2,4), br=vertices.slice(4,6), bl=vertices.slice(6,8);
         const leftHinge=handle==='right', ht=leftHinge?tl:tr, hb=leftHinge?bl:br;
         const ft=leftHinge?tr:tl, fb=leftHinge?br:bl;
-        // Unbuilt rooms are intentionally unlit. The original frame is
-        // untouched; only the revealed opening is black.
+        // Unbuilt rooms default to black; the trial light profile is applied separately.
         reveal.append(svg('ellipse',{...knobShape,fill:'#000'}),
           svg('polygon',{points,fill:'#000'}));
         const leaf=svg('g',{class:'hall-door-leaf-art',filter:'url(#hall-ambient-filter)'});
@@ -838,7 +839,8 @@
         group.append(clip,defs,reveal,leaf);
         original.after(group);
         let emission=null;
-        if(id===rentalHallDoorId){
+        {
+          const rental=id===rentalHallDoorId;
           const lightGroup=svg('g',{transform:'translate('+x+' '+y+')','pointer-events':'none','aria-hidden':'true'});
           const gid=clipId+'-spill';
           const bottomA=bl,bottomB=br;
@@ -846,18 +848,22 @@
           // view-specific perspective. Soft edges preserve the wood texture.
           const side=x<836?1:-1;
           const near=[(bottomA[0]+bottomB[0])/2,(bottomA[1]+bottomB[1])/2];
-          const reach=facing==='stairs'?245:475;
-          const spread=facing==='stairs'?1.65:2.05;
+          const leafHeight=((bl[1]-tl[1])+(br[1]-tr[1]))/2;
+          const closeView=leafHeight>540;
+          const reach=rental?(facing==='stairs'?245:475):Math.min(445,Math.max(155,leafHeight*.55));
+          const spread=rental?(facing==='stairs'?1.65:2.05):(closeView?1.8:1.65);
           const half=[(bottomB[0]-bottomA[0])*spread/2,(bottomB[1]-bottomA[1])*spread/2];
           // The near window-facing doorway opens toward the foreground.
           // Positive screen Y means light extends down; the floor clip lets
           // the beam naturally continue beyond the lower edge of the scene.
-          const dy=facing==='stairs'?reach*.51:reach*.10;
+          const dy=rental?(facing==='stairs'?reach*.51:reach*.10):reach*(closeView?.10:.43);
           const far=[near[0]+side*reach,near[1]+dy];
           // Near door: broaden the footprint asymmetrically into the visible
           // floor while the central ray still travels toward the foreground.
-          const farA=facing==='window'?[near[0]+reach*.82,far[1]+135]:[far[0]-half[0],far[1]-half[1]];
-          const farB=facing==='window'?[near[0]+reach*1.12,far[1]-135]:[far[0]+half[0],far[1]+half[1]];
+          const nearFan=rental?facing==='window':closeView;
+          const fanHeight=rental?135:Math.min(130,leafHeight*.17);
+          const farA=nearFan?[near[0]+side*reach*(side>0?.82:1.12),far[1]+side*fanHeight]:[far[0]-half[0],far[1]-half[1]];
+          const farB=nearFan?[near[0]+side*reach*(side>0?1.12:.82),far[1]-side*fanHeight]:[far[0]+half[0],far[1]+half[1]];
           const poly=p=>p.map(q=>q.join(',')).join(' ');
           const grad=svg('linearGradient',{id:gid,gradientUnits:'userSpaceOnUse',x1:near[0],y1:near[1],x2:far[0],y2:far[1]});
           const nearStop=svg('stop',{offset:'0%','stop-opacity':facing==='window'?'.98':'.90'});
@@ -876,13 +882,13 @@
           spill.style.mixBlendMode='screen';
           floorGroup.append(spill);
           let bounce=null,bounceStops=[];
-          if(facing==='window'){
+          if(nearFan){
             const bounceId=gid+'-bounce';
             const bounceGrad=svg('radialGradient',{id:bounceId});
             bounceStops=[svg('stop',{offset:'0%','stop-opacity':'.62'}),svg('stop',{offset:'45%','stop-opacity':'.32'}),svg('stop',{offset:'100%','stop-opacity':'0'})];
             bounceGrad.append(...bounceStops);
             floorGroup.append(bounceGrad);
-            bounce=svg('ellipse',{cx:near[0]+130,cy:near[1]+8,rx:255,ry:115,fill:'url(#'+bounceId+')',opacity:0});
+            bounce=svg('ellipse',{cx:near[0]+side*(rental?130:reach*.28),cy:near[1]+8,rx:rental?255:reach*.55,ry:rental?115:reach*.25,fill:'url(#'+bounceId+')',opacity:0});
             bounce.style.mixBlendMode='screen';
             floorGroup.append(bounce);
           }
@@ -906,13 +912,15 @@
           emission={spill,seam,nearStop,midStop,farStop,reflection,cavityStops,bounce,bounceStops};
         }
         if(!hallDoorLayers.has(id))hallDoorLayers.set(id,[]);
-        hallDoorLayers.get(id).push({group,leaf,hinge,ht,hb,ft,fb,strips,edge,facing,emission,progress:0});
+        hallDoorLayers.get(id).push({id,group,leaf,hinge,ht,hb,ft,fb,strips,edge,facing,emission,progress:0});
       }
     }
   }
   function paintHallDoorLight(layer){
     if(!layer.emission||!hallRoomLight||!hallReceiverLight)return;
-    const p=lighting.doorwayEmission({source:hallRoomLight,receiver:hallReceiverLight,opening:layer.progress});
+    const source=layer.id===rentalHallDoorId?hallRoomLight:hallOtherRoomLight;
+    if(!source)return;
+    const p=lighting.doorwayEmission({source,receiver:hallReceiverLight,opening:layer.progress});
     const {spill,seam,nearStop,midStop,farStop,reflection,cavityStops,bounce,bounceStops}=layer.emission;
     // A restrained warm bounce from timber in the stair-facing view.
     // Keep the sampled daylight/weather colour and lamp state authoritative.
@@ -941,7 +949,12 @@
     if(!corridorTrial||!lighting.roomEmission)return;
     hallRoomLight=lighting.roomEmission({exterior:exteriorLight,curtain:city.curtainState(game),lamp:city.isOpen(game,'lamp'),deskLamp:city.isOpen(game,'desk-lamp')});
     hallReceiverLight=receiver;
-    for(const layer of hallDoorLayers.get(rentalHallDoorId)||[])paintHallDoorLight(layer);
+    // Preview-only source, not a saved tenant schedule or real room state.
+    const mode=otherDoorLightPreview?.value||'on';
+    hallOtherRoomLight=mode==='daylight'
+      ?lighting.roomEmission({exterior:exteriorLight,curtain:'open',lamp:false,deskLamp:false})
+      :{natural:0,artificial:mode==='on'?.77:0,color:[255,204,133]};
+    for(const layers of hallDoorLayers.values())for(const layer of layers)paintHallDoorLight(layer);
   }
   function poseHallDoor(id, progress) {
     for(const layer of hallDoorLayers.get(id)||[]) {
@@ -1076,7 +1089,7 @@
     choices.replaceChildren();
     if (corridor && corridorTrial) {
       prepareHallDoors();
-      for(const layer of hallDoorLayers.get(rentalHallDoorId)||[])paintHallDoorLight(layer);
+      for(const layers of hallDoorLayers.values())for(const layer of layers)paintHallDoorLight(layer);
       const addTrialControl=(label,action)=>{
         const control=button(label,action);control.disabled=hallDoorBusy;choices.append(control);return control;
       };
@@ -1252,6 +1265,7 @@
     weatherPicker.value = 'auto';
     lightPreview.value='auto';
     corridorPreview.value='auto';
+    if(otherDoorLightPreview)otherDoorLightPreview.value='on';
     lastWeatherPreview = 'auto';
     previewRainEndedAt = null;
     selected = null;
