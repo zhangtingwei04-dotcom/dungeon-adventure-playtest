@@ -57,8 +57,8 @@ window.DungeonWeatherV1=(function(){
   guild:{rain:.95,snow:.85,wind:.72,dry:1.1,drain:1.55,melt:1.15},
   home:{rain:.95,snow:.85,wind:.72,dry:1.1,drain:1.55,melt:1.15}
  }).map(([id,p])=>[id,Object.freeze({...BASE,...p})])));
- const cityScenes=new Set(['rental-room','rental-corridor','rental-street']);
- const indoorScenes=new Set(['inn','lobby','guild','home','rental-room','rental-corridor']);
+ const cityScenes=new Set(['rental-room','rental-corridor','rental-street','rental-washroom']);
+ const indoorScenes=new Set(['inn','lobby','guild','home','rental-room','rental-corridor','rental-washroom']);
  const isIndoor=id=>indoorScenes.has(id);
  const profileFor=id=>profiles[cityScenes.has(id)?'home':id]||BASE;
  const seedFor=actor=>actor?.seed??(cityScenes.has(actor?.scene)?20261129:'world');
@@ -393,6 +393,7 @@ window.DungeonWeatherV1=(function(){
  const microProfiles=Object.freeze(Object.fromEntries(Object.entries({
   'rental-room':{mass:.72,buffer:.32,ventilation:.12,humidity:54,solar:1.5},
   'rental-corridor':{mass:.48,buffer:.16,ventilation:.32,humidity:58,solar:.55},
+  'rental-washroom':{mass:.65,buffer:.25,ventilation:.25,humidity:66,solar:.15},
   'inn':{mass:.68,buffer:.30,ventilation:.16,humidity:54,solar:.8},
   'lobby':{mass:.53,buffer:.23,ventilation:.26,humidity:56,solar:.6},
   'guild':{mass:.75,buffer:.30,ventilation:.18,humidity:53,solar:.6},

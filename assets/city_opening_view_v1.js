@@ -758,13 +758,13 @@
     if (status.textContent !== label) status.textContent = label;
 
     const audioVisible = !portrait.matches && !document.hidden &&
-      (room || game.scene === 'rental-corridor' || game.scene === 'rental-street');
+      (room || game.scene === 'rental-corridor' || game.scene === 'rental-street' || game.scene === 'rental-washroom');
     const active = room && audioVisible && visible.kind !== 'clear';
     const stormActive=audioVisible&&visible.kind==='storm'&&!reduceMotion.matches;
     const hallWeatherActive=audioVisible&&!!hallPrecipitation&&!reduceMotion.matches;
     const audioActive = audioVisible && thunderSound && (visible.wind > 0 || visible.kind === 'storm');
     const audioShelter = room ? (city.curtainState(game) === 'closed' ? .42 : .66) :
-      game.scene === 'rental-corridor' ? .52 : 1;
+      game.scene === 'rental-washroom' ? .38 : game.scene === 'rental-corridor' ? .52 : 1;
     weather.set(visible, !active, reduceMotion.matches, {
       scene: 'home', particleSize: 3.4, sound: thunderSound,
       audioWeather: visible, audioShelter, audioVisible, onStormFlash:paintStormFlash
@@ -1155,9 +1155,9 @@
     if(sceneOnly){if(room)renderFurniture();renderWeather();return;}
     editor.hidden = !room||observingWindow;
     get('clock').textContent = time.format(game.worldMinutes)+'・'+time.parts(game.worldMinutes).periodLabel;
-    const corridor=game.scene==='rental-corridor';
-    get('place').textContent = room ? '城鎮出租屋' : corridor?'二樓公共走廊':'城鎮街道';
-    get('description').textContent = observingWindow?'住宅區・二樓窗前觀景':room ? '住宅區・二樓私人房間' : corridor?'住宅區・二樓住宿區':'住宅區・街道';
+    const corridor=game.scene==='rental-corridor',washroom=game.scene==='rental-washroom';
+    get('place').textContent = room ? '城鎮出租屋' : corridor?'二樓公共走廊':washroom?'公共盥洗間':'城鎮街道';
+    get('description').textContent = observingWindow?'住宅區・二樓窗前觀景':room ? '住宅區・二樓私人房間' : corridor?'住宅區・二樓住宿區':washroom?'住宅區・二樓共用盥洗間':'住宅區・街道';
     stairsButton.style.display=corridor&&!corridorTrial?'':'none';
     returnButton.hidden=corridor&&corridorTrial;
     returnButton.textContent=corridor?'返回房間':'返回住宅走廊';
@@ -1457,6 +1457,7 @@
       const mark=()=>{thumbState.set(canvas,{revision:visualRevision,width,height,at:now});return true;};
       const draw=(node)=>{if(node.tagName==='IMG'&&(!node.complete||!node.naturalWidth))return;const r=node.getBoundingClientRect();if(!r.width||!r.height)return;let opacity=1;for(let el=node;el&&el!==get('scene');el=el.parentElement){const cs=getComputedStyle(el);if(cs.display==='none'||cs.visibility==='hidden'||el.hidden)return;opacity*=Number(cs.opacity);}if(opacity<.01)return;g.save();g.globalAlpha=opacity;try{const filter=getComputedStyle(node).filter;if(filter&&filter!=='none')g.filter=filter;g.drawImage(node,(r.left-bounds.left)*width/bounds.width,(r.top-bounds.top)*height/bounds.height,r.width*width/bounds.width,r.height*height/bounds.height);}finally{g.restore();}};
       if(game.scene==='rental-corridor')return corridorThumbnail(g,width,height)&&mark();
+      if(game.scene==='rental-washroom'){const base=get('washroom');if(!base?.complete||!base.naturalWidth)return false;g.clearRect(0,0,width,height);draw(base);return mark();}
       if(game.scene!=='rental-room'){
         const svg=get('street');
         const copy=svg.cloneNode(true);copy.setAttribute('width','960');copy.setAttribute('height','540');

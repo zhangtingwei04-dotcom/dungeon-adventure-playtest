@@ -7,7 +7,7 @@
   rest:Object.freeze({minutes:15,rate:16,reason:'city-opening:rest'}),
   dress:Object.freeze({minutes:1,reason:'city-opening:sleep-dress'})
  });
- const cityScenes=new Set(['rental-room','rental-corridor','rental-street']);
+ const cityScenes=new Set(['rental-room','rental-corridor','rental-street','rental-washroom']);
  const clamp=n=>Math.max(0,Math.min(100,n));
  function valid(v){return !!v&&Number.isFinite(v.vitality)&&v.vitality>=0&&v.vitality<=100&&Number.isFinite(v.cleanliness)&&v.cleanliness>=0&&v.cleanliness<=100&&(v.lastSleep===null||Number.isSafeInteger(v.lastSleep)&&v.lastSleep>=0);}
  function ensure(a){if(!valid(a.lifeV1))a.lifeV1={...defaults};return a.lifeV1;}
@@ -18,6 +18,7 @@
   const v=ensure(a),reason=e.reason;
   const rate=Object.values(routines).find(r=>r.reason===reason)?.rate??-5;
   v.vitality=clamp(v.vitality+e.minutes/60*rate);
+  v.cleanliness=clamp(v.cleanliness-e.minutes/60*(reason===routines.sleep.reason?.5:1));
   if(reason===routines.sleep.reason)v.lastSleep=e.to;
  }
  const validSleepMinutes=n=>Number.isSafeInteger(n)&&n>=30&&n<=1440;
@@ -68,7 +69,9 @@
  }
  // Future washroom or inn adapters can explicitly call this after a successful hygiene action.
  function clean(a,amount=100){if(!Number.isFinite(amount)||amount<0)return false;const v=ensure(a);v.cleanliness=clamp(v.cleanliness+amount);return true;}
- root.DungeonLifeActionsV1=Object.freeze({version:'1.4.1',defaults,settings,routines,createRoutine,valid,ensure,preference,snapshot,timeUpdate,validSleepMinutes,until,bedMade,makeBed,beforeSleep,afterWake,beforeLeave,afterReturn,clean});
- root.DungeonEngineV1.register({id:'character.life-actions',version:'1.4.1',requires:['engine.time']});
+ const hygiene=Object.freeze({'wash-hands':Object.freeze({minutes:3,amount:10,message:'用清水洗了手。'}),'wash-face':Object.freeze({minutes:5,amount:20,message:'洗了臉，感覺清爽一些。'}),'wash-body':Object.freeze({minutes:20,amount:100,message:'在盥洗區清潔完畢。'})});
+ function performHygiene(a,key,clock){const def=hygiene[key];if(!Object.hasOwn(hygiene,key)||!clock?.advance)return {ok:false,reason:'無法進行清潔。'};clock.advance(a,def.minutes,{reason:'life:hygiene:'+key,fromScene:a.scene,toScene:a.scene});clean(a,def.amount);return {ok:true,message:def.message,minutes:def.minutes};}
+ root.DungeonLifeActionsV1=Object.freeze({hygiene,performHygiene,version:'1.5.0',defaults,settings,routines,createRoutine,valid,ensure,preference,snapshot,timeUpdate,validSleepMinutes,until,bedMade,makeBed,beforeSleep,afterWake,beforeLeave,afterReturn,clean});
+ root.DungeonEngineV1.register({id:'character.life-actions',version:'1.5.0',requires:['engine.time']});
  root.DungeonEngineV1.onTime('character.life-actions',timeUpdate);
 })(window);

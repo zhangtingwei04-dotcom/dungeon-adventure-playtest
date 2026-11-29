@@ -4763,7 +4763,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <script src="./assets/clothing_state_v1.js?v=1"></script>
 <script src="./assets/character_environment_v1.js?v=5"></script>
 <script src="./assets/character_environment_effects_v1.js?v=1"></script>
-<script src="./assets/weather_system_v1.js?v=33-audio-policy"></script>
+<script src="./assets/weather_system_v1.js?v=34-washroom"></script>
 <script>window.DungeonRenderResourcesV1.insertForestArt(document,location.search,'trail');</script>
 <script src="./assets/scene_objects_v1.js?v=20261125-winter"></script>
 <script src="./assets/protagonist_portrait_v1.js?v=f50854a6"></script>
@@ -4812,7 +4812,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <!-- Heavy battle visuals load on first encounter or explicit combat test. -->
 <script src="./assets/encounter_motion_v1.js?v=4-body-scale"></script>
 <script src="./assets/battle_playtest_v1.js?v=encounter-motion-v1"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=7-wake-bedding"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=58-journal"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=11-desk-chair"></script><script src="./assets/journal_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=6-location"></script><script src="./assets/city_transitions_v1.js?v=3-bed-state"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=8-hygiene"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=59-washroom"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=12-washroom"></script><script src="./assets/journal_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=7-washroom"></script><script src="./assets/city_transitions_v1.js?v=3-bed-state"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -7415,7 +7415,7 @@ function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind
 let citySleepVisualOverride=null;
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=187';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=188';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -7795,6 +7795,7 @@ function cityAction(id,key){
  if(key==='curtain-close')cityObserving=false;
  // Room selection functions already render and save; do not rebuild the old panel first.
  if(s.scene!==before){render();return;}
+ if(before==='rental-washroom'&&Object.hasOwn(window.DungeonLifeActionsV1.hygiene,key)){render();cityActionDialogue(result.message+' 目前清潔度：'+window.DungeonLifeActionsV1.snapshot(s).cleanliness+'/100。');return;}
  if(key==='read'){cityObject('report-notice');if(before==='rental-room')cityActionDialogue(cityCore.noticeText);return;}
  if(key==='look'){cityWindowMenu();cityActionDialogue('你站在窗前，望著外面的街巷。');return;}
  if(before==='rental-room'&&['rest','mirror'].includes(key)){cityObject(id);cityActionDialogue(key==='rest'?'你在床邊坐了一會兒，讓自己稍微放鬆。':'你對著鏡子整理衣著和儀容。');return;}
@@ -7811,7 +7812,7 @@ function cityAction(id,key){
  cityObject(id,stateExplainsResult?'':result.message);
 }
 function cityCards(list,append){
- const discovered=s.scene==='rental-room'?cityCore.objects:cityInvest.visible(s,cityCore);
+ const discovered=s.scene==='rental-room'?cityCore.objects:s.scene==='rental-washroom'?cityInvest.objects(cityCore,s.scene):cityInvest.visible(s,cityCore);
  if(s.scene!=='rental-room'&&cityInvest.objects(cityCore,s.scene).some(o=>!cityInvest.known(s).includes(o.id)))append('調查周遭 · 2分鐘',()=>runSceneAction(cityDiscover));
  if(!discovered.length)return;
  const objects=discovered.filter(o=>!['return','stairs'].includes(o.id)&&!cityCore.isDrawer(o.id));

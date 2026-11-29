@@ -171,6 +171,17 @@ ck(journal.write(journalDisk,2,journalActor).ok&&journal.list(journalDisk).slots
 ck(!journal.read(journalDisk,3).ok&&!journal.write(journalDisk,6,journalActor).ok,'empty and invalid slot rejected');
 ck(!journal.write({getItem:()=>null,setItem:()=>{throw Error('quota')}},1,journalActor).ok,'quota failure');
 journalDisk.setItem(journal.key,'broken');ck(!journal.list(journalDisk).ok&&!journal.write(journalDisk,1,journalActor).ok&&journalDisk.getItem(journal.key)==='broken','corrupt journal protected');
+// Washroom uses the common location graph, clock and hygiene rules.
+const washActor=c.create();const initialClean=life.ensure(washActor).cleanliness;
+window.DungeonGameTimeV1.advance(washActor,120,{reason:'activity'});ck(life.snapshot(washActor).cleanliness===initialClean-2,'cleanliness decays slowly');
+act(washActor,'door','leave');ck(c.locationGraph.adjacent(washActor).some(r=>r.to==='rental-washroom'&&r.allowed),'washroom route available');
+act(washActor,'washroom','enter-washroom');ck(washActor.scene==='rental-washroom'&&save.valid(washActor),'washroom save valid');
+life.ensure(washActor).cleanliness=50;const washStart=washActor.worldMinutes;act(washActor,'washbasin','wash-hands');ck(washActor.worldMinutes===washStart+3&&life.snapshot(washActor).cleanliness===60,'wash hands and clock');
+act(washActor,'washbasin','wash-face');ck(life.snapshot(washActor).cleanliness===80,'wash face');
+act(washActor,'wash-area','wash-body');ck(life.snapshot(washActor).cleanliness===100,'bath clamps cleanliness');
+ck(!c.act(washActor,'washbasin','sleep').ok,'cannot sleep in public washroom');
+act(washActor,'return','return');ck(washActor.scene==='rental-corridor'&&save.valid(washActor),'washroom exits to corridor');
+ck(!c.act(washActor,'wash-area','wash-body').ok,'no remote washing');
 // Independent service contracts: no rental-room IDs are needed by the container or flow.
 const shared=window.DungeonContainerCoreV1.create({items:()=>[{id:'x'},{id:'y'}],home:(a,i)=>a.homes[i.id],carried:(a,i)=>a.pocket.includes(i.id),capacity:()=>2,accepts:()=>true});
 const demo={homes:{x:'locker',y:'locker'},pocket:['y']};
