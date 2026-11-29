@@ -7255,7 +7255,7 @@ function cityTurnCorridor(){if(cityBusy||s.scene!=='rental-corridor')return;city
 function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:previewLightMinute()};}
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=153';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=154';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(s,cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -7388,7 +7388,8 @@ function cityAction(id,key){
  if(key==='look'){cityWindowMenu();return;}
  if(s.scene!==before)return;
  if(before==='rental-room'){
-  if((id==='wardrobe'||id==='chest'||cityCore.isDrawer(id))&&key==='close'){cityClearSelection();return;}
+  if(cityCore.isDrawer(id)&&key==='close'){cityObject('desk');return;}
+  if((id==='wardrobe'||id==='chest')&&key==='close'){cityClearSelection();return;}
   if(id==='report-notice'&&key==='notice-take'){cityObject('desk',result.message);return;}
   cityObject(id,result.message);return;
  }
@@ -7515,7 +7516,7 @@ function renderCityObjectPanel(out){
  function add(label,action,kind='object'){const button=document.createElement('button');button.type='button';button.className='choice';paintCityAction(button,label,kind);button.disabled=cityBusy;button.onclick=()=>guardedAction(action);(kind==='back'?list:section).append(button);}
  for(const [key,label] of view.actions){if(cityObserving&&id==='window'&&key==='look')continue;if(id==='door'&&['door-open','door-close'].includes(key))continue;add(label,()=>cityAction(id,key),key==='leave'?'route':key);}
  if(cityObserving)add('離開窗前',()=>{cityObserving=false;cityObject('window');});
- add('返回',cityClearSelection,'back');out.append(list);
+ add('返回',cityCore.isDrawer(id)?()=>cityObject('desk'):cityClearSelection,'back');out.append(list);
 }
 function renderSceneActionView(out){
  const title='調查／其他行動';
