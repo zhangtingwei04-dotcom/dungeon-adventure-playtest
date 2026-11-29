@@ -189,17 +189,12 @@
     render();
   }
 
-  // The unmade bedding is a local visual layer. Keep the approved frame, posts,
-  // mattress silhouette, furniture coordinates and hit area completely unchanged.
-  function createUnmadeBedding(src){
-    const ns='http://www.w3.org/2000/svg';
-    const svg=document.createElementNS(ns,'svg');
-    svg.setAttribute('viewBox','0 0 301 253');
-    svg.setAttribute('class','bed-unmade-layer');
-    svg.setAttribute('aria-hidden','true');
-    svg.innerHTML='<defs><clipPath id="bed-unmade-cloth"><path d="M64 117 L112 110 190 112 223 116 235 127 239 140 216 140 207 138 199 139 184 154 32 153 34 143Z"/></clipPath><filter id="bed-unmade-wrinkle" x="-10%" y="-15%" width="120%" height="130%"><feTurbulence type="fractalNoise" baseFrequency=".025 .075" numOctaves="2" seed="17" result="noise"/><feDisplacementMap in="SourceGraphic" in2="noise" scale="8" xChannelSelector="R" yChannelSelector="G"/></filter><linearGradient id="bed-fold-dark" x1="0" y1="0" x2="0.4" y2="1"><stop stop-color="#152b1c" stop-opacity=".48"/><stop offset="1" stop-color="#263c29" stop-opacity="0"/></linearGradient></defs><g clip-path="url(#bed-unmade-cloth)"><image class="bed-cloth-source" x="0" y="0" width="301" height="253" filter="url(#bed-unmade-wrinkle)"/><path d="M61 127 L89 119 122 123 143 131 114 128 91 129 72 136Z M111 143 L139 135 166 137 184 149 164 144 141 143 126 149Z M172 120 L195 119 217 126 226 135 207 131 194 126Z" fill="url(#bed-fold-dark)"/><path d="M67 125 L88 119 105 120 122 123 M115 141 L139 135 158 137 M173 119 L194 119 211 125" stroke="#a0aa72" stroke-opacity=".48" stroke-width="1.4" fill="none" stroke-linejoin="round"/></g>';
-    svg.querySelector('image').setAttribute('href',src);
-    return svg;
+  // Independent, pre-aligned image layer; the original bed and hit area stay fixed.
+  function createUnmadeBedding(){
+    const image=document.createElement('img');image.className='bed-unmade-layer';
+    image.alt='';image.setAttribute('aria-hidden','true');image.decoding='async';
+    image.src='assets/interiors/furniture/bed-unmade-bedding-v1.webp';
+    return image;
   }
   const furniture = new Map();
   for (const item of placements) {
@@ -221,7 +216,7 @@
     element.className = 'furniture';
     element.dataset.item = item.id;
     element.append(image);
-    if(item.id==='bed'){element.dataset.bedMade='true';element.append(createUnmadeBedding(catalog.bed));}
+    if(item.id==='bed'){element.dataset.bedMade='true';element.append(createUnmadeBedding());}
     if(item.id==='desk'){
       // The lamp is baked into the existing desk sprite. Reuse exactly the same
       // sprite in a clipped overlay so only its glass is dimmed when extinguished.
