@@ -4730,15 +4730,16 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <script src="./assets/bird_motion_live_v1.js?v=2-hop-joints"></script>
 <script src="./assets/scene_environment_v1.js?v=17-species-wind"></script>
 <script src="./assets/winter_surfaces_v1.js?v=8-contour-snow"></script>
-<script src="./assets/ui_audio_v1.js?v=3-lock"></script>
-<script src="./assets/music_core_v1.js?v=1"></script>
 <script src="./assets/engine_foundation_v1.js?v=2-periods"></script>
+<script src="./assets/audio_core_v1.js?v=1"></script>
+<script src="./assets/ui_audio_v1.js?v=4-policy"></script>
+<script src="./assets/music_core_v1.js?v=2-policy"></script>
 <script src="./assets/engine_events_save_v1.js?v=1.5-journal-time"></script>
 <script src="./assets/scene_presence_v1.js?v=1"></script>
 <script src="./assets/clothing_state_v1.js?v=1"></script>
 <script src="./assets/character_environment_v1.js?v=5"></script>
 <script src="./assets/character_environment_effects_v1.js?v=1"></script>
-<script src="./assets/weather_system_v1.js?v=32-periods"></script>
+<script src="./assets/weather_system_v1.js?v=33-audio-policy"></script>
 <script>window.DungeonRenderResourcesV1.insertForestArt(document,location.search,'trail');</script>
 <script src="./assets/scene_objects_v1.js?v=20261125-winter"></script>
 <script src="./assets/protagonist_portrait_v1.js?v=f50854a6"></script>
@@ -7390,7 +7391,7 @@ function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind
 let citySleepVisualOverride=null;
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=177';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=178';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -9130,7 +9131,7 @@ function renderSceneInfoBar(){
  [observation,companions,clues].forEach((node,i)=>{node.scrollTop=previousScene===s.scene?lastScrolls[i]:0;});
 }
 
-function render(){if(!names[s.scene])s.scene='wreck';normalizeGameTime();tickBeetleCare();$('place').textContent=names[s.scene][0];$('hudPlace').textContent=names[s.scene][0];$('hudChapter').textContent=s.flags.morning?'CHAPTER 02':'CHAPTER 01';syncTimeAtmosphere();$('partyChip').textContent=s.flags.rescued?'與冒險者相遇':'獨自探索';$('hpChip').textContent=`體力 ${s.hp}/${s.maxHp}`;renderPlayerStatus();$('chapterChip').textContent=s.flags.morning?'第二章 · 清晨':s.flags.chapterDone?'第一章片段完成':'第一章';const texts={
+function render(){window.DungeonUIAudioV1?.setEnabled(!!s.sound);if(!names[s.scene])s.scene='wreck';normalizeGameTime();tickBeetleCare();$('place').textContent=names[s.scene][0];$('hudPlace').textContent=names[s.scene][0];$('hudChapter').textContent=s.flags.morning?'CHAPTER 02':'CHAPTER 01';syncTimeAtmosphere();$('partyChip').textContent=s.flags.rescued?'與冒險者相遇':'獨自探索';$('hpChip').textContent=`體力 ${s.hp}/${s.maxHp}`;renderPlayerStatus();$('chapterChip').textContent=s.flags.morning?'第二章 · 清晨':s.flags.chapterDone?'第一章片段完成':'第一章';const texts={
  wreck:openingView().exhausted?'天色漸暗。循著車輪旁的車轍找到道路，或許能找到其他人。':'你從毀壞的車篷下爬出來，泥土的涼意讓你逐漸清醒。',
  trail:s.flags.rescued?'你沿著車轍走到林道，遠方的城鎮逐漸清晰。可以回望事故現場，也可以繼續前進。':'樹影遮住前方道路。你可以搜索林邊的舊物與生物痕跡，或花一點時間辨認道路，將發現的岔路逐一記入地圖。',
  clearing:'陌生的風聲、樹根間的微光。你可以接近，也可以完全不理會。',
@@ -9742,7 +9743,7 @@ $('sceneDialogue').onclick=e=>{if(cityBusy||e.target.closest('button,a,input,sel
 function syncWakeDressSetting(){$('wakeDressSetting').hidden=!CITY_NATIVE;$('wakeDressCheck').checked=CITY_NATIVE&&cityCore.autoDressOnWake(s);for(const key of ['autoSleepLights','autoWakeCurtains'])$(key).checked=CITY_NATIVE&&window.DungeonLifeActionsV1.preference(s,key);}
 for(const key of ['autoSleepLights','autoWakeCurtains'])$(key).onchange=()=>{if(CITY_NATIVE){s.flags[key]=$(key).checked;save();}};
 $('wakeDressCheck').onchange=()=>{if(!CITY_NATIVE)return;s.flags.autoDressOnWake=$('wakeDressCheck').checked;save();};
-$('soundBtn').onclick=()=>{s.sound=!s.sound;if(s.sound){if(CITY_NATIVE)cityUnlockAudio();else window.DungeonWeatherV1?.unlockAudio();}$('soundBtn').textContent='音效：'+(s.sound?'開啟':'關閉');syncTimeAtmosphere();if(CITY_NATIVE)syncCityScene();save();beep(520);};
+$('soundBtn').onclick=()=>{s.sound=!s.sound;window.DungeonUIAudioV1?.setEnabled(s.sound);if(s.sound){if(CITY_NATIVE)cityUnlockAudio();else window.DungeonWeatherV1?.unlockAudio();}$('soundBtn').textContent='音效：'+(s.sound?'開啟':'關閉');syncTimeAtmosphere();if(CITY_NATIVE)syncCityScene();save();beep(520);};
  const music=window.DungeonMusicV1;
  if(CITY_NATIVE&&music){
   const musicButton=$('musicBtn'),volume=$('musicVolume');

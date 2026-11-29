@@ -11,6 +11,7 @@
   const pending = new Map();
   const active = new Map();
   let context;
+  const policy=root.DungeonAudioCoreV1,gate=policy.channel({onStop:()=>stopAll()});
 
   function curtainSamples(short) {
     const rate = 24000;
@@ -82,18 +83,18 @@
   }
 
   async function playClip(item, id) {
-    if (document.hidden) return;
+    const epoch=gate.begin();if(epoch===null)return;
     stop(item);
     const token = Symbol();
     pending.set(item, token);
     try {
-      if (!await unlock() || pending.get(item) !== token || document.hidden) return;
+      if (!await unlock() || pending.get(item) !== token || !gate.valid(epoch)) return;
       const buffer = await getBuffer(id);
-      if (pending.get(item) !== token || document.hidden) return;
+      if (pending.get(item) !== token || !gate.valid(epoch)) return;
       const source = context.createBufferSource();
       const gain = context.createGain();
       source.buffer = buffer;
-      gain.gain.value = .65;
+      gain.gain.value = gate.gain(policy.levels.furniture);
       source.connect(gain);
       gain.connect(context.destination);
       source.onended = () => {
@@ -123,8 +124,8 @@
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) stopAll();
+    if (document.hidden) gate.invalidate();
   });
-  root.addEventListener('pagehide', stopAll);
-  root.DungeonRoomFurnitureAudioPreview = Object.freeze({ unlock, play, playCurtain, playMovement, stopAll });
+  root.addEventListener('pagehide', gate.invalidate);
+  root.DungeonRoomFurnitureAudioPreview = Object.freeze({ unlock, play, playCurtain, playMovement, stopAll, setEnabled:gate.setEnabled });
 })(window);

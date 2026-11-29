@@ -163,13 +163,13 @@ window.DungeonWeatherV1=(function(){
  }
  function syncWeatherAudio(ms=performance.now()){
   if(!audio||audio.state!=='running')return;
-  const enabled=sound&&audioVisible&&!pageHidden();
+  const enabled=window.DungeonAudioCoreV1?.audible(sound&&audioVisible,pageHidden())??(sound&&audioVisible&&!pageHidden());
   const rain=enabled?clamp(audioWeather.rain||0,0,1):0;
   const base=windOverride??audioWeather.wind??0;
   const wind=enabled?gustAt(base,ms/1000):0;
   try{
-   wetAudio=weatherLoop('rain',rain*.16*audioShelter,900+1200*audioShelter,wetAudio);
-   windAudio=weatherLoop('wind',Math.pow(wind,1.25)*.19*audioShelter,
+   wetAudio=weatherLoop('rain',rain*(window.DungeonAudioCoreV1?.levels.rain??.16)*audioShelter,900+1200*audioShelter,wetAudio);
+   windAudio=weatherLoop('wind',Math.pow(wind,1.25)*(window.DungeonAudioCoreV1?.levels.wind??.19)*audioShelter,
     (390+wind*1200)*(.53+.47*audioShelter),windAudio);
   }catch{}
  }
@@ -189,7 +189,7 @@ window.DungeonWeatherV1=(function(){
   if(pageHidden())stopThunder();
   syncWeatherAudio();
  });
- function thunder(){if(!sound||!audioVisible||pageHidden()||!audio||audio.state!=='running')return;try{
+ function thunder(){if(!(window.DungeonAudioCoreV1?.audible(sound&&audioVisible,pageHidden())??(sound&&audioVisible&&!pageHidden()))||!audio||audio.state!=='running')return;try{
   const home=scene==='home',rate=audio.sampleRate,duration=home?3.2:2.7,buf=audio.createBuffer(1,Math.floor(rate*duration),rate),d=buf.getChannelData(0);
   let low=0,mid=0;for(let i=0;i<d.length;i++){const n=Math.random()*2-1,t=i/rate;low=.94*low+.06*n;mid=.72*mid+.28*n;d[i]=home?(.70*low+.40*mid+.19*n*Math.exp(-t*6))*(.88+.12*Math.sin(t*11)):low;}
   const src=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain(),now=audio.currentTime;src.buffer=buf;f.type='lowpass';f.frequency.value=home?900:170;

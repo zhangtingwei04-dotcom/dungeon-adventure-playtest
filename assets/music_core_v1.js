@@ -30,17 +30,19 @@
   return {pcm,rate,duration};
  }
  const key='dungeon_bgm_settings_v1';
- let settings={enabled:true,volume:.32},ctx=null,source=null,gain=null,buffer=null;
+ const policy=root.DungeonAudioCoreV1;
+ let settings={enabled:true,volume:policy.levels.music},ctx=null,source=null,gain=null,buffer=null;
  try{const v=JSON.parse(root.localStorage.getItem(key)||'null');if(v&&typeof v.enabled==='boolean')settings.enabled=v.enabled;if(Number.isFinite(v?.volume))settings.volume=Math.max(0,Math.min(1,v.volume));}catch{}
+ const gate=policy.channel({enabled:settings.enabled,volume:settings.volume,onStop:()=>stop()});
  function persist(){try{root.localStorage.setItem(key,JSON.stringify(settings));}catch{}}
  function stop(){if(!source)return;const old=source,oldGain=gain;source=null;gain=null;try{oldGain.gain.cancelScheduledValues(ctx.currentTime);oldGain.gain.setTargetAtTime(0,ctx.currentTime,.06);old.stop(ctx.currentTime+.25);}catch{}}
- function updateGain(){if(gain){gain.gain.cancelScheduledValues(ctx.currentTime);gain.gain.setTargetAtTime(settings.volume,ctx.currentTime,.09);}}
+ function updateGain(){if(gain){gain.gain.cancelScheduledValues(ctx.currentTime);gain.gain.setTargetAtTime(gate.gain(1),ctx.currentTime,.09);}}
  async function unlock(){
-  if(!settings.enabled||root.document.hidden)return false;
+  const token=gate.begin();if(token===null)return false;
   try{
    const AC=root.AudioContext||root.webkitAudioContext;if(!AC)return false;
    ctx??=new AC();if(ctx.state!=='running')await ctx.resume();
-   if(!settings.enabled||root.document.hidden||ctx.state!=='running')return false;
+   if(!gate.valid(token)||ctx.state!=='running')return false;
    if(source)return true;
    if(!buffer){const a=synth();buffer=ctx.createBuffer(1,a.pcm.length,a.rate);buffer.copyToChannel(a.pcm,0);}
    source=ctx.createBufferSource();gain=ctx.createGain();source.buffer=buffer;source.loop=true;gain.gain.value=0;
@@ -49,9 +51,9 @@
    source.start();updateGain();return true;
   }catch(e){stop();console.warn('BGM unavailable',e);return false;}
  }
- function setEnabled(v){settings.enabled=!!v;persist();if(settings.enabled)void unlock();else stop();}
- function setVolume(v){settings.volume=Math.max(0,Math.min(1,Number(v)||0));persist();updateGain();}
- root.document.addEventListener('visibilitychange',()=>{if(root.document.hidden){stop();if(ctx?.state==='running')void ctx.suspend().catch(()=>{});}});
- root.addEventListener('pagehide',stop);
+ function setEnabled(v){settings.enabled=!!v;gate.setEnabled(settings.enabled);persist();if(settings.enabled)void unlock();else stop();}
+ function setVolume(v){settings.volume=policy.clamp(Number(v)||0);gate.setVolume(settings.volume);persist();updateGain();}
+ root.document.addEventListener('visibilitychange',()=>{if(root.document.hidden){gate.invalidate();if(ctx?.state==='running')void ctx.suspend().catch(()=>{});}});
+ root.addEventListener('pagehide',gate.invalidate);
  root.DungeonMusicV1=Object.freeze({synth,unlock,setEnabled,setVolume,settings:()=>({...settings}),title:'晨間燈火',duration});
 })(window);

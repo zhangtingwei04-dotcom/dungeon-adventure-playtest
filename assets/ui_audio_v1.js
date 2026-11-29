@@ -1,6 +1,7 @@
 /* Short original UI feedback, independent of BGM, one reused audio context. */
 (function(root){'use strict';
  let ctx=null,buffers={},last=-Infinity;
+ const active=new Set(),policy=root.DungeonAudioCoreV1,gate=policy.channel({onStop:()=>{for(const src of active){try{src.stop();}catch{}}active.clear();}});
  function synth(kind='click',rate=22050){
   if(kind==='lock'){
    const pcm=new Float32Array(Math.ceil(rate*.17));let seed=38121;
@@ -26,11 +27,13 @@
   try{const AC=root.AudioContext||root.webkitAudioContext;if(!AC)return Promise.resolve(false);ctx??=new AC();return ctx.state==='running'?Promise.resolve(true):ctx.resume().then(()=>ctx.state==='running').catch(()=>false);}catch{return Promise.resolve(false);}
  }
  async function play(kind='click'){
-  const now=root.performance.now();if(root.document.hidden||now-last<65)return false;last=now;
-  if(!await unlock()||root.document.hidden||root.performance.now()-now>200)return false;
+  const now=root.performance.now(),token=gate.begin();if(token===null||now-last<65)return false;last=now;
+  if(!await unlock()||!gate.valid(token)||root.performance.now()-now>200)return false;
   try{if(!buffers[kind]){const pcm=synth(kind);const b=ctx.createBuffer(1,pcm.length,22050);b.copyToChannel(pcm,0);buffers[kind]=b;}
-   const src=ctx.createBufferSource(),gain=ctx.createGain();src.buffer=buffers[kind];gain.gain.value=.32;src.connect(gain);gain.connect(ctx.destination);src.onended=()=>{src.disconnect();gain.disconnect();};src.start();return true;
+   const src=ctx.createBufferSource(),gain=ctx.createGain();src.buffer=buffers[kind];gain.gain.value=gate.gain(policy.levels.ui);src.connect(gain);gain.connect(ctx.destination);src.onended=()=>{active.delete(src);src.disconnect();gain.disconnect();};src.start();active.add(src);return true;
   }catch{return false;}
  }
- root.DungeonUIAudioV1=Object.freeze({unlock,play,synth});
+ root.document.addEventListener('visibilitychange',()=>{if(root.document.hidden)gate.invalidate();});
+ root.addEventListener('pagehide',gate.invalidate);
+ root.DungeonUIAudioV1=Object.freeze({unlock,play,synth,setEnabled:gate.setEnabled});
 })(window);

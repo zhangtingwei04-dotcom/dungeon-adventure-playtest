@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const window={};
-for(const name of ['engine_foundation_v1','engine_events_save_v1','scene_action_time_v1','timed_tasks_v1','furniture_storage_v1','life_actions_v1','interaction_core_v1','character_location_core_v1','city_opening_v1','city_investigation_v1','city_campaign_save_v1','city_transitions_v1']){
+for(const name of ['engine_foundation_v1','audio_core_v1','engine_events_save_v1','scene_action_time_v1','timed_tasks_v1','furniture_storage_v1','life_actions_v1','interaction_core_v1','character_location_core_v1','city_opening_v1','city_investigation_v1','city_campaign_save_v1','city_transitions_v1']){
  new Function('window',fs.readFileSync(path.join(__dirname,'../assets',name+'.js'),'utf8'))(window);
 }
 const c=window.DungeonCityOpeningV1,save=window.DungeonCityCampaignSaveV1;
@@ -68,6 +68,16 @@ const noDress=lifeApi.createRoutine({clock:{advance:()=>{throw Error('must not a
 ck(noDress.run(guest,'dress').minutes===0,'empty restoration costs no time');
 ck(lifeApi.settings.autoDressOnWake===true&&lifeApi.preference({flags:{autoDressOnWake:false}},'autoDressOnWake')===false,'shared automation setting');
 
+// Audio policy contracts: original mix levels, independent channels, async cancellation.
+const audioPolicy=window.DungeonAudioCoreV1;let hiddenAudio=false,stops=0;
+const fx=audioPolicy.channel({hidden:()=>hiddenAudio,onStop:()=>stops++}),bg=audioPolicy.channel({hidden:()=>hiddenAudio,volume:.32});
+const oldToken=fx.begin();ck(fx.valid(oldToken)&&fx.gain(audioPolicy.levels.ui)===.32,'original UI gain');
+fx.setEnabled(false);ck(!fx.valid(oldToken)&&fx.begin()===null&&stops===1&&bg.allowed(),'mute effects without muting music');
+fx.setEnabled(true);ck(!fx.valid(oldToken)&&fx.valid(fx.begin()),'stale audio request cannot resume after reenable');
+hiddenAudio=true;ck(!fx.allowed()&&!bg.allowed(),'hidden page audio blocked');
+fx.invalidate();hiddenAudio=false;ck(!fx.valid(oldToken)&&stops===2,'background invalidates pending requests');
+bg.setVolume(.5);ck(bg.gain(1)===.5&&audioPolicy.clamp(2)===1&&audioPolicy.clamp(-1)===0,'volume normalized');
+ck(window.DungeonEngineV1.diagnostics().modules.some(m=>m.id==='audio.policy'&&m.state==='ready'),'audio policy registered');
 // Independent service contracts: no rental-room IDs are needed by the container or flow.
 const shared=window.DungeonContainerCoreV1.create({items:()=>[{id:'x'},{id:'y'}],home:(a,i)=>a.homes[i.id],carried:(a,i)=>a.pocket.includes(i.id),capacity:()=>2,accepts:()=>true});
 const demo={homes:{x:'locker',y:'locker'},pocket:['y']};

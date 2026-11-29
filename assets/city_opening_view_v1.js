@@ -1464,6 +1464,7 @@
       if(key===lastVisualKey)return false;
       const previous = lastRoomState;
       lastRoomState = next;
+      furnitureAudio?.setEnabled(next.sound);
       if (!next.sound) furnitureAudio?.stopAll();
       if (!options.silentDoor && next.sound && previous?.sound && previous.scene === 'rental-room' &&
           next.scene === 'rental-corridor' && previous.flags.furnitureOpen.door) {
