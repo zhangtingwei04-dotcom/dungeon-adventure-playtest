@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const window={};
-for(const name of ['engine_foundation_v1','engine_events_save_v1','scene_action_time_v1','timed_tasks_v1','furniture_storage_v1','city_opening_v1','city_campaign_save_v1']){
+for(const name of ['engine_foundation_v1','engine_events_save_v1','scene_action_time_v1','timed_tasks_v1','furniture_storage_v1','life_actions_v1','city_opening_v1','city_campaign_save_v1']){
  new Function('window',fs.readFileSync(path.join(__dirname,'../assets',name+'.js'),'utf8'))(window);
 }
 const c=window.DungeonCityOpeningV1,save=window.DungeonCityCampaignSaveV1;
@@ -48,4 +48,4 @@ ck(c.carryStatus(d).free===0,'full pockets');const x=c.quickClaimPlan(d,'bed');c
 ck(save.valid(d),'batch save valid');
 const e=c.create();for(let i=2;i<=25;i++){const id=c.addBag(e);ck(c.isBagId(id),'valid generated bag ID '+id);}
 ck(c.inventoryEntries(e).filter(v=>v.kind==='bag').length===25,'all bags projected');
-console.log('City residential regression: '+n+' assertions passed');
+const life=window.DungeonLifeActionsV1,f=c.create();ck(life.snapshot(f).vitality===100,'initial vitality');window.DungeonGameTimeV1.advance(f,120,{reason:'activity'});ck(life.snapshot(f).vitality===90,'activity consumes SP');act(f,'bed','rest');ck(life.snapshot(f).vitality===94,'rest restores SP');f.flags.autoSleepLights=true;f.flags.autoWakeCurtains=true;act(f,'window','curtain-close');act(f,'bed','sleep');ck(life.snapshot(f).vitality===100&&life.snapshot(f).lastSleep===f.worldMinutes,'sleep restores SP');ck(!c.isOpen(f,'lamp')&&!c.isOpen(f,'desk-lamp'),'optional lights');ck(c.curtainState(f)==='open','daylight wake curtains');ck(save.valid(f),'life save valid');console.log('City residential regression: '+n+' assertions passed');
