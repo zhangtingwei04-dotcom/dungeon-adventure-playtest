@@ -370,9 +370,10 @@ window.DungeonWeatherV1=(function(){
     let i=1;while(i<keys.length-1&&hour>keys[i][0])i++;
     const a=keys[i-1],b=keys[i],t=(hour-a[0])/(b[0]-a[0]);
     const factor=({clear:1,cloudy:.65,fog:.58,drizzle:.52,rain:.43,storm:.27,snow:.72,blizzard:.4})[kind]??.65;
-    const strength=(a[1]+(b[1]-a[1])*t)*factor;
-    const color=a[2].map((v,j)=>Math.round((v+(b[2][j]-v)*t)*(.52+.48*factor)));
-    const daylight=Math.max(0,Math.min(1,((a[1]+(b[1]-a[1])*t)-.025)/.295));
+    const base=window.DungeonGameTimeV1?.daylightAt?.(worldMinutes)??{strength:a[1]+(b[1]-a[1])*t,color:a[2].map((v,j)=>v+(b[2][j]-v)*t)};
+    const strength=base.strength*factor;
+    const color=base.color.map(v=>Math.round(v*(.52+.48*factor)));
+    const daylight=Math.max(0,Math.min(1,(base.strength-.025)/.295));
     return {strength,color,edge:color.map(v=>Math.round(v*.46)),
       outsideBrightness:.10+.98*Math.sqrt(daylight)*factor,
       outsideOpacity:1,
