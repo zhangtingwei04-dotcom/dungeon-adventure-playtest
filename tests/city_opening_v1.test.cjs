@@ -68,6 +68,24 @@ ck(flow.step({key:'take'}).ok&&flow.finish().count===1&&flow.finish().count===1&
 ck(!flow.step({key:'take'}).ok,'closed transfer cannot repeat');
 const blockedFlow=window.DungeonActionFlowV1.transfer({plan:{steps:[],count:1},free:()=>0,execute:()=>{throw Error('must not run');}});
 ck(blockedFlow.step({key:'take'}).capacityBlocked&&blockedFlow.finish().blocked,'capacity protection');
+
+// Shared equipment, access and location contracts.
+const access=window.DungeonAccessCoreV1.create({keys:{k:{id:'k',name:'鑰匙'}},locks:{gate:{key:'k'}},initialLocked:()=>true});
+const visitor={};ck(!access.canPass(visitor,'gate')&&!access.setLock(visitor,'gate',false),'locked route rejects missing key');
+ck(access.grant(visitor,'k')&&access.canPass(visitor,'gate')&&access.setLock(visitor,'gate',false),'key grants access');
+ck(access.grant(visitor,'k')&&visitor.keyringV1.length===1,'no duplicate keys');
+const graph=window.DungeonLocationCoreV1.create({scenes:{a:[],b:[],c:[]},routes:[{from:'a',to:'b',id:'gate',action:'go',minutes:5},{from:'a',to:'c',id:'secret',action:'go',minutes:3,hidden:true}],known:(a,r)=>a.found?.includes(r.id),permit:(a,r)=>r.id!=='gate'||access.canPass(a,'gate')});
+const traveler={scene:'a',found:[]};ck(graph.adjacent(traveler).length===1&&!graph.resolve(traveler,'gate','go').allowed,'normal route visible but locked');
+traveler.found.push('secret');ck(graph.resolve(traveler,'secret','go').allowed,'discovered secret route visible');
+ck(!graph.resolve({scene:'b'},'gate','go'),'wrong origin rejects travel');
+const lockedResident=c.create();lockedResident.keyringV1=[];lockedResident.locksV1.rental_room_door=true;
+ck(!window.DungeonCityInvestigationV1.routes(lockedResident,c).find(r=>r.id==='door').allowed,'city navigation agrees with lock');
+ck(!c.act(lockedResident,'door','leave').ok,'city action rejects locked door');
+const capacityActor=c.create();act(capacityActor,'wardrobe','open');act(capacityActor,'wardrobe','dress');
+capacityActor.items.push('空白筆記本','備用墨水瓶','私人信件','空錢袋','備用布巾','academy_report_notice');capacityActor.reportV1.notice='carried';
+const prior=JSON.stringify(capacityActor.storageV1);
+ck(!c.wearCarried(capacityActor,'starter_tunic',false).ok&&JSON.stringify(capacityActor.storageV1)===prior,'full pocket rejects undress atomically');
+ck(window.DungeonEngineV1.diagnostics().modules.filter(m=>['character.equipment','world.access','world.locations'].includes(m.id)).every(m=>m.state==='ready'),'new services registered and ready');
 (async()=>{const order=[];const animation=window.DungeonAnimationFlowV1;
  ck(await animation.sequence([1,2],{run:async x=>order.push(x),finish:()=>order.push(3)})&&order.join(',')==='1,2,3','ordered animation and cleanup');
  let cleanup=0;try{await animation.sequence([1],{run:()=>{throw Error('test');},finish:()=>cleanup++});}catch{}
