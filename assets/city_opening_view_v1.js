@@ -846,10 +846,10 @@
           // view-specific perspective. Soft edges preserve the wood texture.
           const side=x<836?1:-1;
           const near=[(bottomA[0]+bottomB[0])/2,(bottomA[1]+bottomB[1])/2];
-          const reach=facing==='stairs'?205:315;
-          const spread=facing==='stairs'?1.65:1.12;
+          const reach=facing==='stairs'?205:405;
+          const spread=facing==='stairs'?1.65:1.24;
           const half=[(bottomB[0]-bottomA[0])*spread/2,(bottomB[1]-bottomA[1])*spread/2];
-          const dy=facing==='stairs'?reach*.51:-reach*.16;
+          const dy=facing==='stairs'?reach*.51:-reach*.34;
           const far=[near[0]+side*reach,near[1]+dy];
           const farA=[far[0]-half[0],far[1]-half[1]];
           const farB=[far[0]+half[0],far[1]+half[1]];
@@ -872,15 +872,19 @@
           floorGroup.append(spill);
           // A dim, graded cavity instead of a flat luminous rectangle.
           const cavityId=gid+'-cavity';
-          const cavityGrad=svg('linearGradient',{id:cavityId,x1:'20%',y1:'0%',x2:'78%',y2:'100%'});
-          const cavityStops=[svg('stop',{offset:'0%'}),svg('stop',{offset:'48%'}),svg('stop',{offset:'100%'})];
+          const cavityGrad=svg('linearGradient',{id:cavityId,gradientUnits:'userSpaceOnUse',
+            x1:(tl[0]+tr[0])/2,y1:Math.min(tl[1],tr[1]),
+            x2:(bl[0]+br[0])/2,y2:Math.max(bl[1],br[1])});
+          const cavityStops=[svg('stop',{offset:'0%','stop-color':'#000'}),svg('stop',{offset:'48%','stop-color':'#000'}),svg('stop',{offset:'100%','stop-color':'#000'})];
           cavityGrad.append(...cavityStops);
           const interior=reveal.lastElementChild;
           interior.setAttribute('fill','url(#'+cavityId+')');
           const reflection=svg('polyline',{points:poly([bl,tl,tr,br]),fill:'none','stroke-width':facing==='stairs'?3.4:6,'stroke-linejoin':'round',filter:'url(#'+blurId+')',opacity:0});
           reflection.style.mixBlendMode='screen';
           const seam=svg('line',{x1:bottomA[0],y1:bottomA[1],x2:bottomB[0],y2:bottomB[1],'stroke-width':Math.max(1,Math.abs(br[0]-bl[0])*.025),opacity:0});
-          lightGroup.append(grad,blur,floorClip,cavityGrad,floorGroup,reflection,seam);
+          const lightDefs=svg('defs');
+          lightDefs.append(grad,blur,floorClip,cavityGrad);
+          lightGroup.append(lightDefs,floorGroup,reflection,seam);
           // Keep the open cavity and moving leaf above the emitted light.
           original.after(lightGroup);
           emission={spill,seam,nearStop,midStop,farStop,reflection,cavityStops};
@@ -895,14 +899,17 @@
     const p=lighting.doorwayEmission({source:hallRoomLight,receiver:hallReceiverLight,opening:layer.progress});
     const {spill,seam,nearStop,midStop,farStop,reflection,cavityStops}=layer.emission;
     const rgb='rgb('+p.color.map(Math.round).join(',')+')';
-    for(const [i,factor] of [.26,.58,.40].entries()){
+    const cavityFactors=layer.facing==='window'?[.12,.37,.22]:[.26,.58,.40];
+    for(const [i,factor] of cavityFactors.entries()){
       const cavity=p.color.map(c=>Math.round(c*p.interior*factor));
-      cavityStops[i].setAttribute('stop-color','rgb('+cavity.join(',')+')');
+      const color='rgb('+cavity.join(',')+')';
+      cavityStops[i].setAttribute('stop-color',color);
+      cavityStops[i].style.stopColor=color;
     }
     seam.setAttribute('stroke',rgb);
     seam.setAttribute('opacity',String(p.seam));
     nearStop.setAttribute('stop-color',rgb);midStop.setAttribute('stop-color',rgb);farStop.setAttribute('stop-color',rgb);
-    spill.setAttribute('opacity',String(p.spill*.9));
+    spill.setAttribute('opacity',String(p.spill*(layer.facing==='window'?.78:.9)));
     reflection.setAttribute('stroke',rgb);
     reflection.setAttribute('opacity',String(p.spill*.24));
   }
