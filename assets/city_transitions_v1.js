@@ -2,6 +2,7 @@
 (function(root){'use strict';
  const timing=Object.freeze({door:620,settle:80,fade:420});
  const sceneFades=new WeakMap();
+ const passageTiming=Object.freeze({pause:220,approach:340,reveal:460,settle:180});
  function fadeScene(stage){
   if(!stage?.animate||root.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
   sceneFades.get(stage)?.remove();
@@ -12,6 +13,27 @@
   stage.append(layer);
   const motion=layer.animate([{opacity:.78},{opacity:0}],{duration:timing.fade,easing:'ease-out'});
   motion.finished.then(()=>layer.remove(),()=>layer.remove());
+ }
+ // Cover the old view before changing scenes; uncover the new view afterwards.
+ async function passage(stage,surface,origin,swap){
+  if(!stage?.animate||root.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return swap();
+  sceneFades.get(stage)?.remove();
+  const cover=stage.ownerDocument.createElement('div');
+  cover.setAttribute('aria-hidden','true');
+  Object.assign(cover.style,{position:'absolute',inset:'0',zIndex:'110',pointerEvents:'none',background:'#101814',opacity:'0'});
+  stage.append(cover);
+  let motion=null,coverMotion=null;
+  try{
+   const focus=origin||'50% 55%';
+   if(surface?.animate)motion=surface.animate([{transform:'scale(1)',transformOrigin:focus},{transform:'scale(1.065)',transformOrigin:focus}],{duration:passageTiming.approach,easing:'ease-in',fill:'forwards'});
+   coverMotion=cover.animate([{opacity:0,offset:0},{opacity:.20,offset:.36},{opacity:1,offset:1}],{duration:passageTiming.approach,easing:'ease-in',fill:'forwards'});
+   await coverMotion.finished.catch(()=>{});
+   cover.style.opacity='1';coverMotion.cancel();motion?.cancel();
+   const result=swap();
+   coverMotion=cover.animate([{opacity:1},{opacity:0}],{duration:passageTiming.reveal,easing:'ease-out',fill:'forwards'});
+   await coverMotion.finished.catch(()=>{});
+   return result;
+  }finally{motion?.cancel();coverMotion?.cancel();cover.remove();}
  }
  function sceneFadeAllowed(before,after){
   if(!before||before===after)return false;
@@ -57,5 +79,5 @@
   }
   return Object.freeze({door,busy:()=>busy});
  }
- root.DungeonCityTransitionsV1=Object.freeze({create,timing,visualState,fadeScene,sceneFadeAllowed});
+ root.DungeonCityTransitionsV1=Object.freeze({create,timing,passageTiming,passage,visualState,fadeScene,sceneFadeAllowed});
 })(window);
