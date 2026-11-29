@@ -4386,7 +4386,42 @@ html.stage-locked #app[data-city-native=true] #travelFeed.collapsed .travel-even
 html.stage-locked #app[data-city-native=true] #travelFeed .travel-event-time,
 html.stage-locked #app[data-city-native=true] #travelFeed.collapsed .travel-event-time{font-size:var(--city-text-time)!important}
 html.stage-locked #app[data-city-native=true] #placeActionPanel{overflow-y:auto!important;touch-action:pan-y;-webkit-overflow-scrolling:touch}
-</style></head>
+</style>
+<style id="city-action-polish-v1">
+/* Shared mobile RPG controls: same hit targets, restrained brass and forest-green hierarchy. */
+#app[data-city-native=true] #placeDrawerList button.city-action-row,
+html.stage-locked #app[data-city-native=true] #placeActionPanel #placePrimaryActions button.city-action-row{
+ background:linear-gradient(180deg,#365547 0%,#28463a 45%,#1c352c 100%)!important;
+ border:1px solid #97835b!important;border-radius:8px!important;
+ box-shadow:inset 0 1px 0 #e6c99526,inset 0 -1px 0 #091d15a0,0 2px 3px #081a1640!important;
+ min-height:44px!important;padding:7px 11px!important;gap:9px!important;
+ transition:background .14s ease,box-shadow .14s ease,transform .14s ease!important;
+}
+#app[data-city-native=true] .city-action-row .city-action-icon{width:18px!important;height:18px!important;flex:0 0 18px!important;color:#d6bd87!important}
+#app[data-city-native=true] #placeDrawerList button.city-action-row[data-tone=secondary]{
+ background:#18372e80!important;border-color:#8f805554!important;box-shadow:none!important;
+ min-height:40px!important;color:#c9cebb!important;
+}
+#app[data-city-native=true] #placeDrawerList button.city-action-row[data-tone=secondary] .city-action-icon{color:#b5ad8b!important}
+html.stage-locked #app[data-city-native=true] #placeActionPanel #placePrimaryActions button.city-action-row[data-tone=route]{
+ background:linear-gradient(180deg,#3d5340,#253d30)!important;border-color:#b19b68!important;
+}
+#app[data-city-native=true] #placeDrawerList button.city-action-row:active:not(:disabled),
+html.stage-locked #app[data-city-native=true] #placeActionPanel #placePrimaryActions button.city-action-row:active:not(:disabled){
+ background:#496451!important;transform:translateY(1px);box-shadow:inset 0 2px 5px #0a1d17a0!important;
+}
+#app[data-city-native=true] #placeDrawerList button.city-object-quick-claim{
+ border-radius:999px!important;border:1px solid #c3aa71!important;
+ background:linear-gradient(180deg,#365646,#203c30)!important;
+ color:#f2dcb1!important;min-height:30px!important;padding:4px 9px!important;
+ font-size:15px!important;font-weight:600!important;letter-spacing:.01em;
+ box-shadow:inset 0 1px 0 #f0dba22b,0 1px 3px #10271d70;
+}
+#app[data-city-native=true] #placeDrawerList button.city-object-quick-claim:active:not(:disabled){background:#4b6652!important;transform:translateY(1px)}
+#app[data-city-native=true] #placeDrawerList .city-object-actions{gap:6px}
+@media(prefers-reduced-motion:reduce){#app[data-city-native=true] .city-action-row,#app[data-city-native=true] .city-object-quick-claim{transition:none!important;transform:none!important}}
+</style>
+</head>
 <body>
 <div id="app"><div id="worldFrame" aria-hidden="true">
  <svg class="worldFrameArt" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" preserveAspectRatio="none">
@@ -7552,7 +7587,7 @@ function renderCityObjectPanel(out){
  const titleRow=document.createElement('div');titleRow.className='city-object-title-row';
  const title=document.createElement('strong');title.className='city-object-card-name';title.textContent=card.name;titleRow.append(title);
  if(['desk','wardrobe','chest','bed'].includes(id)&&cityCore.quickClaimPlan(s,id).count){
-  const quick=document.createElement('button');quick.type='button';quick.className='city-object-quick-claim';quick.textContent='一鍵領取';quick.disabled=cityBusy;
+  const quick=document.createElement('button');quick.type='button';quick.className='city-object-quick-claim';quick.textContent='✦ 一鍵領取';quick.disabled=cityBusy;
   quick.setAttribute('aria-label','一鍵領取'+card.name+'內可攜帶的物品');
   quick.onclick=()=>guardedAction(()=>void cityStorageQuickClaim(id,quick));titleRow.append(quick);
  }
@@ -8757,6 +8792,7 @@ function paintCityAction(button,label,kind){
  const p=document.createElementNS(ns,'path');p.setAttribute('d',paths[v.icon]);icon.append(p);
  const name=document.createElement('span');name.className='action-title';name.textContent=v.title;
  button.classList.add('city-action-row');if(v.back)button.classList.add('city-action-return');
+ button.dataset.tone=v.back||/^(關上|關閉|放回|將.*放回|取消|離開窗前)/.test(v.title)?'secondary':kind==='route'?'route':'primary';
  button.setAttribute('aria-label',label);button.replaceChildren(icon,name);
  if(v.time){const time=document.createElement('span');time.className='city-action-time';time.textContent=v.time;button.append(time);}
 }
