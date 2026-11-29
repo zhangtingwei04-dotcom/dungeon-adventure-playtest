@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const window={};
-for(const name of ['engine_foundation_v1','engine_events_save_v1','scene_action_time_v1','timed_tasks_v1','furniture_storage_v1','life_actions_v1','interaction_core_v1','character_location_core_v1','city_opening_v1','city_investigation_v1','city_campaign_save_v1']){
+for(const name of ['engine_foundation_v1','engine_events_save_v1','scene_action_time_v1','timed_tasks_v1','furniture_storage_v1','life_actions_v1','interaction_core_v1','character_location_core_v1','city_opening_v1','city_investigation_v1','city_campaign_save_v1','city_transitions_v1']){
  new Function('window',fs.readFileSync(path.join(__dirname,'../assets',name+'.js'),'utf8'))(window);
 }
 const c=window.DungeonCityOpeningV1,save=window.DungeonCityCampaignSaveV1;
@@ -142,6 +142,18 @@ ck(window.DungeonEngineV1.diagnostics().modules.filter(m=>['character.equipment'
  let cleanup=0;try{await animation.sequence([1],{run:()=>{throw Error('test');},finish:()=>cleanup++});}catch{}
  ck(cleanup===1,'animation cleanup after exception');
  ck(await animation.sequence([1],{valid:()=>false,run:()=>{throw Error('must not run');},finish:()=>cleanup++})===false&&cleanup===2,'cancelled animation cleanup');
+ const transition=window.DungeonCityTransitionsV1;let moves=0,repairs=0;
+ const traveler2={scene:'room'},travel=transition.createTravel({commit:a=>{moves++;a.scene='hall';return {ok:true};}});
+ const travelResult=await travel.run(traveler2,'door','leave',{cover:swap=>{swap();swap();},after:()=>{throw Error('visual failure');},repair:()=>repairs++});
+ ck(travelResult.ok&&moves===1&&traveler2.scene==='hall'&&repairs===1&&!travel.busy(traveler2),'visual failure after commit preserves successful movement');
+ let lateSwap;const noSwap=await travel.run(traveler2,'door','return',{cover:swap=>{lateSwap=swap;}});
+ lateSwap();ck(!noSwap.ok&&moves===1,'late animation callback cannot commit cancelled movement');
+ let unblock;const pendingTravel=travel.run(traveler2,'door','return',{before:()=>new Promise(r=>unblock=r)});
+ ck(!(await travel.run(traveler2,'door','return')).ok,'concurrent movement blocked');
+ unblock();ck((await pendingTravel).ok&&moves===2,'movement resumes once after lock');
+ let validTravel=true;const cancelled=transition.createTravel({commit:()=>{throw Error('must not commit');},valid:()=>validTravel});
+ ck(!(await cancelled.run(traveler2,'door','leave',{before:()=>{validTravel=false;}})).ok&&!cancelled.busy(traveler2),'stale actor cancellation releases lock');
+ ck(window.DungeonEngineV1.diagnostics().modules.some(m=>m.id==='scene.transitions'&&m.state==='ready'),'transition module ready');
  console.log('City residential regression: '+n+' assertions passed');
 })().catch(error=>{console.error(error);process.exitCode=1;});
 
