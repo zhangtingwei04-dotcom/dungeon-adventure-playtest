@@ -42,7 +42,6 @@
   {id:"tenant-b",name:"住戶房間 B",side:"left",order:3,access:"private",description:"這扇房門關著。"},
   {id:"storage-room",name:"儲物間",side:"right",order:1,access:"planned",description:"門上掛著儲物間的牌子，裡面存放住宅的備用品。"},
   {id:"washroom",name:"公共盥洗間",side:"right",order:2,access:"planned",description:"這裡是住戶共用的盥洗間。"},
-  {id:"tenant-c",name:"住戶房間 C",side:"right",order:3,access:"private",description:"這是另一間私人租屋，房門關著。"},
   {id:"stairs",name:"下樓樓梯",side:"right",order:0,access:"existing",scene:"rental-street"}
  ].map(Object.freeze));
  const actions=Object.freeze({bed:[["rest","稍作休息"]],wardrobe:[["dress","換上日常衣物"],["dress-academy","換上軍校制服"],["undress","換回室內衣著"]],desk:[["read","閱讀校方通知"]],window:[["look","望向街道"]],mirror:[["mirror","整理儀容"]],door:[["leave","走出房間"]],return:[["return","返回出租屋"]]});

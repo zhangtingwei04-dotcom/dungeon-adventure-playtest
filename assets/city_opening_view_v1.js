@@ -92,7 +92,6 @@
   let game = city.create();
   if (corridorTrial) {
     city.act(game, 'door', 'leave');
-    get('corridor').dataset.turnPreview = 'true';
   }
   if(campaignMode){
     saveStatus.hidden=false;
@@ -953,6 +952,37 @@
     let svgSource='',svgImage=null,lastVisualKey='',visualRevision=0;
     let lastRoomState = null;
     const thumbState=new WeakMap();
+    const corridorThumbImages = new Map();
+    function corridorThumbnail(g, width, height) {
+      const hall = get('corridor');
+      const group = hall.querySelector('[data-hall-view="' + hall.dataset.facing + '"]');
+      if (!group) return false;
+      const layers = Array.from(group.querySelectorAll('image'), layer => {
+        const src = layer.getAttribute('href');
+        if (!corridorThumbImages.has(src)) {
+          const image = new Image();
+          image.onload = () => { visualRevision++; };
+          image.src = src;
+          corridorThumbImages.set(src, image);
+        }
+        return [layer, corridorThumbImages.get(src)];
+      });
+      if (layers.some(([,image]) => !image.complete || !image.naturalWidth)) return false;
+      g.clearRect(0, 0, width, height);
+      g.save();
+      try {
+        const hallFilter = getComputedStyle(hall).filter;
+        for (const [layer, image] of layers) {
+          const layerFilter = getComputedStyle(layer).filter;
+          g.filter = [hallFilter, layerFilter].filter(value => value && value !== 'none').join(' ') || 'none';
+          g.drawImage(image, Number(layer.getAttribute('x')) * width / 1672,
+            Number(layer.getAttribute('y')) * height / 941,
+            Number(layer.getAttribute('width')) * width / 1672,
+            Number(layer.getAttribute('height')) * height / 941);
+        }
+      } finally { g.restore(); }
+      return true;
+    }
     get('scene').addEventListener('load',()=>visualRevision++,true);
     window.addEventListener('resize',()=>visualRevision++);
     function thumbnail(canvas){
@@ -964,8 +994,9 @@
       if(prior&&prior.revision===visualRevision&&prior.width===width&&prior.height===height&&now-prior.at<1000)return true;
       const mark=()=>{thumbState.set(canvas,{revision:visualRevision,width,height,at:now});return true;};
       const draw=(node)=>{if(node.tagName==='IMG'&&(!node.complete||!node.naturalWidth))return;const r=node.getBoundingClientRect();if(!r.width||!r.height)return;let opacity=1;for(let el=node;el&&el!==get('scene');el=el.parentElement){const cs=getComputedStyle(el);if(cs.display==='none'||cs.visibility==='hidden'||el.hidden)return;opacity*=Number(cs.opacity);}if(opacity<.01)return;g.save();g.globalAlpha=opacity;try{const filter=getComputedStyle(node).filter;if(filter&&filter!=='none')g.filter=filter;g.drawImage(node,(r.left-bounds.left)*width/bounds.width,(r.top-bounds.top)*height/bounds.height,r.width*width/bounds.width,r.height*height/bounds.height);}finally{g.restore();}};
+      if(game.scene==='rental-corridor')return corridorThumbnail(g,width,height)&&mark();
       if(game.scene!=='rental-room'){
-        const svg=get(game.scene==='rental-corridor'?'corridor':'street');
+        const svg=get('street');
         const copy=svg.cloneNode(true);copy.setAttribute('width','960');copy.setAttribute('height','540');
         const source=new XMLSerializer().serializeToString(copy);
         if(source!==svgSource){svgSource=source;svgImage=new Image();svgImage.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(source);}
