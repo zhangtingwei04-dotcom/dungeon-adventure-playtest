@@ -4781,7 +4781,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <!-- Heavy battle visuals load on first encounter or explicit combat test. -->
 <script src="./assets/encounter_motion_v1.js?v=4-body-scale"></script>
 <script src="./assets/battle_playtest_v1.js?v=encounter-motion-v1"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=40-drawer-order"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=3-storage-validation"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=5"></script><script src="./assets/city_transitions_v1.js?v=7-item-sync"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=41-action-state"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=3-storage-validation"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=5"></script><script src="./assets/city_transitions_v1.js?v=7-item-sync"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -5723,7 +5723,7 @@ function renderBackpackPanel(out){
    const row=document.createElement('div');row.className='bag-item';
    const name=document.createElement('span');name.className='bag-item-name';name.textContent=item.name;
    const number=document.createElement('span');number.className='bag-item-quantity';number.textContent='×'+item.count;
-   row.append(name,number);if(CITY_NATIVE&&item.name==='軍校報到通知'){const read=document.createElement('button');read.type='button';read.className='owned-gear-action';read.textContent='查看';read.onclick=()=>{if(activeDialogueSurface())return;$('journalVeil').classList.add('hidden');inspectInScene(cityCore.noticeText,[{label:'收起通知',fn:()=>{}}]);};row.appendChild(read);}out.appendChild(row);
+   row.append(name,number);if(CITY_NATIVE&&item.name==='軍校報到通知'){const read=document.createElement('button');read.type='button';read.className='owned-gear-action';read.textContent='查看';read.onclick=()=>{if(cityBusy||activeDialogueSurface())return;if(!s.flags.noticeRead){const result=cityCore.act(s,'report-notice','read');if(!result.ok){toast(result.reason);return;}save();render();}$('journalVeil').classList.add('hidden');inspectInScene(cityCore.noticeText,[{label:'收起通知',fn:()=>{}}]);};row.appendChild(read);}out.appendChild(row);
   }
  }
  if(!visible)sideInfoText(out,'這個分類目前沒有物品。','side-info-note');
@@ -7404,6 +7404,7 @@ function cityClearSelection(){
 }
 function cityObject(id,feedback=''){
  const room=s.scene==='rental-room';
+ if(id==='travel-bag'&&s.items.includes('旅行袋'))return;
  const view=cityCore.interactionView(s,id,{standalone:room});if(!view)return;
  if(room){
   const prev=cityRoomSelection();
@@ -7522,8 +7523,8 @@ function cityAction(id,key){
  if(id==='window'&&key.startsWith('curtain-')){void cityCurtain(id,key);return;}
  cityUnlockAudio();
  if(key.startsWith('drawer-view:')){cityObject(key.slice(12));return;}
- if(key==='bag-view'){cityObject('travel-bag');return;}
- if(key==='bag-back'){cityObject('bed');return;}
+ if(key==='bag-view'){if(cityCore.inspect(s,id)?.actions.some(x=>x[0]===key))cityObject('travel-bag');return;}
+ if(key==='bag-back'){if(cityCore.inspect(s,id)?.actions.some(x=>x[0]===key))cityObject('bed');return;}
  if(key==='storage-list'){cityObject('wardrobe-items');return;}
  if(key==='storage-back'){cityObject('wardrobe');return;}
  if(key.startsWith('item:')){cityObject('wardrobe-item:'+key.slice(5));return;}
@@ -7655,7 +7656,7 @@ function cityObjectCardData(actor,id,view){
 function renderCityObjectPanel(out){
  const selected=cityRoomSelection();if(!selected)return;
  const id=selected.objectId,view=cityCore.interactionView(s,id,{standalone:true});
- if(!view){sceneActionView=null;return;}
+ if(!view||(id==='travel-bag'&&s.items.includes('旅行袋'))){sceneActionView=null;return;}
  const name=cityCore.objects.find(o=>o.id===id)?.name||(id==='travel-bag'?'旅行袋':id==='wardrobe-items'?'衣物管理':id==='report-notice'?'報到通知':cityCore.wardrobeItems.find(i=>'wardrobe-item:'+i.id===id)?.name)||'物件資訊';
  $('sidePanelTitle').textContent=name;$('placeDrawerSummary').textContent='物件互動';$('placeDrawerPanel').setAttribute('aria-label',name);
  const list=document.createElement('section');list.className='city-object-panel scene-action-list';
