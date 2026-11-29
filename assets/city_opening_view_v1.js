@@ -194,6 +194,7 @@
     const interactive = labels.has(item.id);
     const label = labels.get(item.id) ?? decorations[item.id];
     const image = document.createElement('img');
+    image.decoding='async';
     if(item.id!=='window')image.src = catalog[item.id];
     image.alt = '';
     const element = interactive
@@ -1430,12 +1431,11 @@
     get('scene').addEventListener('load',()=>visualRevision++,true);
     window.addEventListener('resize',()=>visualRevision++);
     function thumbnail(canvas){
+      const width=canvas.width,height=canvas.height,now=performance.now(),prior=thumbState.get(canvas);
+      // Check revision before forcing geometry reads or accessing the drawing context.
+      if(prior&&prior.revision===visualRevision&&prior.width===width&&prior.height===height&&now-prior.at<1000)return true;
       const g=canvas.getContext('2d'),bounds=get('scene').getBoundingClientRect();
       if(!g||!bounds.width||!bounds.height)return false;
-      const width=canvas.width,height=canvas.height,now=performance.now(),prior=thumbState.get(canvas);
-      // Keep the location preview responsive to scene changes without repeatedly
-      // serializing SVG or forcing layout on an unchanged view.
-      if(prior&&prior.revision===visualRevision&&prior.width===width&&prior.height===height&&now-prior.at<1000)return true;
       const mark=()=>{thumbState.set(canvas,{revision:visualRevision,width,height,at:now});return true;};
       const draw=(node)=>{if(node.tagName==='IMG'&&(!node.complete||!node.naturalWidth))return;const r=node.getBoundingClientRect();if(!r.width||!r.height)return;let opacity=1;for(let el=node;el&&el!==get('scene');el=el.parentElement){const cs=getComputedStyle(el);if(cs.display==='none'||cs.visibility==='hidden'||el.hidden)return;opacity*=Number(cs.opacity);}if(opacity<.01)return;g.save();g.globalAlpha=opacity;try{const filter=getComputedStyle(node).filter;if(filter&&filter!=='none')g.filter=filter;g.drawImage(node,(r.left-bounds.left)*width/bounds.width,(r.top-bounds.top)*height/bounds.height,r.width*width/bounds.width,r.height*height/bounds.height);}finally{g.restore();}};
       if(game.scene==='rental-corridor')return corridorThumbnail(g,width,height)&&mark();
