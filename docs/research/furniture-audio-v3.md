@@ -51,6 +51,6 @@ V4 用較亮的薄木門板碰合聲作主撞擊，約 67 毫秒後加上一聲�
 
 ## 衣櫃關閉實錄混合版
 
-待驗收。目前只用於試聽。0.60 秒、24 kHz、16-bit 單聲道 WAV。保留合成 V4 的前 0.265 秒，末 10 毫秒淡出。從 0.265 秒接入 Secretlondon 的木櫃關門錄音（完整時間範圍，重取樣並調低音量至峰值 0.43）。實錄主碰合因此約在 0.315 秒。
+已通過使用者試聽驗收。目前用於試聽頁。0.60 秒、24 kHz、16-bit 單聲道 WAV。保留合成 V4 的前 0.265 秒，末 10 毫秒淡出。從 0.265 秒接入 Secretlondon 的木櫃關門錄音（完整時間範圍，重取樣並調低音量至峰值 0.43）。實錄主碰合因此約在 0.315 秒。
 
 來源：[Cupboarddoorclose.ogg](https://commons.wikimedia.org/wiki/File:Cupboarddoorclose.ogg)，作者 Secretlondon，[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)。本次變更為重新取樣、音量調整、與原創段落混合及轉為 WAV。混合 WAV 以 CC BY-SA 3.0 提供。
