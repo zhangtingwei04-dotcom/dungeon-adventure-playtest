@@ -283,8 +283,6 @@ html[data-renderer=scene] .furniture{outline:none!important}
 .furniture[data-item=desk] .desk-drawer-motion[data-open=true]{opacity:1}
 .furniture[data-item=desk] .desk-drawer-motion[data-open=true] .desk-drawer-box{transform:scaleY(1)}
 .furniture[data-item=desk] .desk-drawer-motion[data-open=true] .desk-drawer-face{transform:translateY(57%)}
-.furniture[data-item=desk] .desk-drawer-hit{position:absolute;left:70%;top:42%;width:23%;height:15%;z-index:3;pointer-events:auto;cursor:pointer}
-.furniture[data-item=desk] .desk-drawer-hit[data-open=true]{height:22%}
 @media(prefers-reduced-motion:reduce){.desk-drawer-motion,.desk-drawer-box,.desk-drawer-face{transition:none!important}}
 </style></head><body><header><strong>迷宮盡頭的燈火</strong><span id="clock"></span><button id="layoutQuick" type="button" aria-controls="layoutEditor" aria-expanded="false">家具調整</button><span class="muted">城鎮開場 V0.66 · V136</span></header><main><aside class="side"><h2>旅途紀錄</h2><div id="log" class="log"></div></aside><div class="center"><div id="scene" class="scene" data-scene="rental-room"><span class="storm-light-overlay" aria-hidden="true"></span>
 <div id="room"><img class="room-base" src="assets/interiors/rental-room/empty.png" alt="城鎮出租屋室內"><span id="windowLightBeam" aria-hidden="true"></span><div id="furniture"></div><canvas id="roomLighting" width="240" height="135" aria-hidden="true"></canvas></div>
@@ -303,7 +301,7 @@ html[data-renderer=scene] .furniture{outline:none!important}
 <script src="assets/movement_audio_v1.js?v=1"></script>
 <script src="assets/room_furniture_audio_preview_v1.js?v=4-movement"></script>
 <script src="assets/door_motion_v1.js?v=1"></script>
-<script src="assets/city_opening_view_v1.js?v=151-render-fix"></script>
+<script src="assets/city_opening_view_v1.js?v=152-desk-only"></script>
 <script>
 (function(){
  const panel=document.getElementById('layoutEditor'), quick=document.getElementById('layoutQuick');
