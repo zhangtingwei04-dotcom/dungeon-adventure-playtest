@@ -7255,7 +7255,7 @@ function cityTurnCorridor(){if(cityBusy||s.scene!=='rental-corridor')return;city
 function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:previewLightMinute()};}
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=155';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=156';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(s,cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -7383,16 +7383,17 @@ function cityAction(id,key){
  if((key==='door-lock'||key==='door-unlock')&&s.sound)void window.DungeonUIAudioV1?.play('lock');
  if(key==='look')cityObserving=true;
  if(key==='curtain-close')cityObserving=false;
- render();
+ // Room selection functions already render and save; do not rebuild the old panel first.
+ if(s.scene!==before){render();return;}
  if(key==='read'){cityObject('report-notice');return;}
  if(key==='look'){cityWindowMenu();return;}
- if(s.scene!==before)return;
  if(before==='rental-room'){
   if(cityCore.isDrawer(id)&&key==='close'){cityObject('desk');return;}
   if((id==='wardrobe'||id==='chest')&&key==='close'){cityClearSelection();return;}
   if(id==='report-notice'&&key==='notice-take'){cityObject('desk',result.message);return;}
   cityObject(id,result.message);return;
  }
+ render();
  if(cityCore.interactionEnds(id,key))return;
  const stateExplainsResult=['open','close','door-open','door-close','switch-on','switch-off','desk-lamp-on','desk-lamp-off','notice-store','notice-take','report','wait-open'].includes(key);
  cityObject(id,stateExplainsResult?'':result.message);
