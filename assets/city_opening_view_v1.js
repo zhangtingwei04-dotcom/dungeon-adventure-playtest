@@ -1479,7 +1479,7 @@
           }
         }
       }
-      game={scene:next.scene,seed:next.seed,worldMinutes:next.worldMinutes,flags:next.flags,storageV1:next.storageV1};
+      game={scene:next.scene,seed:next.seed,worldMinutes:next.worldMinutes,flags:next.flags,storageV1:next.storageV1,items:next.items??[]};
       observingWindow=next.observe;curtainAnimating=next.curtainAnimating;thunderSound=next.sound;parentPreview=next.preview;selected=null;
       externalPassage=!!options.silentDoor;
       try{render();}finally{externalPassage=false;}lastVisualKey=key;visualRevision++;return true;
