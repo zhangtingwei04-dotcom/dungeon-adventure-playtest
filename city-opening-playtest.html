@@ -213,6 +213,11 @@ main:has(#layoutEditor[open]:not([hidden])) .furniture[aria-pressed=true]{outlin
 #corridor[data-lamp=off] .hall-lamp-glow{opacity:0}
 #corridor[data-lamp=off] .hall-lamp-glass{fill:#5e4a37}
 #corridor .hall-window-shade{opacity:var(--corridor-window-shade,.2);pointer-events:none}
+#corridor[data-turn-preview] [data-hall-view]{display:inline!important;opacity:0;transition:opacity .24s ease}
+#corridor[data-turn-preview][data-facing=window] [data-hall-view=window],
+#corridor[data-turn-preview][data-facing=stairs] [data-hall-view=stairs]{opacity:1}
+@media(prefers-reduced-motion:reduce){#corridor[data-turn-preview] [data-hall-view]{transition:none}}
+
 @media(prefers-reduced-motion:reduce){#corridor,#corridor .hall-lamp-glow{transition:none}}
 /* Start at the inner edge of the gathered curtains, then release and draw the fabric. */
 .furniture .window-exterior-shade{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .45s ease;image-rendering:auto}
@@ -253,7 +258,7 @@ html[data-renderer=scene] .furniture{outline:none!important}
 <script src="assets/city_transitions_v1.js?v=4"></script>
 <script src="assets/chest_close_v4.js?v=6"></script>
 <script src="assets/room_furniture_audio_preview_v1.js?v=3"></script>
-<script src="assets/city_opening_view_v1.js?v=82"></script>
+<script src="assets/city_opening_view_v1.js?v=83"></script>
 <script>
 (function(){
  const panel=document.getElementById('layoutEditor'), quick=document.getElementById('layoutQuick');

@@ -83,11 +83,17 @@
   }
   if(sceneOnly)document.documentElement.dataset.renderer='scene';
   const campaignMode=!sceneOnly&&new URLSearchParams(location.search).get('mode')==='game';
+  const corridorTrial = !sceneOnly && !campaignMode && new URLSearchParams(location.search).get('corridor-turn') === '1';
+  let corridorFacing = 'stairs';
   const campaign=window.DungeonCityCampaignSaveV1;
   document.documentElement.dataset.campaign=campaignMode?'game':'dev';
   const saveStatus=get('campaignSaveStatus');
   let saveBlocked=false;
   let game = city.create();
+  if (corridorTrial) {
+    city.act(game, 'door', 'leave');
+    get('corridor').dataset.turnPreview = 'true';
+  }
   if(campaignMode){
     saveStatus.hidden=false;
     let slot;
@@ -522,7 +528,7 @@
     door.style.setProperty('--door-light-strength',String(portal.strength*.48));
     const hall=get('corridor');
     hall.dataset.lamp=portal.lampOn?'on':'off';
-    hall.dataset.facing=parentPreview?.corridorFacing==='stairs'?'stairs':'window';
+    hall.dataset.facing=corridorTrial?corridorFacing:parentPreview?.corridorFacing==='stairs'?'stairs':'window';
     hall.style.setProperty('--corridor-brightness',String(.28+portal.strength*.86));
     hall.style.setProperty('--corridor-window-shade',String(Math.min(.9,1-portal.natural/.48)));
     get('corridorLightingStatus').textContent=(portal.lampOn?'走廊壁燈亮著':'走廊壁燈熄滅')+'・'+(portal.natural>.12?'有自然光':'自然光微弱');
@@ -725,7 +731,10 @@
     const corridor=game.scene==='rental-corridor';
     get('place').textContent = room ? '城鎮出租屋' : corridor?'二樓公共走廊':'城鎮街道';
     get('description').textContent = observingWindow?'住宅區・二樓窗前觀景':room ? '住宅區・二樓私人房間' : corridor?'住宅區・二樓住宿區':'住宅區・街道';
-    stairsButton.style.display=corridor?'':'none';returnButton.textContent=corridor?'返回房間':'返回住宅走廊';
+    stairsButton.style.display=corridor&&!corridorTrial?'':'none';
+    returnButton.hidden=corridor&&corridorTrial;
+    returnButton.textContent=corridor?'返回房間':'返回住宅走廊';
+    if (corridor && corridorTrial) get('description').textContent += corridorFacing==='stairs'?' · 面向樓梯':' · 面向採光窗';
     stairsButton.setAttribute('aria-pressed',String(selected==='stairs'));
     get('clothes').textContent = city.wornNames(game).join('、')||'室內衣著';
     if(!sceneOnly){
@@ -759,6 +768,15 @@
     get('reset').disabled=doorTransit||curtainAnimating;
     get('layoutQuick').disabled=doorTransit||curtainAnimating||observingWindow;
     choices.replaceChildren();
+    if (corridor && corridorTrial) {
+      choices.append(button(corridorFacing === 'stairs' ? '轉向採光窗' : '轉向樓梯', () => {
+        corridorFacing = corridorFacing === 'stairs' ? 'window' : 'stairs';
+        select(null);
+        get('choices').firstElementChild?.focus({preventScroll:true});
+      }));
+      choices.append(button('返回房間', () => select('return')));
+      if (corridorFacing === 'stairs') choices.append(button('樓梯', () => select('stairs')));
+    }
     if(observingWindow){
       get('dialogTitle').textContent='窗外的城鎮';
       get('dialogText').textContent=curtainAnimating?'正在拉動窗簾……':'從二樓的窗戶望出去，屋頂與街巷在遠方延伸。';
