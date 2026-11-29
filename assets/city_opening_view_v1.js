@@ -457,7 +457,19 @@
 
   }
 
+  // One fixed bag anchor, derived from the bed placement; no extra furniture editor.
+  const bedsideBag=document.createElement('div');
+  bedsideBag.className='furniture';bedsideBag.dataset.item='bedside-bag';
+  bedsideBag.style.pointerEvents='none';bedsideBag.setAttribute('aria-hidden','true');
+  const bedsideBagArt=document.createElement('img');
+  bedsideBagArt.src='assets/interiors/furniture/travel-bag-v1.svg';bedsideBagArt.alt='';
+  bedsideBag.append(bedsideBagArt);get('furniture').append(bedsideBag);
   function renderFurniture() {
+    const bed=placements.find(p=>p.id==='bed');
+    if(bed){
+      layout.position(bedsideBag,{x:bed.x+bed.width*bed.scale*.57,y:bed.y-3,width:9,scale:bed.scale,angle:0,z:bed.z+1});
+      bedsideBag.style.display=city.suppliesAt(game,'bed').some(item=>item.id==='travel-bag')?'block':'none';
+    }
     for (const item of placements) {
       const element = furniture.get(item.id);
       if (item.id === 'door') positionRoomDoor(element,item);
