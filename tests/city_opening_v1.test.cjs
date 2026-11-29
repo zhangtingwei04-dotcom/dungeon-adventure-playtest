@@ -9,6 +9,8 @@ function act(a,id,key){const result=c.act(a,id,key);ck(result.ok,id+' / '+key+':
 function choices(a,id){return c.inspect(a,id)?.actions.map(x=>x[0])||[];}
 function batch(a,id,mode){const b=c.beginTransfer(a,id,mode);for(const x of b.plan.steps){const r=b.step(x);if(!r.ok||r.capacityBlocked)break;}return b.finish();}
 const a=c.create();
+ck(c.autoDressOnWake(a)&&window.DungeonLifeActionsV1.preference(a,'autoSleepLights')&&window.DungeonLifeActionsV1.preference(a,'autoWakeCurtains'),'all routines enabled by default');
+a.flags.autoDressOnWake=false;
 ck(save.valid(a),'fresh save');ck(a.worldMinutes===420,'start time');
 ck(c.bedBag(a).id==='travel-bag','initial bag');
 act(a,'wardrobe','open');act(a,'wardrobe','dress-academy');
