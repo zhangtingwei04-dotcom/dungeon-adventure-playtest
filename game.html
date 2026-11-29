@@ -4561,7 +4561,7 @@ html.stage-locked #app #battleSurface .battle-actions button{font-size:17px;min-
 <div class="veil hidden" id="dialogVeil"><section class="panel" role="dialog" aria-modal="true" aria-labelledby="dialogTitle"><div class="panel-head"><div><div class="kicker" id="dialogKicker">發現</div><h2 id="dialogTitle"></h2></div><div id="dialogCharacter" aria-label="目前發言人物"><canvas id="dialogCharacterCanvas" width="48" height="64" aria-hidden="true"></canvas><span id="dialogCharacterName"></span></div><button class="close" id="dialogClose" aria-label="關閉">×</button></div><p id="dialogText"></p><div class="choices" id="dialogChoices"></div></section></div>
 <div class="veil hidden" id="journalVeil"><section class="panel journal" role="dialog" aria-modal="true"><div class="panel-head"><div><div class="kicker">FIELD NOTES</div><h2>旅程日誌</h2></div><button class="close" id="journalClose">×</button></div><div class="journal-tabs" id="journalTabs"></div><div id="journalContent"></div><div class="line"></div><p class="meta">本版本使用瀏覽器本機儲存，並未連接《鱗片與種子》的雲端存檔。可在設定中匯出備份。</p></section></div>
 <div class="veil hidden" id="menuVeil"><section class="panel" role="dialog" aria-modal="true"><div class="panel-head"><div><div class="kicker">OPTIONS</div><h2>探索設定</h2></div><button class="close" id="menuClose">×</button></div><p id="menuStatus">遊戲會自動在本機儲存。</p><div class="choices"><button class="choice" id="battlePlaytestBtn">測試戰鬥</button><button class="choice" id="soundBtn">音效：關閉</button><button class="choice" id="exportBtn">匯出存檔</button><button class="choice" id="importBtn">匯入存檔</button><button class="choice" id="restorePreviousBtn">復原上一份存檔</button><button class="choice" id="exportPreviousBtn">匯出上一份存檔</button><button class="choice" id="restartBtn">重新開始</button></div><button class="choice" type="button" id="engineDiagnosticsBtn">共用核心診斷</button><a class="choice" href="city-opening-playtest.html">城鎮住宅試玩</a><div class="line"></div><div class="phase-preview-heading">光線預覽 · 不修改遊戲時間</div><p class="phase-preview-explain">只預覽場景光線，不會跳過事件或改動存檔。畫面右上角可結束預覽。</p><div class="choices phase-preview-options"><button class="choice" type="button" data-preview-period="dawn">清晨</button><button class="choice" type="button" data-preview-period="day">白天</button><button class="choice" type="button" data-preview-period="dusk">黃昏</button><button class="choice" type="button" data-preview-period="night">夜晚</button></div><div class="line"></div><div class="phase-preview-heading" id="weatherSettingsHeading">天氣預覽 · 不修改存檔</div><p class="phase-preview-explain">可隨時查看場景的天氣效果。降雪預覽約20秒、暴風雪約10秒累積至全雪地；返回自然天氣後依遊戲時間變化。</p><div class="choices phase-preview-options"><button class="choice" type="button" data-preview-weather="clear">晴朗</button><button class="choice" type="button" data-preview-weather="cloudy">陰天</button><button class="choice" type="button" data-preview-weather="fog">薄霧</button><button class="choice" type="button" data-preview-weather="drizzle">細雨</button><button class="choice" type="button" data-preview-weather="rain">降雨</button><button class="choice" type="button" data-preview-weather="storm">雷雨</button><button class="choice" type="button" data-preview-weather="snow">降雪</button><button class="choice" type="button" data-preview-weather="blizzard">暴風雪</button><button class="choice" type="button" data-preview-weather="auto">自然天氣</button></div><div class="line"></div><div class="phase-preview-heading">風力預覽 · 不修改存檔</div><p class="phase-preview-explain">獨立調整風力及畫面風向；不影響降雨、降雪量或正式遊戲時間。</p><div class="choices phase-preview-options"><button class="choice" type="button" data-preview-wind="0">0級 無風</button><button class="choice" type="button" data-preview-wind="1">1級 微風</button><button class="choice" type="button" data-preview-wind="2">2級 輕風</button><button class="choice" type="button" data-preview-wind="3">3級 強風</button><button class="choice" type="button" data-preview-wind="4">4級 烈風</button><button class="choice" type="button" data-preview-wind="5">5級 暴風</button><button class="choice" type="button" data-preview-wind="auto">自然風力</button></div><div class="choices phase-preview-options"><button class="choice" type="button" data-preview-wind-dir="-1">向左吹 ←</button><button class="choice" type="button" data-preview-wind-dir="1">向右吹 →</button><button class="choice" type="button" data-preview-wind-dir="auto">自然風向</button></div><input id="fileInput" type="file" accept="application/json" class="hidden"><div class="line"></div><div class="note">V0.5.1 測試版本：第二章的公會、委託與人物對話是可修改的玩法草案。人物稱呼仍為佔位，主角身體來歷、復活原因及正式戰鬥方式都尚未定案。</div></section></div>
-<div class="veil" id="startVeil"><section class="panel start"><div class="stamp">A STORY OF THE UNKNOWN</div><h1 class="screen-title">迷宮盡頭的燈火</h1><p>你受軍校安排來到這座城鎮，在租下的小房間醒來。今天，你將踏出新的旅程。</p><a class="choice" href="?campaign=city&amp;start=new">開始新的旅程</a><a class="choice hidden" id="cityContinueBtn" href="?campaign=city">繼續城鎮旅程</a><button class="choice" id="startBtn">舊版森林冒險（獨立測試）</button><button class="choice hidden" id="continueBtn">繼續舊版森林冒險</button><button class="choice hidden" id="startRestorePreviousBtn">復原上一份有效存檔</button><button class="choice" id="startImportBtn">匯入存檔</button><a class="choice" href="city-opening-playtest.html">城鎮住宅開發測試</a><a class="choice" href="./">返回遊戲主選單</a><div class="note">城鎮開場 V0.87 · 共用物件互動 · 橫式手機／電腦　｜　探索優先、調查可選　｜　不需登入及付費</div></section></div>
+<div class="veil" id="startVeil"><section class="panel start"><div class="stamp">A STORY OF THE UNKNOWN</div><h1 class="screen-title">迷宮盡頭的燈火</h1><p>你受軍校安排來到這座城鎮，在租下的小房間醒來。今天，你將踏出新的旅程。</p><a class="choice" href="?campaign=city&amp;start=new">開始新的旅程</a><a class="choice hidden" id="cityContinueBtn" href="?campaign=city">繼續城鎮旅程</a><button class="choice" id="startBtn">舊版森林冒險（獨立測試）</button><button class="choice hidden" id="continueBtn">繼續舊版森林冒險</button><button class="choice hidden" id="startRestorePreviousBtn">復原上一份有效存檔</button><button class="choice" id="startImportBtn">匯入存檔</button><a class="choice" href="city-opening-playtest.html">城鎮住宅開發測試</a><a class="choice" href="./">返回遊戲主選單</a><div class="note">城鎮開場 V0.88 · 住宅整合 · 橫式手機／電腦　｜　探索優先、調查可選　｜　不需登入及付費</div></section></div>
 <div class="orientation"><div><strong>請將手機轉為橫向</strong><p>第一章與城鎮探索以橫式畫面呈現。</p>↻</div></div>
 </div>
 <script src="./assets/render_resources_v1.js?v=5"></script>
@@ -4596,13 +4596,13 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <script src="./assets/bird_motion_live_v1.js?v=2-hop-joints"></script>
 <script src="./assets/scene_environment_v1.js?v=17-species-wind"></script>
 <script src="./assets/winter_surfaces_v1.js?v=8-contour-snow"></script>
-<script src="./assets/engine_foundation_v1.js?v=1"></script>
+<script src="./assets/engine_foundation_v1.js?v=2-periods"></script>
 <script src="./assets/engine_events_save_v1.js?v=1.5-journal-time"></script>
 <script src="./assets/scene_presence_v1.js?v=1"></script>
 <script src="./assets/clothing_state_v1.js?v=1"></script>
 <script src="./assets/character_environment_v1.js?v=5"></script>
 <script src="./assets/character_environment_effects_v1.js?v=1"></script>
-<script src="./assets/weather_system_v1.js?v=29-rain-audio"></script>
+<script src="./assets/weather_system_v1.js?v=32-periods"></script>
 <script>window.DungeonRenderResourcesV1.insertForestArt(document,location.search,'trail');</script>
 <script src="./assets/scene_objects_v1.js?v=20261125-winter"></script>
 <script src="./assets/protagonist_portrait_v1.js?v=f50854a6"></script>
@@ -4651,7 +4651,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <!-- Heavy battle visuals load on first encounter or explicit combat test. -->
 <script src="./assets/encounter_motion_v1.js?v=4-body-scale"></script>
 <script src="./assets/battle_playtest_v1.js?v=encounter-motion-v1"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=24"></script><script src="./assets/interior_furniture_v1.js?v=21"></script><script src="./assets/city_campaign_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=5"></script><script src="./assets/city_transitions_v1.js?v=3"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=25"></script><script src="./assets/interior_furniture_v1.js?v=21"></script><script src="./assets/city_campaign_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=5"></script><script src="./assets/city_transitions_v1.js?v=6"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -4776,6 +4776,10 @@ function atmosphereSubtitle(scene,period){
  return alt[scene]?.[period]||names[scene]?.[1]||'';
 }
 let previewPeriod=null,previewWeather=null,previewWind=null,previewWindDir=null;
+const detailedPeriods=window.DungeonGameTimeV1.periods;
+function previewLightMinute(){return detailedPeriods.find(p=>p.id===previewPeriod)?.preview??({dawn:420,day:720,dusk:1080,night:0})[previewPeriod];}
+function currentLegacyPeriod(){const m=previewLightMinute();return m===undefined?periodForMinutes(s.worldMinutes):periodForMinutes(m);}
+function displayPeriod(){return CITY_NATIVE?(detailedPeriods.find(p=>p.id===previewPeriod)?.label??window.DungeonGameTimeV1.parts(s.worldMinutes).periodLabel):PERIOD_NAMES[previewPeriod||periodForMinutes(s.worldMinutes)];}
 let currentWeather=null;
 // Single shared reader: real persisted exposure is never driven by preview weather.
 function characterEnvironmentView(){
@@ -4785,7 +4789,7 @@ function characterEnvironmentView(){
 }
 function syncWeather(){
  const engine=window.DungeonWeatherV1;if(!engine)return;
- const visual=engine.visualAt(engine.seedFor(s),s.worldMinutes,s.scene,{kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:({dawn:420,day:720,dusk:1080,night:0})[previewPeriod]});
+ const visual=engine.visualAt(engine.seedFor(s),s.worldMinutes,s.scene,{kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:previewLightMinute()});
  currentWeather=visual.visible;
  const indoor=visual.indoor;const app=$('app');app.dataset.weather=currentWeather.kind;
  // Background and placed sprites share the same sampled light; keep authored color tints.
@@ -4804,24 +4808,25 @@ function selectWeatherPreview(kind){const engine=window.DungeonWeatherV1;if(!eng
 
 function syncTimeAtmosphere(){
  normalizeGameTime();
- const period=previewPeriod||periodForMinutes(s.worldMinutes);
+ const period=CITY_NATIVE?currentLegacyPeriod():previewPeriod||periodForMinutes(s.worldMinutes);
  const app=$('app');app.dataset.period=period;
  app.dataset.indoor=INDOOR_SCENES.has(s.scene)?'true':'false';
- $('worldClock').textContent=gameTime(s.worldMinutes)+' · '+(previewPeriod?PERIOD_NAMES[period]+'預覽':PERIOD_NAMES[period]);
+ $('worldClock').textContent=gameTime(s.worldMinutes)+' · '+displayPeriod()+(previewPeriod?'預覽':'');
  const clock=window.DungeonGameTimeV1.parts(s.worldMinutes),day=clock.day,minute=clock.minute%1440;
  $('hudDay').textContent='第 '+day+' 日';
  $('hudClock').textContent=String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');
- $('hudPhase').textContent=PERIOD_NAMES[period]+(previewPeriod?'預覽':'');
+ $('hudPhase').textContent=displayPeriod()+(previewPeriod?'預覽':'');
  $('hudPhaseIcon').textContent=period==='night'?'☾':period==='day'?'☀':period==='dawn'?'◐':'◒';
  $('subplace').textContent=atmosphereSubtitle(s.scene,period);
  const tag=$('timePreviewTag');
  syncWeather();
+ if(CITY_NATIVE&&cityFrame)syncCityScene();
 
  const previews=[previewPeriod?'光線':'',previewWeather?'天氣':'',previewWind!==null||previewWindDir!==null?'風力':''].filter(Boolean);
  tag.classList.toggle('hidden',!previews.length);tag.textContent=previews.length?'結束'+previews.join('及')+'預覽':'';
 }
 function selectTimePreview(period){
- if(!PERIOD_NAMES[period])return;
+ if(!PERIOD_NAMES[period]&&!(CITY_NATIVE&&detailedPeriods.some(p=>p.id===period)))return;
  previewPeriod=period;
  $('menuVeil').classList.add('hidden');
  syncTimeAtmosphere();renderHotspots();renderPlaceDrawer();renderSceneInfoBar();
@@ -7182,10 +7187,10 @@ function runSceneAction(fn){
  });
 }
 let cityCorridorFacing='window';
-function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:({dawn:420,day:720,dusk:1080,night:0})[previewPeriod]};}
+function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:previewLightMinute()};}
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=102';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=135';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(s,cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 function cityDiscover(){
@@ -7215,7 +7220,32 @@ async function cityDoor(id,key){
  cityUnlockAudio();cityLock(true);
  try{
   openSceneDialogue([{kind:'narration',text:key==='leave'?'準備走出房間……':'準備返回房間……'}],'city-transit');
-  result=await cityTransitions.door(s,id,key);
+  const renderer=cityFrame?.contentWindow?.DungeonCitySceneRendererV1;
+  if(!renderer?.passage||!renderer?.animateRentalDoor){result=await cityTransitions.door(s,id,key);}
+  else if(!cityCore.inspect(s,id)?.actions.some(x=>x[0]===key)){result={ok:false,reason:'目前無法移動。'};}
+  else{
+   const leaving=before==='rental-room',actor=s;
+   const visual=(state)=>renderer.update(state,false,{sound:!!s.sound,preview:cityEnvironmentPreview(),silentDoor:true});
+   const snapshot=open=>{const a=JSON.parse(JSON.stringify(s));a.flags.furnitureOpen.door=open;return a;};
+   const timing=window.DungeonCityTransitionsV1;
+   if(leaving){
+    if(!cityCore.isOpen(s,'door')){renderer.playDoor(true);visual(snapshot(true));await cityWait(timing.timing.door);}
+   }else{renderer.playDoor(true);await renderer.animateRentalDoor(true);}
+   await cityWait(timing.passageTiming.pause);
+   if(actor!==s)throw Error('Actor changed');
+   renderer.playMovement('wood');
+   await renderer.passage(()=>{
+    result=cityCore.act(s,id,key);
+    if(!result.ok)return;
+    if(leaving){visual(s);renderer.setRentalDoor(1);}
+    else{renderer.setRentalDoor(0);visual(snapshot(true));}
+   });
+   if(result?.ok){
+    await cityWait(timing.passageTiming.settle);renderer.playDoor(false);
+    if(leaving)await renderer.animateRentalDoor(false);
+    else{visual(snapshot(false));await cityWait(timing.timing.door);}
+   }else{renderer.setRentalDoor(0);visual(s);}
+  }
  }catch(error){console.warn('City transition',error);result={ok:false,reason:'未能完成移動，請再試一次。'};}
  finally{cityLock(false);closeSceneDialogue();}
  if(result?.ok&&s.scene!==before){cityObserving=false;sceneActionView=null;s.visits[s.scene]=(s.visits[s.scene]||0)+1;}
@@ -7247,7 +7277,11 @@ function cityAction(id,key){
  if(key==='report-back'){if(id==='report-notice')cityObject('report-office');return;}
  const before=s.scene,result=cityCore.act(s,id,key);
  if(!result.ok){inspectInScene(result.reason,[{label:'返回',fn:()=>cityObject(id)}]);return;}
- if(s.scene!==before){cityObserving=false;sceneActionView=null;s.visits[s.scene]=(s.visits[s.scene]||0)+1;}
+ if(s.scene!==before){
+  cityObserving=false;sceneActionView=null;s.visits[s.scene]=(s.visits[s.scene]||0)+1;
+  const movement=before==='rental-corridor'&&s.scene==='rental-street'?'downstairs':before==='rental-street'&&s.scene==='rental-corridor'?'upstairs':null;
+  if(movement&&s.sound)cityFrame?.contentWindow?.DungeonCitySceneRendererV1?.playMovement?.(movement);
+ }
  if(key==='look')cityObserving=true;
  if(key==='curtain-close')cityObserving=false;
  render();
@@ -9209,6 +9243,10 @@ $('hudSettingsBtn').onclick=()=>$('menuBtn').click();
 $('travelToggle').onclick=()=>setTravelHud(s.travelHudMode==='expanded'?'compact':'expanded');
 $('travelOpenJournal').onclick=()=>journal('journey');
 $('regionMapBtn').onclick=()=>journal('map');$('journalBtn').onclick=()=>journal('journey');$('mapBtn').onclick=()=>journal('map');$('journalClose').onclick=()=>$('journalVeil').classList.add('hidden');$('hintBtn').onclick=()=>{showHints=!showHints;renderHotspots();toast(showHints?'僅顯示附近可互動位置，不影響主線':'已隱藏互動提示');};$('menuBtn').onclick=()=>{$('menuVeil').classList.remove('hidden');$('soundBtn').textContent='音效：'+(s.sound?'開啟':'關閉');};$('menuClose').onclick=()=>$('menuVeil').classList.add('hidden');$('dialogClose').onclick=closeDialog;
+if(CITY_NATIVE){
+ const root=document.querySelector('[data-preview-period]')?.parentElement;
+ if(root)root.replaceChildren(...detailedPeriods.map(p=>{const b=document.createElement('button');b.className='choice';b.type='button';b.dataset.previewPeriod=p.id;b.textContent=p.label+' '+String(Math.floor(p.preview/60)).padStart(2,'0')+':'+String(p.preview%60).padStart(2,'0');return b;}));
+}
 for(const btn of document.querySelectorAll('[data-preview-period]'))btn.onclick=()=>selectTimePreview(btn.dataset.previewPeriod);
 $('hudWeatherBtn').onclick=()=>{ $('menuVeil').classList.remove('hidden');$('soundBtn').textContent='音效：'+(s.sound?'開啟':'關閉');requestAnimationFrame(()=>$('weatherSettingsHeading').scrollIntoView({block:'start',behavior:'auto'})); };
  $('menuVeil').addEventListener('click',event=>{const button=event.target.closest('[data-preview-weather]');if(button){event.preventDefault();selectWeatherPreview(button.dataset.previewWeather);return;}const wind=event.target.closest('[data-preview-wind],[data-preview-wind-dir]');if(wind){event.preventDefault();if(wind.hasAttribute('data-preview-wind'))previewWind=wind.dataset.previewWind==='auto'?null:Number(wind.dataset.previewWind);else previewWindDir=wind.dataset.previewWindDir==='auto'?null:Number(wind.dataset.previewWindDir);$('menuVeil').classList.add('hidden');syncTimeAtmosphere();renderHotspots();renderPlaceDrawer();renderSceneInfoBar();toast('風力預覽：'+window.DungeonWeatherV1.windLabel(currentWeather.wind,currentWeather.windDir));}});
