@@ -815,14 +815,16 @@
         // Unbuilt rooms default to black; the trial light profile is applied separately.
         reveal.append(svg('ellipse',{...knobShape,fill:'#000'}),
           svg('polygon',{points,fill:'#000'}));
-        const leaf=svg('g',{class:'hall-door-leaf-art',filter:'url(#hall-ambient-filter)'});
+        const leaf=svg('g',{class:'hall-door-leaf-art',filter:'url(#hall-ambient-filter)','clip-path':'url(#'+clipId+'-aperture)'});
         // Reuse the same clipped sprite in narrow vertical strips. This allows
         // the free edge to change height while the hinge stays exactly fixed.
         const sourceId=clipId+'-art';
         const source=svg('g',{id:sourceId,'clip-path':'url(#'+clipId+')'});
         source.append(svg('image',{href:original.getAttribute('href'),x:0,y:0,width:original.getAttribute('width'),height:original.getAttribute('height')}));
         const defs=svg('defs');
-        defs.append(source);
+        const aperture=svg('clipPath',{id:clipId+'-aperture',clipPathUnits:'userSpaceOnUse'});
+        aperture.append(svg('polygon',{points}));
+        defs.append(source,aperture);
         const strips=[];
         const low=Math.min(ht[0],ft[0],cx-rx),high=Math.max(ht[0],ft[0],cx+rx);
         const count=12,step=(high-low)/count, height=Number(original.getAttribute('height'));
@@ -927,7 +929,7 @@
           emission={spill,seam,seamStops,nearStairDoor,nearStop,midStop,farStop,reflection,cavityStops,bounce,bounceStops};
         }
         if(!hallDoorLayers.has(id))hallDoorLayers.set(id,[]);
-        hallDoorLayers.get(id).push({id,group,leaf,hinge,ht,hb,ft,fb,strips,edge,facing,emission,progress:0});
+        hallDoorLayers.get(id).push({id,group,leaf,hinge,ht,hb,ft,fb,strips,edge,facing,origin:{x,y},emission,progress:0});
       }
     }
   }
@@ -970,54 +972,56 @@
       :{natural:0,artificial:mode==='on'?.77:0,color:[255,204,133]};
     for(const layers of hallDoorLayers.values())for(const layer of layers)paintHallDoorLight(layer);
   }
-  function hallLeafPose(ht,hb,ft,fb,progress,facing){
-    const angle=Math.max(0,Math.min(1,progress))*Math.PI/2;
-    const inward=Math.sin(angle),cos=Math.max(0,Math.cos(angle));
-    const toward=facing==='window';
-    // A near-side swing briefly projects toward the viewer; the opposite
-    // view recedes. A small transient enlargement is retained as requested.
-    const perspective=1+(toward?.36:-.24)*inward;
-    const widthRatio=cos*perspective;
-    const height=hb[1]-ht[1],arc=Math.sin(angle*2)*(toward?.10:-.065)*height;
-    return {widthRatio,inward,top:ht[1]+(ft[1]-ht[1])*cos-arc,
-      bottom:hb[1]+(fb[1]-hb[1])*cos+arc};
+  // Camera-space rigid rotation. The closed artwork determines the depth
+  // of each vertical edge from its apparent height. Rotate into the room,
+  // away from the corridor, and let the doorway itself occlude the leaf.
+  function hallLeafPose(ht,hb,ft,fb,progress,origin){
+    const t=Math.max(0,Math.min(1,progress));
+    const angle=t*Math.PI*0.91,cos=Math.cos(angle),sin=Math.sin(angle);
+    const focal=1000,vx=836-origin.x,vy=475-origin.y;
+    const hh=hb[1]-ht[1],fh=fb[1]-ft[1],zf=hh/Math.max(1,fh);
+    const hx=ht[0]-vx,fx=(ft[0]-vx)*zf;
+    const dx=fx-hx,dz=(zf-1)*focal;
+    const side=origin.x+ht[0]<836?-1:1;
+    const sign=side*(dz<0?-1:1);
+    const project=(u)=>{
+      const X=hx+u*(dx*cos+sign*dz*sin);
+      const Z=Math.max(.30,1+u*(dz*cos-sign*dx*sin)/focal);
+      const topWorld=(ht[1]-vy)*(1-u)+(ft[1]-vy)*zf*u;
+      const bottomWorld=(hb[1]-vy)*(1-u)+(fb[1]-vy)*zf*u;
+      return {x:vx+X/Z,top:vy+topWorld/Z,bottom:vy+bottomWorld/Z};
+    };
+    return {project,angle};
   }
   function poseHallDoor(id, progress) {
     for(const layer of hallDoorLayers.get(id)||[]) {
-      const {group,leaf,hinge,ht,hb,ft,fb,strips,edge,facing}=layer;
+      const {group,leaf,hinge,ht,hb,ft,fb,strips,edge,origin}=layer;
       layer.progress=progress;
       paintHallDoorLight(layer);
       group.setAttribute('visibility',progress>0?'visible':'hidden');
-      if(progress<=0)returnToClosed(leaf,edge);
-      if(progress<=0)continue;
-      // Project one rigid leaf rotating about its vertical hinge. Both free
-      // corners follow the same perspective arc, converging on the hinge at
-      // 90 degrees. The door's original trapezoid is preserved at zero.
-      const pose=hallLeafPose(ht,hb,ft,fb,progress,facing);
+      if(progress<=0){returnToClosed(leaf,edge);continue;}
+      const pose=hallLeafPose(ht,hb,ft,fb,progress,origin);
       const dx=ft[0]-hinge;
-      const xScale=pose.widthRatio;
-      const verticalAt=x=>{
-        const t=(x-hinge)/dx;
-        const originalTop=ht[1]+(ft[1]-ht[1])*t;
-        const originalBottom=hb[1]+(fb[1]-hb[1])*t;
-        const targetTop=ht[1]+(pose.top-ht[1])*t;
-        const targetBottom=hb[1]+(pose.bottom-hb[1])*t;
-        const scale=(targetBottom-targetTop)/Math.max(1,originalBottom-originalTop);
-        return {scale,shift:targetTop-originalTop*scale};
+      const sample=x=>{
+        const u=(x-hinge)/dx,q=pose.project(u);
+        const ot=ht[1]+(ft[1]-ht[1])*u;
+        const ob=hb[1]+(fb[1]-hb[1])*u;
+        const scale=(q.bottom-q.top)/Math.max(1,ob-ot);
+        return {...q,scale,shift:q.top-ot*scale};
       };
-      // Affine strips approximate the single projected plane. Include vertical
-      // shear so the panel rails follow the moving corner rather than stepping.
       for(const {outer,a,b} of strips){
-        const mid=(a+b)/2,v=verticalAt(mid),va=verticalAt(a),vb=verticalAt(b);
+        const mid=(a+b)/2,v=sample(mid),va=sample(a),vb=sample(b);
+        const sx=(vb.x-va.x)/Math.max(.01,b-a);
         const center=(ht[1]+hb[1])/2;
         const shear=((vb.scale-va.scale)*center+vb.shift-va.shift)/Math.max(.01,b-a);
-        outer.setAttribute('transform','matrix('+[xScale,shear,0,v.scale,hinge*(1-xScale),v.shift-shear*mid].join(' ')+')');
+        outer.setAttribute('transform','matrix('+[sx,shear,0,v.scale,v.x-sx*mid,v.shift-shear*mid].join(' ')+')');
       }
-      const px=hinge+dx*xScale,top=pose.top,bottom=pose.bottom;
-      const thickness=Math.sign(dx)*Math.max(.7,Math.abs(dx)*.033)*pose.inward;
-      edge.setAttribute('points',[[px,top],[px+thickness,top+Math.abs(thickness)*.22],[px+thickness,bottom-Math.abs(thickness)*.22],[px,bottom]].map(p=>p.join(',')).join(' '));
-      edge.setAttribute('opacity',String(Math.min(1,pose.inward*1.25)));
-      leaf.setAttribute('visibility',progress>=1?'hidden':'visible');
+      const q=pose.project(1),thickness=Math.sign(dx)*Math.max(.7,Math.abs(dx)*.033)*Math.sin(pose.angle);
+      edge.setAttribute('points',[[q.x,q.top],[q.x+thickness,q.top+Math.abs(thickness)*.22],[q.x+thickness,q.bottom-Math.abs(thickness)*.22],[q.x,q.bottom]].map(p=>p.join(',')).join(' '));
+      edge.setAttribute('opacity',String(Math.min(1,Math.sin(pose.angle)*1.25)));
+      // Never pop the leaf out of existence. At wide-open it is naturally
+      // hidden by the wall, or a visible edge remains inside the opening.
+      leaf.setAttribute('visibility','visible');
     }
   }
   function returnToClosed(leaf,edge){
