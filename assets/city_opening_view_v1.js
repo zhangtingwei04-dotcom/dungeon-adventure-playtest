@@ -240,7 +240,6 @@
         const box=document.createElement('span');box.className='desk-drawer-box';
         const face=document.createElement('span');face.className='desk-drawer-face';face.style.backgroundImage='url("'+catalog.desk+'")';face.style.backgroundPosition='89.298893% '+[49.787234,65.53,82.13][i]+'%';
         drawer.append(cavity,box,face);element.append(drawer);
-        const hit=document.createElement('span');hit.className='desk-drawer-hit';hit.dataset.drawerHit=id;hit.style.top=drawer.style.top;hit.title=city.objects.find(o=>o.id===id).name;hit.setAttribute('aria-hidden','true');hit.addEventListener('click',event=>{event.stopPropagation();select(id);});element.append(hit);
 
       }
     }
@@ -1545,7 +1544,6 @@
           for(const node of document.elementsFromPoint(x,y)){
             if(bagPresent&&node.closest('[data-item="bedside-bag"]')===bedsideBag)return city.bedBag(game).id;
             if(node.closest('.desk-lamp-hit'))return 'desk-lamp';
-            const drawer=node.closest('.desk-drawer-hit');if(drawer)return drawer.dataset.drawerHit;
 
             const stored=node.closest('[data-stored-item]');
             if(stored&&!stored.hidden)return 'wardrobe-item:'+stored.dataset.storedItem;
