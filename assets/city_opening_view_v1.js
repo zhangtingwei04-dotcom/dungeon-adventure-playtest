@@ -63,6 +63,19 @@
   };
   let chestPreview = 'open';
   const sceneOnly=new URLSearchParams(location.search).get('mode')==='scene';
+  const furnitureAudio = !sceneOnly && new URLSearchParams(location.search).get('furniture-audio') === '1'
+    ? window.DungeonRoomFurnitureAudioPreview : null;
+  const audibleFurniture = new Set(['door', 'wardrobe', 'chest']);
+  function actWithFurnitureAudio(item, key) {
+    const audible = furnitureAudio && audibleFurniture.has(item);
+    const before = audible && city.isOpen(game, item);
+    const result = city.act(game, item, key);
+    if (result.ok && audible) {
+      const after = city.isOpen(game, item);
+      if (before !== after) void furnitureAudio.play(item, after);
+    }
+    return result;
+  }
   if(sceneOnly)document.documentElement.dataset.renderer='scene';
   const campaignMode=!sceneOnly&&new URLSearchParams(location.search).get('mode')==='game';
   const campaign=window.DungeonCityCampaignSaveV1;
@@ -148,7 +161,9 @@
 
   function select(id) {
     if(doorTransit||curtainAnimating||observingWindow)return;
-    if(city.isWardrobeInteraction(selected)&&!city.isWardrobeInteraction(id))city.leaveWardrobe(game);
+    if(city.isWardrobeInteraction(selected)&&!city.isWardrobeInteraction(id)&&city.leaveWardrobe(game)){
+      void furnitureAudio?.play('wardrobe', false);
+    }
     selected = id;
     get('status').textContent = '';
     render();
@@ -621,20 +636,24 @@
     try{
       try{
         if(!city.isOpen(game,'door')){
-          city.act(game,'door','door-open');
+          actWithFurnitureAudio('door','door-open');
           show('打開房門……');
           await wait(380);
         }
         show('走出房間……');
         await wait(80);
-        city.act(game,'door','door-close');
+        actWithFurnitureAudio('door','door-close');
         show('隨手關上房門……');
         await wait(380);
       }catch(error){
         console.warn('Door animation interrupted; completing travel.',error);
       }
       if(game!==activeGame)return;
-      if(game.scene==='rental-room')result=city.act(game,'door','leave');
+      if(game.scene==='rental-room'){
+        const wardrobeWasOpen=city.isOpen(game,'wardrobe');
+        result=city.act(game,'door','leave');
+        if(result.ok&&wardrobeWasOpen&&!city.isOpen(game,'wardrobe'))void furnitureAudio?.play('wardrobe',false);
+      }
       if(result?.ok)selected=null;
     }catch(error){
       console.error('Room exit failed',error);
@@ -757,7 +776,7 @@
         if(key.startsWith('item:')){select('wardrobe-item:'+key.slice(5));return;}
         if(key.startsWith('curtain-')){void changeCurtain(key);return;}
         if(key==='leave'){void leaveThroughDoor();return;}
-        const result = city.act(game, selected, key);
+        const result = actWithFurnitureAudio(selected, key);
         get('status').textContent = result.ok
           ? result.message + (result.minutes ? '（' + result.minutes + '分鐘）' : '')
           : result.reason;
@@ -868,6 +887,7 @@
   };
   get('reset').onclick = () => {
     if(doorTransit||curtainAnimating)return;
+    furnitureAudio?.stopAll();
     if (!confirm(campaignMode?'重新開始城鎮旅程？目前城鎮存檔將備份，舊版森林存檔不受影響。':'重新開始城鎮開場試玩？')) return;
     const fresh=city.create();
     if(campaignMode){try{saveBlocked=!campaign.write(localStorage,fresh,{replace:true});}catch{saveBlocked=true;}if(saveBlocked)saveStatus.textContent='無法儲存，重新開始僅套用於此頁。';}
