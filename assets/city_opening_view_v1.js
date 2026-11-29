@@ -221,6 +221,12 @@
       hit.setAttribute('aria-hidden','true');
       hit.addEventListener('click',event=>{event.stopPropagation();select('desk-lamp');});
       element.append(hit);
+      const drawer=document.createElement('span');drawer.className='desk-drawer-motion';drawer.setAttribute('aria-hidden','true');
+      const cavity=document.createElement('span');cavity.className='desk-drawer-cavity';
+      const box=document.createElement('span');box.className='desk-drawer-box';
+      const face=document.createElement('span');face.className='desk-drawer-face';face.style.backgroundImage='url("'+catalog.desk+'")';
+      drawer.append(cavity,box,face);element.append(drawer);
+      const drawerHit=document.createElement('span');drawerHit.className='desk-drawer-hit';drawerHit.title='書桌抽屜';drawerHit.addEventListener('click',event=>{event.stopPropagation();select('desk-drawer');});element.append(drawerHit);
     }
     if (item.id === 'wardrobe') {
       const open = document.createElement('span');
@@ -471,6 +477,7 @@
       }
       if(item.id==='desk'){
         element.dataset.deskLamp=city.isOpen(game,'desk-lamp')?'on':'off';
+        element.dataset.drawerOpen=String(city.isOpen(game,'desk-drawer'));
         element.setAttribute('aria-pressed',String(selected==='desk'||selected==='desk-lamp'));
       }
       if (item.id === 'window') updateCurtainState(element, city.curtainState(game));
@@ -1474,6 +1481,7 @@
         try{
           for(const node of document.elementsFromPoint(x,y)){
             if(node.closest('.desk-lamp-hit'))return 'desk-lamp';
+            if(node.closest('.desk-drawer-hit'))return 'desk-drawer';
             const stored=node.closest('[data-stored-item]');
             if(stored&&!stored.hidden)return 'wardrobe-item:'+stored.dataset.storedItem;
             const item=node.closest('button.furniture');
