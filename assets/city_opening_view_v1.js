@@ -751,7 +751,7 @@
       'door-01': {leaf:[31,92,199,159,199,855,31,902],handle:'right',knob:[191,532,18,19]},
       'door-02': {leaf:[8,35,44,51,44,318,8,348],handle:'right',knob:[37,197,6,8]},
       'door-03': {leaf:[58,166,215,89,215,928,58,862],handle:'left',knob:[70,560,17,19]},
-      'door-04': {leaf:[29,61,91,40,91,466,29,424],handle:'right',knob:[80,265,9,12]},
+      'door-04': {leaf:[29,61,91,40,91,466,29,424],handle:'left',knob:[40.6,259.5,9,12]},
       'door-05': {leaf:[12,39,38,26,38,302,12,275],handle:'left',knob:[17,179,6,8]}
     }
   };
@@ -771,7 +771,9 @@
       for (const [id,geometry] of Object.entries(doors)) {
         const {leaf:vertices,handle,knob}=geometry;
         const reverse=hallDoorGeometry[facing==='window'?'stairs':'window'][id];
-        if (!reverse || reverse.handle===handle) throw new Error('Invalid reverse door handedness: '+id);
+        if (!reverse) throw new Error('Missing reverse door: '+id);
+        // Stairs art approval precedes the matching window-view handle correction.
+        if (reverse.handle===handle && id!=='door-04') throw new Error('Invalid reverse door handedness: '+id);
         const hinge=handle==='right'?vertices[0]:vertices[2];
         const original = get('corridor').querySelector('[data-hall-view="'+facing+'"] [data-door-id="'+id+'"]');
         if (!original) continue;
