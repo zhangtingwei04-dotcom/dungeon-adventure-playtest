@@ -528,7 +528,20 @@
     const hall=get('corridor');
     hall.dataset.lamp=portal.lampOn?'on':'off';
     hall.dataset.facing=corridorTrial?corridorFacing:parentPreview?.corridorFacing==='stairs'?'stairs':'window';
-    hall.style.setProperty('--corridor-brightness',String(.28+portal.strength*.86));
+    // Use actual SVG channel transfer rather than CSS brightness on nested
+    // SVG images. Keep room emission and lit fixtures outside ambient darkness.
+    const ambient=Math.min(1.12,.18+portal.strength*.96);
+    const lampBrightness=portal.lampOn?1:Math.max(.18,ambient*.85);
+    hall.dataset.ambientBrightness=ambient.toFixed(3);
+    hall.dataset.fixtureBrightness=lampBrightness.toFixed(3);
+    hall.style.setProperty('--corridor-brightness',String(ambient));
+    for(const [id,value] of [['hall-ambient-filter',ambient],['hall-fixture-filter',lampBrightness]]){
+      for(const channel of hall.querySelectorAll('#'+id+' feComponentTransfer > *')){
+        channel.setAttribute('slope',value.toFixed(3));
+      }
+    }
+    for(const glow of hall.querySelectorAll('.hall-lamp-glow'))glow.style.opacity=portal.lampOn?'1':'0';
+    for(const glass of hall.querySelectorAll('.corridor-lantern-unlit'))glass.style.opacity=portal.lampOn?'0':'1';
     hall.style.setProperty('--corridor-window-shade',String(Math.min(.9,1-portal.natural/.48)));
     get('corridorLightingStatus').textContent=(portal.lampOn?'走廊壁燈亮著':'走廊壁燈熄滅')+'・'+(portal.natural>.12?'有自然光':'自然光微弱');
   }
@@ -797,7 +810,7 @@
         // untouched; only the revealed opening is black.
         reveal.append(svg('ellipse',{...knobShape,fill:'#000'}),
           svg('polygon',{points,fill:'#000'}));
-        const leaf=svg('g',{class:'hall-door-leaf-art'});
+        const leaf=svg('g',{class:'hall-door-leaf-art',filter:'url(#hall-ambient-filter)'});
         // Reuse the same clipped sprite in narrow vertical strips. This allows
         // the free edge to change height while the hinge stays exactly fixed.
         const sourceId=clipId+'-art';
@@ -1210,10 +1223,9 @@
       g.clearRect(0, 0, width, height);
       g.save();
       try {
-        const hallFilter = getComputedStyle(hall).filter;
         for (const [layer, image] of layers) {
-          const layerFilter = getComputedStyle(layer).filter;
-          g.filter = [hallFilter, layerFilter].filter(value => value && value !== 'none').join(' ') || 'none';
+          const brightness=layer.classList.contains('corridor-lantern')?hall.dataset.fixtureBrightness:hall.dataset.ambientBrightness;
+          g.filter='brightness('+(brightness||'.65')+')';
           const inner=group.firstElementChild, base=inner.getCTM(), current=layer.getCTM();
           if(!base||!current)continue;
           const m=base.inverse().multiply(current);
