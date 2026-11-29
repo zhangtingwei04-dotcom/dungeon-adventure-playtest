@@ -512,7 +512,7 @@
     // Provisional public-hall schedule; the preview never changes world time.
     const hour=((minute%1440+1440)%1440)/60;
     const lampOn=corridorPreview.value==='on'||(corridorPreview.value==='auto'&&(hour>=18||hour<6));
-    const result=lighting.adjacent({exterior:light,naturalReach:.48,lamps:[{on:lampOn,strength:.52,color:[244,185,112]}]});
+    const result=lighting.adjacent({exterior:light,naturalReach:.48,lamps:[{on:lampOn,strength:.66,color:[244,185,112]}]});
     return {...result,lampOn};
   }
   function renderDoorAmbient(portal) {
@@ -797,7 +797,7 @@
         // untouched; only the revealed opening is black.
         reveal.append(svg('ellipse',{...knobShape,fill:'#000'}),
           svg('polygon',{points,fill:'#000'}));
-        const leaf=svg('g');
+        const leaf=svg('g',{class:'hall-door-leaf-art'});
         // Reuse the same clipped sprite in narrow vertical strips. This allows
         // the free edge to change height while the hinge stays exactly fixed.
         const sourceId=clipId+'-art';
@@ -831,12 +831,12 @@
           const bottomA=bl,bottomB=br;
           // A bounded floor footprint projects toward the centre of the hall.
           const side=x<836?1:-1;
-          const reach=Math.min(155,Math.max(18,Math.abs(br[0]-bl[0])*.85));
+          const reach=Math.min(205,Math.max(50,Math.abs(br[0]-bl[0])*1.25));
           const farA=[bottomA[0]+side*reach,Math.min(939-y,bottomA[1]+reach*.24)];
           const farB=[bottomB[0]+side*reach,Math.min(939-y,bottomB[1]+reach*.39)];
           const poly=p=>p.map(q=>q.join(',')).join(' ');
           const grad=svg('linearGradient',{id:gid,x1:side===1?'0%':'100%',x2:side===1?'100%':'0%',y1:'0%',y2:'0%'});
-          const nearStop=svg('stop',{offset:'0%','stop-opacity':'.75'});
+          const nearStop=svg('stop',{offset:'0%','stop-opacity':'.9'});
           const farStop=svg('stop',{offset:'100%','stop-opacity':'0'});
           grad.append(nearStop,farStop);
           const spill=svg('polygon',{points:poly([bottomA,bottomB,farB,farA]),fill:'url(#'+gid+')',opacity:0});
@@ -856,7 +856,7 @@
     const p=lighting.doorwayEmission({source:hallRoomLight,receiver:hallReceiverLight,opening:layer.progress});
     const {spill,seam,nearStop,farStop,interior}=layer.emission;
     const rgb='rgb('+p.color.map(Math.round).join(',')+')';
-    const cavity=p.color.map(c=>Math.round(c*p.interior*.54));
+    const cavity=p.color.map(c=>Math.round(c*p.interior*.78));
     interior.setAttribute('fill','rgb('+cavity.join(',')+')');
     seam.setAttribute('stroke',rgb);
     seam.setAttribute('opacity',String(p.seam));
