@@ -2,7 +2,7 @@
 (function(root){'use strict';root.DungeonCityOpeningV1=(function cityCore(clock,events,time){
  const slots=Object.freeze({chest:"starter_tunic",legs:"starter_trousers",feet:"starter_boots"});
  const outfits=Object.freeze({daily:slots,academy:Object.freeze({chest:"academy_uniform",legs:"academy_trousers",feet:"academy_boots"})});
- const timed=root.DungeonTimedTasksV1;
+ const timed=root.DungeonTimedTasksV1,life=root.DungeonLifeActionsV1;
  const reportConfig=Object.freeze({day:1,deadline:660,windows:[
  {start:0,end:540,state:'early',accept:false},{start:540,end:660,state:'on-time',accept:true},{start:660,end:720,state:'late',accept:true},{start:720,end:780,state:'break',accept:false},{start:780,end:1020,state:'late',accept:true},{start:1020,end:1440,state:'closed',accept:false}
  ],messages:{early:'尚未開始受理，請於09:00後再來。', 'on-time':'目前為正常報到時段。',late:'已超過指定時段，可補辦報到。',break:'目前為午休時間，13:00恢復受理。',closed:'事務所已關閉，請隔日09:00後再來。'}});
@@ -73,7 +73,7 @@
   if(worn.length){const moved=moveItems(a,worn.map(item=>({id:item.id,to:storage.home(item)})),{visual});if(!moved.ok)return moved;}
   a.flags.sleepOutfitV1=record.map(item=>item.id);
   const placed=[];for(const bag of carriedBags(a)){const result=moveBag(a,bag.id,bedBag(a)?'sleep':'bed',{sleep:true});if(result.ok)placed.push(bag.id);}
-  a.flags.sleepBagsV1=[...new Set([...sleepBagsPending(a).map(b=>b.id),...placed])];closeStorage(a);
+  a.flags.sleepBagsV1=[...new Set([...sleepBagsPending(a).map(b=>b.id),...placed])];closeStorage(a);life.beforeSleep(a);
   return {ok:true,count:worn.length+placed.length};
  }
  // Visual plans never advance time, emit events, or mutate the live actor.
@@ -104,7 +104,7 @@
   {id:"stairs",name:"下樓樓梯",side:"right",order:0,access:"existing",scene:"rental-street"}
  ].map(Object.freeze));
  const actions=Object.freeze({bed:[["rest","稍作休息"]],wardrobe:[["dress","換上日常衣物"],["dress-academy","換上軍校制服"],["undress","換回室內衣著"]],desk:[["read","閱讀校方通知"]],window:[["look","望向街道"]],mirror:[["mirror","整理儀容"]],door:[["leave","走出房間"]],return:[["return","返回出租屋"]]});
- function create(){const equipmentV1={head:null,chest:null,main:null,legs:null,feet:null,neck:null,outer:null,offhand:null,hands:null,bag:null,owned:wardrobeItems.map(item=>item.id),starterOutfitV2:true};const a={seed:20261129,scene:"rental-room",worldMinutes:420,seen:[],notes:[],items:[],flags:{furnitureOpen:{lamp:true,window:true,"desk-lamp":true}},travelLog:[],equipmentV1,storageV1:storage.create(wardrobeItems),reportV1:{notice:"desk",completed:null}};ensureLocks(a);events.appendTravel(a,"daily","在出租屋醒來。","今天該看看校方寄來的報到通知。",0);return a}
+ function create(){const equipmentV1={head:null,chest:null,main:null,legs:null,feet:null,neck:null,outer:null,offhand:null,hands:null,bag:null,owned:wardrobeItems.map(item=>item.id),starterOutfitV2:true};const a={seed:20261129,scene:"rental-room",worldMinutes:420,seen:[],notes:[],items:[],flags:{furnitureOpen:{lamp:true,window:true,"desk-lamp":true}},travelLog:[],equipmentV1,storageV1:storage.create(wardrobeItems),reportV1:{notice:"desk",completed:null}};ensureLocks(a);life.ensure(a);events.appendTravel(a,"daily","在出租屋醒來。","今天該看看校方寄來的報到通知。",0);return a}
  const outfitWorn=(a,outfit)=>Object.entries(outfit).every(([slot,id])=>a.equipmentV1[slot]===id);
  const ready=a=>["chest","legs","feet"].every(slot=>wardrobeItems.some(item=>item.slot===slot&&item.id===a.equipmentV1[slot]));
  const containers=Object.freeze({
@@ -314,7 +314,7 @@
   if(key==="sleep"){
    const prepared=prepareSleep(a);if(!prepared.ok)return prepared;
    const minutes=480;clock.advance(a,minutes,{reason:'city-opening:sleep',fromScene:a.scene,toScene:a.scene});
-   let message='睡了八個小時，醒了過來。';
+   life.afterWake(a);let message='睡了八個小時，醒了過來。';
    if(autoDressOnWake(a)&&hasSleepPending(a)){const restored=restoreSleepOutfit(a);message+=' '+(restored.ok?restored.message:restored.reason);}
    else if(hasSleepPending(a))message+=' 睡前衣物及旅行袋已妥善放置，可稍後取回。';
    events.appendTravel(a,'daily',message,'');return {ok:true,message,minutes};
@@ -372,5 +372,5 @@
   }
   return {plan,step,finish};
  }
- return Object.freeze({version:"1.5.3",sleepVisualPreparation,sleepVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
-})(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.5.3',requires:['engine.time','engine.events'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);
+ return Object.freeze({version:"1.6.0",sleepVisualPreparation,sleepVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
+})(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.6.0',requires:['engine.time','engine.events','character.life-actions'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);
