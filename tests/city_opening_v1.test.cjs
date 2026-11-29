@@ -70,6 +70,16 @@ act(homeActor,'window','curtain-half');act(homeActor,'door','leave');act(homeAct
 ck(c.curtainState(homeActor)==='half'&&c.isOpen(homeActor,'lamp')&&save.valid(homeActor),'disabled home routines preserve manual state');
 homeActor.flags.autoReturnLights='false';ck(!save.valid(homeActor),'home routine preference type validated');
 const boundary=c.create();boundary.worldMinutes=1078;life.beforeLeave(boundary);boundary.worldMinutes=1081;life.afterReturn(boundary);ck(c.isOpen(boundary,'lamp')&&c.curtainState(boundary)==='closed','arrival uses actual arrival time');
+// Flexible sleep and bed state preserve legacy defaults.
+const bedActor=c.create();bedActor.flags.autoMakeBed=false;
+const bedStart=bedActor.worldMinutes;const bedResult=c.act(bedActor,'bed','sleep',{sleepMinutes:90});
+ck(bedResult.ok&&bedActor.worldMinutes===bedStart+90&&!life.bedMade(bedActor),'90 minute sleep leaves bed unmade');
+ck(choices(bedActor,'bed').includes('make-bed')&&save.valid(bedActor),'unmade bed persists');
+act(bedActor,'bed','make-bed');ck(life.bedMade(bedActor)&&!choices(bedActor,'bed').includes('make-bed'),'make bed once');
+const beforeBad=JSON.stringify(bedActor);ck(!c.act(bedActor,'bed','sleep',{sleepMinutes:0}).ok&&JSON.stringify(bedActor)===beforeBad,'invalid duration no mutation');
+bedActor.flags.autoMakeBed=true;c.act(bedActor,'bed','sleep',{sleepMinutes:120});ck(life.bedMade(bedActor),'automatic make bed');
+bedActor.worldMinutes=1380;ck(life.until(bedActor,360)===420&&life.until(bedActor,1390)===null,'next day target and minimum duration');
+bedActor.flags.bedMadeV1='false';ck(!save.valid(bedActor),'bed state validation');
 // Sleep curtains: default-on, optional, night and daylight behavior, old saves.
 const curtainActor=c.create();
 ck(life.preference(curtainActor,'autoSleepCurtains'),'sleep curtains default on');

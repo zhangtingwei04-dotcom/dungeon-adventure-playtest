@@ -1,7 +1,7 @@
 /* Shared daily-life rules. The world clock is the sole time authority. */
 (function(root){'use strict';
  const defaults=Object.freeze({vitality:100,cleanliness:100,lastSleep:null});
- const settings=Object.freeze({autoSleepLights:true,autoSleepCurtains:true,autoWakeCurtains:true,autoDressOnWake:true,autoLeaveLights:true,autoLeaveCurtains:true,autoReturnCurtains:true,autoReturnLights:true});
+ const settings=Object.freeze({autoSleepLights:true,autoSleepCurtains:true,autoWakeCurtains:true,autoDressOnWake:true,autoMakeBed:true,autoLeaveLights:true,autoLeaveCurtains:true,autoReturnCurtains:true,autoReturnLights:true});
  const routines=Object.freeze({
   sleep:Object.freeze({minutes:480,rate:12.5,reason:'city-opening:sleep'}),
   rest:Object.freeze({minutes:15,rate:16,reason:'city-opening:rest'}),
@@ -20,8 +20,12 @@
   v.vitality=clamp(v.vitality+e.minutes/60*rate);
   if(reason===routines.sleep.reason)v.lastSleep=e.to;
  }
- function beforeSleep(a){if(preference(a,'autoSleepCurtains')){a.flags.curtainState='closed';(a.flags.furnitureOpen??={}).window=false;}if(preference(a,'autoSleepLights')){(a.flags.furnitureOpen??={}).lamp=false;a.flags.furnitureOpen['desk-lamp']=false;}}
- function afterWake(a){const m=a.worldMinutes%1440;if(preference(a,'autoWakeCurtains')&&m>=360&&m<1080){a.flags.curtainState='open';(a.flags.furnitureOpen??={}).window=true;}}
+ const validSleepMinutes=n=>Number.isSafeInteger(n)&&n>=30&&n<=1440;
+ function until(a,target){if(!Number.isSafeInteger(target)||target<0||target>=1440)return null;const diff=(target-a.worldMinutes%1440+1440)%1440||1440;return validSleepMinutes(diff)?diff:null;}
+ const bedMade=a=>a.flags?.bedMadeV1!==false;
+ function makeBed(a){a.flags.bedMadeV1=true;}
+ function beforeSleep(a){a.flags.bedMadeV1=false;if(preference(a,'autoSleepCurtains')){a.flags.curtainState='closed';(a.flags.furnitureOpen??={}).window=false;}if(preference(a,'autoSleepLights')){(a.flags.furnitureOpen??={}).lamp=false;a.flags.furnitureOpen['desk-lamp']=false;}}
+ function afterWake(a){if(preference(a,'autoMakeBed'))makeBed(a);const m=a.worldMinutes%1440;if(preference(a,'autoWakeCurtains')&&m>=360&&m<1080){a.flags.curtainState='open';(a.flags.furnitureOpen??={}).window=true;}}
  function beforeLeave(a){
   const furniture=a.flags.furnitureOpen??={};
   if(preference(a,'autoLeaveCurtains')){a.flags.curtainState='closed';furniture.window=false;}
@@ -35,15 +39,16 @@
  // Scene adapters own availability, clothing, bags, and furniture. The routine owns order and time.
  function createRoutine({clock,canAct=()=>true,prepare=()=>({ok:true}),wake=()=>{},pending=()=>false,restore=()=>({ok:true,count:0}),record=()=>{}}){
   const busy=new WeakSet();
-  function run(a,kind){
+  function run(a,kind,{sleepMinutes=routines.sleep.minutes}={}){
    if(!Object.hasOwn(routines,kind)||!canAct(a,kind)||busy.has(a))return {ok:false,reason:'目前無法進行此生活行動。'};
+   if(kind==='sleep'&&!validSleepMinutes(sleepMinutes))return {ok:false,reason:'睡眠時間須介於30分鐘至24小時。'};
    const def=routines[kind];busy.add(a);
    try{
-    let minutes=def.minutes,message='';
+    let minutes=kind==='sleep'?sleepMinutes:def.minutes,message='';
     if(kind==='sleep'){
      const result=prepare(a);if(!result.ok)return result;
      clock.advance(a,minutes,{reason:def.reason,fromScene:a.scene,toScene:a.scene});
-     wake(a);message='睡了八個小時，醒了過來。';
+     wake(a);message=minutes===480?'睡了八個小時，醒了過來。':'睡了'+(Math.floor(minutes/60)?Math.floor(minutes/60)+'小時':'')+(minutes%60?minutes%60+'分鐘':'')+'，醒了過來。';
      if(pending(a)){
       if(preference(a,'autoDressOnWake')){const result=restore(a);message+=' '+(result.ok?result.message:result.reason);}
       else message+=' 睡前衣物及旅行袋已妥善放置，可稍後取回。';
@@ -63,7 +68,7 @@
  }
  // Future washroom or inn adapters can explicitly call this after a successful hygiene action.
  function clean(a,amount=100){if(!Number.isFinite(amount)||amount<0)return false;const v=ensure(a);v.cleanliness=clamp(v.cleanliness+amount);return true;}
- root.DungeonLifeActionsV1=Object.freeze({version:'1.3.0',defaults,settings,routines,createRoutine,valid,ensure,preference,snapshot,timeUpdate,beforeSleep,afterWake,beforeLeave,afterReturn,clean});
- root.DungeonEngineV1.register({id:'character.life-actions',version:'1.3.0',requires:['engine.time']});
+ root.DungeonLifeActionsV1=Object.freeze({version:'1.4.0',defaults,settings,routines,createRoutine,valid,ensure,preference,snapshot,timeUpdate,validSleepMinutes,until,bedMade,makeBed,beforeSleep,afterWake,beforeLeave,afterReturn,clean});
+ root.DungeonEngineV1.register({id:'character.life-actions',version:'1.4.0',requires:['engine.time']});
  root.DungeonEngineV1.onTime('character.life-actions',timeUpdate);
 })(window);
