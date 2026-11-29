@@ -8,8 +8,9 @@ window.DungeonInteriorFurnitureV1 = Object.freeze({
   desk: 'assets/interiors/furniture/desk-without-chair-v1.svg',
   chair: 'assets/interiors/furniture/chair-straight-painted-v4.svg',
   window: 'assets/interiors/rental-room/reference/window.webp',
+  mirror: 'assets/interiors/furniture/mirror-wall-fit-v2.svg',
   ...Object.fromEntries(
-    ['mirror', 'door', 'rug', 'lamp', 'shelves', 'left-shelf', 'wall-map', 'right-wall-map'].map(id => [
+    ['door', 'rug', 'lamp', 'shelves', 'left-shelf', 'wall-map', 'right-wall-map'].map(id => [
       id, 'assets/interiors/rental-room/reference/' + id + '.webp'
     ])
   )
