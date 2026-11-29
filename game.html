@@ -4336,18 +4336,22 @@ html.stage-locked #app[data-city-native=true] #placeActionPanel #placePrimaryAct
 @media(prefers-reduced-motion:reduce){#app[data-city-native=true] .city-action-row{transition:none!important}}
 </style><style>
 /* Compact illustrated object dossier; only selected rental-room objects. */
-#app[data-city-native=true] #placeDrawerList .city-object-panel{padding:2px 1px 4px;gap:8px}
-#app[data-city-native=true] #placeDrawerList .city-object-card-head{display:flex;align-items:center;gap:10px;min-width:0;padding:3px 1px 8px;border-bottom:1px solid #a48c5e65}
-#app[data-city-native=true] #placeDrawerList .city-object-art{width:76px;height:79px;flex:0 0 76px;display:grid;place-items:center;padding:5px;box-sizing:border-box;border:1px solid #9b85594f;border-radius:5px;background:radial-gradient(ellipse at 50% 55%,#36504488,#112b2588);overflow:hidden}
+#app[data-city-native=true] #placeDrawerList .city-object-panel{padding:2px 1px 4px;gap:5px}
+#app[data-city-native=true] #placeDrawerList .city-object-card-head{display:flex;align-items:center;gap:8px;min-width:0;padding:1px 1px 5px;border-bottom:1px solid #a48c5e65}
+#app[data-city-native=true] #placeDrawerList .city-object-art{width:66px;height:70px;flex:0 0 66px;display:grid;place-items:center;padding:5px;box-sizing:border-box;border:1px solid #9b85594f;border-radius:5px;background:radial-gradient(ellipse at 50% 55%,#36504488,#112b2588);overflow:hidden}
 #app[data-city-native=true] #placeDrawerList .city-object-art img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 2px #071e1999)}
-#app[data-city-native=true] #placeDrawerList .city-object-card-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+#app[data-city-native=true] #placeDrawerList .city-object-card-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 #app[data-city-native=true] #placeDrawerList .city-object-title-row{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
-#app[data-city-native=true] #placeDrawerList .city-object-quick-claim{flex:none;align-self:center;white-space:nowrap;min-height:30px;padding:4px 8px;border:1px solid #b9a275;border-radius:5px;background:linear-gradient(#345747,#203b30);color:#f4dfb2;font-size:var(--city-text-state,12px);font-weight:600;line-height:1.25;touch-action:manipulation}
+#app[data-city-native=true] #placeDrawerList button.city-object-quick-claim{box-sizing:border-box;flex:0 0 auto;align-self:center;width:auto!important;min-width:0!important;max-width:none!important;white-space:nowrap;min-height:34px!important;padding:5px 8px!important;border:1px solid #b9a275;border-radius:5px;background:linear-gradient(#345747,#203b30);color:#f4dfb2;font-size:16px!important;font-weight:600;line-height:1.2;text-align:center!important;touch-action:manipulation}
+#app[data-city-native=true] #placeDrawerList button.city-object-quick-claim:active{background:#46624c;box-shadow:inset 0 1px 3px #10291d}
+#app[data-city-native=true] #placeDrawerList .city-object-meta-row{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px}
+#app[data-city-native=true] #placeDrawerList .city-object-capacity{font-size:14px;color:#c4d0bb;font-variant-numeric:tabular-nums;white-space:nowrap}
+#app[data-city-native=true] #placeDrawerList .city-object-capacity[data-full=true]{color:#f0c482}
 #app[data-city-native=true] #placeDrawerList .city-object-quick-claim:disabled{opacity:.65}
 #app[data-city-native=true] #placeDrawerList .city-object-card-name{font-size:16px;line-height:1.2;font-weight:600;color:#eed8ad;overflow-wrap:anywhere}
 #app[data-city-native=true] #placeDrawerList .city-object-state{font-size:12px;line-height:1.25;color:#d0ba8e}
 #app[data-city-native=true] #placeDrawerList .city-object-card-info .city-object-description{font-size:14px;line-height:1.45;margin:0;color:#c2cebd;white-space:pre-line}
-#app[data-city-native=true] #placeDrawerList .city-object-actions{display:flex;flex-direction:column;gap:6px}
+#app[data-city-native=true] #placeDrawerList .city-object-actions{display:flex;flex-direction:column;gap:4px}
 #app[data-city-native=true] #placeDrawerList .city-object-actions-heading{font-size:12px;letter-spacing:.06em;color:#b9a47c;margin-bottom:1px}
 #app[data-city-native=true] #placeDrawerList .city-object-actions .city-action-row .action-title{font-size:15px}
 #app[data-city-native=true] #placeDrawerList .city-object-panel button.city-action-return{justify-content:center!important;gap:6px!important;min-height:31px!important;padding:4px 6px!important}
@@ -7553,8 +7557,10 @@ function renderCityObjectPanel(out){
   quick.onclick=()=>guardedAction(()=>void cityStorageQuickClaim(id,quick));titleRow.append(quick);
  }
  info.append(titleRow);
- if(card.status){const status=document.createElement('span');status.className='city-object-state';status.textContent=card.status;info.append(status);}
- if(['desk','wardrobe','chest','bed'].includes(id)||cityCore.isDrawer(id)||cityCore.isWardrobeInteraction(id)){const cap=cityCore.carryStatus(s),status=document.createElement('span');status.className='city-object-state';status.textContent='隨身空間 '+cap.used+'/'+cap.limit+' 格';info.append(status);}
+ const metaRow=document.createElement('div');metaRow.className='city-object-meta-row';
+ if(card.status){const status=document.createElement('span');status.className='city-object-state';status.textContent=card.status;metaRow.append(status);}
+ if(['desk','wardrobe','chest','bed'].includes(id)||cityCore.isDrawer(id)||cityCore.isWardrobeInteraction(id)){const cap=cityCore.carryStatus(s),status=document.createElement('span');status.className='city-object-capacity';status.dataset.full=String(!cap.free);status.textContent='空間 '+cap.used+'/'+cap.limit;status.setAttribute('aria-label','隨身空間 '+cap.used+'/'+cap.limit+' 格');metaRow.append(status);}
+ if(metaRow.childElementCount)info.append(metaRow);
  if(card.description){const description=document.createElement('p');description.className='city-object-description';description.textContent=card.description;info.append(description);}
  head.append(info);list.append(head);
  if(selected.feedback&&selected.feedback!==view.text){const feedback=document.createElement('p');feedback.className='city-object-feedback';feedback.textContent=selected.feedback;feedback.setAttribute('role','status');list.append(feedback);}
