@@ -1,6 +1,25 @@
 /* Shared interaction services: domain rules remain in their scene adapters. */
 (function(root){'use strict';
  const freeze=Object.freeze;
+ // A read-only catalog of item types. Actor state and instance IDs remain in scene adapters.
+ const categories=freeze(['clothing','supply','bag','quest','key','material','consumable','weapon','relic']);
+ function createCatalog(definitions){
+  const index=new Map();
+  for(const source of definitions){
+   if(!source||typeof source.id!=='string'||!source.id.trim()||typeof source.name!=='string'||!source.name.trim()||!categories.includes(source.category)||index.has(source.id))throw Error('Invalid or duplicate item definition: '+source?.id);
+   if(source.category==='bag'&&(!Number.isSafeInteger(source.capacity)||source.capacity<1))throw Error('Invalid bag capacity: '+source.id);
+   index.set(source.id,freeze({...source}));
+  }
+  const all=freeze([...index.values()]);
+  const get=id=>index.get(id)||null;
+  const list=category=>category===undefined?all:freeze(all.filter(item=>item.category===category));
+  function project(id,state={}){
+   const item=get(id);if(!item)return null;
+   return {...state,id,name:item.name,kind:item.category,protected:state.protected??!!item.protected};
+  }
+  return freeze({get,list,project});
+ }
+ root.DungeonItemCatalogV1=freeze({version:'1.0.0',categories,create:createCatalog});
  // Container projections are read-only; callers own item identity and persistence.
  function createContainers({items,home,carried,capacity,accepts}){
   const contents=(actor,id)=>items(actor).filter(item=>home(actor,item)===id&&!carried(actor,item));
@@ -51,5 +70,5 @@
   return {visible,exit};
  }
  root.DungeonActionButtonsV1=freeze({version:'1.0.0',transferButtons,panelActions});
- for(const id of ['items.containers','scene.object-interaction','scene.action-flow','scene.animation-flow','ui.action-buttons'])root.DungeonEngineV1.register({id,version:'1.0.0',requires:['engine.registry']});
+ for(const id of ['items.catalog','items.containers','scene.object-interaction','scene.action-flow','scene.animation-flow','ui.action-buttons'])root.DungeonEngineV1.register({id,version:'1.0.0',requires:['engine.registry']});
 })(window);
