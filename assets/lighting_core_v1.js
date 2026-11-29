@@ -101,7 +101,7 @@ function sample({exterior,curtain='open',lamp=false,deskLamp=false,windowX=.475,
  const sources=[
   {id:'window',kind:kinds.natural,x:windowX,y:.47,rx:.40,ry:.67,strength:natural*.77,color:exterior.color},
   {id:'ceiling',kind:kinds.artificial,x:lampX,y:lampY+.19,rx:.62-night*.06,ry:.83-night*.055,strength:lamp?.98:0,color:[255,204,133]},
-  {id:'desk',kind:kinds.artificial,x:deskX,y:deskY,rx:.205,ry:.34,strength:deskLamp?.95:0,color:[255,190,108]},
+  {id:'desk',kind:kinds.artificial,x:deskX,y:deskY+.025,rx:.16,ry:.265,strength:deskLamp?(.90-daylight*.15):0,color:[255,190,108]},
   {id:'adjacent-door',kind:kinds.artificial,x:doorX,y:doorY,rx:.12,ry:.36,strength:doorOpen&&portal?(.42*clamp((portal.natural??0)+(portal.artificial??0))+.58*doorwayEmission({source:portal,receiver,opening:1}).spill/.72)*.95:0,color:portal?.color??[55,48,43]}
  ];
  return {base,natural,transmission:t,beam:clamp(daylight*t*.18),beamWidth:curtain==='closed'?.12:curtain==='half'?.52:1,beamColor:exterior.color,sources,portalProjection:portalProjection({portal,open:doorOpen,bounds:doorBounds??undefined,receiver})};
@@ -135,5 +135,5 @@ function paint(canvas,state){
  }
  paintPortal(ctx,w,h,state.portalProjection,'tint');
 }
-root.DungeonLightingV1=Object.freeze({version:'1.3.7',kinds,transmission,adjacent,windowDaylight,roomEmission,doorwayEmission,doorwayCavity,portalProjection,sample,interpolate,paint});
+root.DungeonLightingV1=Object.freeze({version:'1.3.8',kinds,transmission,adjacent,windowDaylight,roomEmission,doorwayEmission,doorwayCavity,portalProjection,sample,interpolate,paint});
 })(window);
