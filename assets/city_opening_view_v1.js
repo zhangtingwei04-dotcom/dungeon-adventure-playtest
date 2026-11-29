@@ -732,6 +732,97 @@
     }
   }
 
+
+  // Independent corridor art trial. One physical ID is shared by both views.
+  // The original art stays fixed: only a clipped leaf moves over its doorway.
+  const hallDoorGeometry = {
+    window: {
+      'door-05': [[81,105,237,184,237,853,81,936],81],
+      'door-04': [[31,53,86,76,86,437,31,488],86],
+      'door-03': [[10,24,49,36,49,291,10,320],10],
+      'door-02': [[47,185,213,92,213,936,47,857],213],
+      'door-01': [[11,43,53,30,53,340,11,299],53]
+    },
+    stairs: {
+      'door-01': [[34,84,197,157,197,850,34,902],34],
+      'door-02': [[8,35,44,51,44,318,8,348],8],
+      'door-03': [[58,166,215,89,215,928,58,862],215],
+      'door-04': [[31,62,91,40,91,466,31,424],31],
+      'door-05': [[12,39,38,26,38,302,12,275],38]
+    }
+  };
+  const hallDoorOpen = new Set();
+  const hallDoorLayers = new Map();
+  let hallDoorBusy = false;
+  let hallDoorSelected = null;
+  function prepareHallDoors() {
+    if (!corridorTrial || hallDoorLayers.size) return;
+    const ns = 'http://www.w3.org/2000/svg';
+    function svg(tag, attrs={}) {
+      const node = document.createElementNS(ns,tag);
+      for (const [key,value] of Object.entries(attrs)) node.setAttribute(key,String(value));
+      return node;
+    }
+    for (const [facing, doors] of Object.entries(hallDoorGeometry)) {
+      for (const [id,[vertices,hinge]] of Object.entries(doors)) {
+        const original = get('corridor').querySelector('[data-hall-view="'+facing+'"] [data-door-id="'+id+'"]');
+        if (!original) continue;
+        const x=Number(original.getAttribute('x')), y=Number(original.getAttribute('y'));
+        const points=vertices.filter((_,i)=>i%2===0).map((v,i)=>v+','+vertices[2*i+1]).join(' ');
+        const clipId='hall-leaf-'+facing+'-'+id;
+        const group=svg('g',{transform:'translate('+x+' '+y+')','pointer-events':'none','aria-hidden':'true',visibility:'hidden'});
+        const clip=svg('clipPath',{id:clipId,clipPathUnits:'userSpaceOnUse'});
+        clip.append(svg('polygon',{points}));
+        const reveal=svg('polygon',{points,fill:'#241b17',stroke:'#31231b','stroke-width':.7});
+        const leaf=svg('g');
+        const cropped=svg('g',{'clip-path':'url(#'+clipId+')'});
+        cropped.append(svg('image',{href:original.getAttribute('href'),x:0,y:0,width:original.getAttribute('width'),height:original.getAttribute('height')}));
+        leaf.append(cropped);
+        group.append(clip,reveal,leaf);
+        original.after(group);
+        if(!hallDoorLayers.has(id))hallDoorLayers.set(id,[]);
+        hallDoorLayers.get(id).push({group,leaf,hinge});
+      }
+    }
+  }
+  function poseHallDoor(id, progress) {
+    for(const {group,leaf,hinge} of hallDoorLayers.get(id)||[]) {
+      group.setAttribute('visibility',progress>0?'visible':'hidden');
+      const scale=1-.88*progress;
+      leaf.setAttribute('transform','translate('+hinge+' 0) scale('+scale+' 1) translate('+(-hinge)+' 0)');
+    }
+  }
+  async function toggleHallDoor(id) {
+    if(hallDoorBusy||game.scene!=='rental-corridor'||!corridorTrial)return;
+    prepareHallDoors();
+    if(!hallDoorLayers.has(id))return;
+    hallDoorBusy=true;
+    const wasOpen=hallDoorOpen.has(id), opening=!wasOpen;
+    if(opening)hallDoorOpen.add(id);else hallDoorOpen.delete(id);
+    hallDoorSelected=id;
+    get('status').textContent=opening?'正在打開門……':'正在關上門……';
+    render();
+    const duration=reduceMotion.matches?0:window.DungeonCityTransitionsV1.timing.door;
+    if(furnitureAudio)void furnitureAudio.play('door',opening);
+    try {
+      if(duration>0)await new Promise(resolve=>{
+        let start=null;
+        function frame(now){
+          if(start===null)start=now;
+          const t=Math.min(1,(now-start)/duration), eased=t*t*(3-2*t);
+          poseHallDoor(id,opening?eased:1-eased);
+          if(t<1)requestAnimationFrame(frame);else resolve();
+        }
+        requestAnimationFrame(frame);
+      });
+    } finally {
+      poseHallDoor(id,opening?1:0);
+      hallDoorBusy=false;
+      get('status').textContent=opening?'門已打開（素材預覽）。':'門已關上。';
+      render();
+    }
+  }
+
   let lastSceneView = null;
   function render() {
     if(!sceneOnly)weather.exposure(game,weather.isIndoor(game.scene));
@@ -788,17 +879,28 @@
 
     const view = city.interactionView(game, selected,{standalone:true});
     const choices = get('choices');
-    get('reset').disabled=doorTransit||curtainAnimating;
-    get('layoutQuick').disabled=doorTransit||curtainAnimating||observingWindow;
+    get('reset').disabled=doorTransit||curtainAnimating||hallDoorBusy;
+    get('layoutQuick').disabled=doorTransit||curtainAnimating||observingWindow||hallDoorBusy;
     choices.replaceChildren();
     if (corridor && corridorTrial) {
-      choices.append(button(corridorFacing === 'stairs' ? '轉向採光窗' : '轉向樓梯', () => {
+      prepareHallDoors();
+      const addTrialControl=(label,action)=>{
+        const control=button(label,action);control.disabled=hallDoorBusy;choices.append(control);return control;
+      };
+      addTrialControl(corridorFacing === 'stairs' ? '轉向採光窗' : '轉向樓梯', () => {
         corridorFacing = corridorFacing === 'stairs' ? 'window' : 'stairs';
         select(null);
         get('choices').firstElementChild?.focus({preventScroll:true});
-      }));
-      choices.append(button('返回房間', () => select('return')));
-      if (corridorFacing === 'stairs') choices.append(button('樓梯', () => select('stairs')));
+      });
+      addTrialControl('返回房間', () => {hallDoorSelected=null;select('return');});
+      if (corridorFacing === 'stairs') addTrialControl('樓梯', () => {hallDoorSelected=null;select('stairs');});
+      if(!view){
+        for(const id of Object.keys(hallDoorGeometry[corridorFacing])){
+          const open=hallDoorOpen.has(id);
+          const control=addTrialControl('門 '+id.slice(-2)+'・'+(open?'關上':'打開'),()=>void toggleHallDoor(id));
+          control.setAttribute('aria-pressed',String(open));
+        }
+      }
     }
     if(observingWindow){
       get('dialogTitle').textContent='窗外的城鎮';
@@ -817,7 +919,7 @@
       get('dialogTitle').textContent = room ? '出租屋' : corridor?'二樓公共走廊':'住宅區街道';
       get('dialogText').textContent = room
         ? '你記得自己是受軍校安排來到這座城鎮。今天先安頓生活。'
-        : corridor?'木造走廊通往其他房間及下樓的樓梯。':'街坊正開始一天的生活。';
+        : corridor?(corridorTrial&&hallDoorSelected?'門 '+hallDoorSelected.slice(-2)+'・'+(hallDoorOpen.has(hallDoorSelected)?'已打開':'已關上')+'。轉向後仍保留同一扇門的狀態。':'木造走廊通往其他房間及下樓的樓梯。'):'街坊正開始一天的生活。';
       return;
     }
 
@@ -945,12 +1047,14 @@
     saveLayout(true);
   };
   get('reset').onclick = () => {
-    if(doorTransit||curtainAnimating)return;
+    if(doorTransit||curtainAnimating||hallDoorBusy)return;
     furnitureAudio?.stopAll();
     if (!confirm(campaignMode?'重新開始城鎮旅程？目前城鎮存檔將備份，舊版森林存檔不受影響。':'重新開始城鎮開場試玩？')) return;
     const fresh=city.create();
     if(campaignMode){try{saveBlocked=!campaign.write(localStorage,fresh,{replace:true});}catch{saveBlocked=true;}if(saveBlocked)saveStatus.textContent='無法儲存，重新開始僅套用於此頁。';}
     game = fresh;
+    for(const id of hallDoorOpen)poseHallDoor(id,0);
+    hallDoorOpen.clear();hallDoorSelected=null;
     observingWindow=false;
     weatherPicker.value = 'auto';
     lightPreview.value='auto';
