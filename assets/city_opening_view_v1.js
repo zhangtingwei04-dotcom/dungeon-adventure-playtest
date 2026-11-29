@@ -928,8 +928,12 @@
     const colorRGB=p.color.map((c,i)=>Math.min(255,Math.round(c*tint[i])));
     const rgb='rgb('+colorRGB.join(',')+')';
     const cavityFactors=layer.facing==='window'?[.34,.88,.71]:[.29,.64,.44];
+    // A shared display ceiling matches the standard lit-room preview (.77).
+    // Additional real lamps can still increase floor spill; a lone desk lamp,
+    // daylight and an unlit room retain their actual lower emission.
+    const cavityIntensity=Math.min(.77,p.interior);
     for(const [i,factor] of cavityFactors.entries()){
-      const cavity=colorRGB.map(c=>Math.round(c*p.interior*factor));
+      const cavity=colorRGB.map(c=>Math.round(c*cavityIntensity*factor));
       const color='rgb('+cavity.join(',')+')';
       cavityStops[i].setAttribute('stop-color',color);
       cavityStops[i].style.stopColor=color;
