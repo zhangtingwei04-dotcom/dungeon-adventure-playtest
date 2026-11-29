@@ -65,6 +65,14 @@ window.DungeonSceneDialogueV1 = {
     sceneDialogueState.index++;renderSceneDialogue();
    }else if(!sceneDialogueState.choices.length){const purpose=sceneDialogueState.purpose;closeSceneDialogue();onComplete(purpose);}
   }
-  return {sceneDialogueState, openSceneDialogue, closeSceneDialogue, nextSceneDialogue};
+  // Blank-space taps may advance narration, but never choose a gameplay decision.
+  function advanceBlank(){
+   if(!sceneDialogueState.open)return false;
+   if(sceneDialogueState.index<sceneDialogueState.lines.length-1||!sceneDialogueState.choices.length){nextSceneDialogue();return true;}
+   const choices=sceneDialogueState.choices;
+   if(choices.length===1&&choices[0].tapToContinue===true){const choice=choices[0];closeSceneDialogue();choice.fn?.();return true;}
+   return false;
+  }
+  return {sceneDialogueState, openSceneDialogue, closeSceneDialogue, nextSceneDialogue, advanceBlank};
  }
 };
