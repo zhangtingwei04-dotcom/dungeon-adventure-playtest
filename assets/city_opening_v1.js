@@ -35,7 +35,7 @@
  }
  const wornNames=a=>equipment.worn(a).map(item=>item.name);
  // Sleep uses registered equipment IDs and their existing home locations.
- const autoDressOnWake=a=>a.flags?.autoDressOnWake!==false;
+ const autoDressOnWake=a=>life.preference(a,'autoDressOnWake');
  const sleepPending=a=>equipment.pending(a,a.flags?.sleepOutfitV1||[]);
  const sleepBagsPending=a=>(a.flags?.sleepBagsV1||[]).map(id=>bagById(a,id)).filter(b=>b&&['bed','sleep'].includes(b.location));
  const hasSleepPending=a=>sleepPending(a).length>0||sleepBagsPending(a).length>0;
@@ -56,6 +56,7 @@
   a.flags.sleepBagsV1=[...new Set([...sleepBagsPending(a).map(b=>b.id),...placed])];closeStorage(a);life.beforeSleep(a);
   return {ok:true,count:worn.length+placed.length};
  }
+ const routine=life.createRoutine({clock,canAct:a=>a.scene==='rental-room',prepare:prepareSleep,wake:life.afterWake,pending:hasSleepPending,restore:restoreSleepOutfit,record:(a,message)=>events.appendTravel(a,'daily',message,'')});
  // Visual plans never advance time, emit events, or mutate the live actor.
  const visualCopy=a=>JSON.parse(JSON.stringify({scene:a.scene,seed:a.seed,worldMinutes:a.worldMinutes,flags:a.flags,storageV1:a.storageV1,equipmentV1:a.equipmentV1,items:a.items}));
  function sleepVisualPreparation(a){const snapshot=visualCopy(a),result=prepareSleep(snapshot,{visual:true});return result.ok?snapshot:null;}
@@ -304,21 +305,8 @@
   if(["leave","downstairs","return"].includes(key)&&!route?.allowed)return {ok:false,reason:"目前無法通行，請確認衣著與門鎖。"};
   if(key==="read"&&a.flags.noticeRead)return {ok:true,message:"再次閱讀報到通知。",minutes:0};
   let minutes=time.cost("inspect"),message="",thought="",to=a.scene;
-  if(key==="sleep"){
-   const prepared=prepareSleep(a);if(!prepared.ok)return prepared;
-   const minutes=480;clock.advance(a,minutes,{reason:'city-opening:sleep',fromScene:a.scene,toScene:a.scene});
-   life.afterWake(a);let message='睡了八個小時，醒了過來。';
-   if(autoDressOnWake(a)&&hasSleepPending(a)){const restored=restoreSleepOutfit(a);message+=' '+(restored.ok?restored.message:restored.reason);}
-   else if(hasSleepPending(a))message+=' 睡前衣物及旅行袋已妥善放置，可稍後取回。';
-   events.appendTravel(a,'daily',message,'');return {ok:true,message,minutes};
-  }
-  if(key==="sleep-dress"){
-   const restored=restoreSleepOutfit(a);if(!restored.ok)return restored;
-   const minutes=restored.count?1:0;if(minutes)clock.advance(a,minutes,{reason:'city-opening:sleep-dress'});
-   if(restored.count)events.appendTravel(a,'daily',restored.message,'');return {ok:true,message:restored.message,minutes};
-  }
-  if(key==="rest"){minutes=15;message="在床邊休息了片刻。"}
-  else if(key==="dress"||key==="dress-academy"){const outfit=outfits[key==="dress"?"daily":"academy"];const name=key==="dress"?"日常衣物":"軍校制服";if(Object.entries(outfit).every(([slot,id])=>a.equipmentV1[slot]===id))return {ok:true,message:"已穿好"+name+"。",minutes:0};const moved=moveItems(a,Object.entries(outfit).map(([slot,id])=>({id,to:"equipped:"+slot})));if(!moved.ok)return moved;message="換上整套"+name+"。";}
+  if(key==="sleep"||key==="rest"||key==="sleep-dress")return routine.run(a,key==="sleep-dress"?'dress':key);
+  if(key==="dress"||key==="dress-academy"){const outfit=outfits[key==="dress"?"daily":"academy"];const name=key==="dress"?"日常衣物":"軍校制服";if(Object.entries(outfit).every(([slot,id])=>a.equipmentV1[slot]===id))return {ok:true,message:"已穿好"+name+"。",minutes:0};const moved=moveItems(a,Object.entries(outfit).map(([slot,id])=>({id,to:"equipped:"+slot})));if(!moved.ok)return moved;message="換上整套"+name+"。";}
   else if(key==="undress"){const worn=wardrobeItems.filter(item=>item.slot&&itemLocation(a,item.id)===storage.equip(item));if(!worn.length)return {ok:true,message:"已是室內衣著。",minutes:0};const moved=moveItems(a,worn.map(item=>({id:item.id,to:storage.home(item)})));if(!moved.ok)return moved;message="換回室內衣著。";}
   else if(key==="read"){a.flags.noticeRead=true;message="閱讀校方通知。";thought="九點到十一點得去燈火會報到，別忘了制服和這份通知。";}
   else if(key==="look"){message="你走到窗前，望向外面的街道。"}
@@ -347,5 +335,5 @@
    events.appendTravel(a,'daily',(storing?'將物品存入':'從'+target+'取出')+(storing?target+'：':'：')+moved.join('、')+'。','');
   }});
  }
- return Object.freeze({version:"1.9.0",itemCatalog,locationGraph,sleepVisualPreparation,sleepVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
-})(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.9.0',requires:['items.catalog','engine.time','engine.events','character.life-actions','items.containers','scene.object-interaction','scene.action-flow','character.equipment','world.access','world.locations'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);
+ return Object.freeze({version:"1.10.0",itemCatalog,locationGraph,sleepVisualPreparation,sleepVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
+})(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.10.0',requires:['items.catalog','engine.time','engine.events','character.life-actions','items.containers','scene.object-interaction','scene.action-flow','character.equipment','world.access','world.locations'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);
