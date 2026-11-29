@@ -4341,6 +4341,9 @@ html.stage-locked #app[data-city-native=true] #placeActionPanel #placePrimaryAct
 #app[data-city-native=true] #placeDrawerList .city-object-art{width:76px;height:79px;flex:0 0 76px;display:grid;place-items:center;padding:5px;box-sizing:border-box;border:1px solid #9b85594f;border-radius:5px;background:radial-gradient(ellipse at 50% 55%,#36504488,#112b2588);overflow:hidden}
 #app[data-city-native=true] #placeDrawerList .city-object-art img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 2px #071e1999)}
 #app[data-city-native=true] #placeDrawerList .city-object-card-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+#app[data-city-native=true] #placeDrawerList .city-object-title-row{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+#app[data-city-native=true] #placeDrawerList .city-object-quick-claim{flex:none;align-self:center;white-space:nowrap;min-height:30px;padding:4px 8px;border:1px solid #b9a275;border-radius:5px;background:linear-gradient(#345747,#203b30);color:#f4dfb2;font-size:var(--city-text-state,12px);font-weight:600;line-height:1.25;touch-action:manipulation}
+#app[data-city-native=true] #placeDrawerList .city-object-quick-claim:disabled{opacity:.65}
 #app[data-city-native=true] #placeDrawerList .city-object-card-name{font-size:16px;line-height:1.2;font-weight:600;color:#eed8ad;overflow-wrap:anywhere}
 #app[data-city-native=true] #placeDrawerList .city-object-state{font-size:12px;line-height:1.25;color:#d0ba8e}
 #app[data-city-native=true] #placeDrawerList .city-object-card-info .city-object-description{font-size:14px;line-height:1.45;margin:0;color:#c2cebd;white-space:pre-line}
@@ -4714,7 +4717,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <!-- Heavy battle visuals load on first encounter or explicit combat test. -->
 <script src="./assets/encounter_motion_v1.js?v=4-body-scale"></script>
 <script src="./assets/battle_playtest_v1.js?v=encounter-motion-v1"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=32-quick-claim"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=2-locks"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=5"></script><script src="./assets/city_transitions_v1.js?v=7-item-sync"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=33-desk-sequence"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=2-locks"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=5"></script><script src="./assets/city_transitions_v1.js?v=7-item-sync"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -7255,7 +7258,7 @@ function cityTurnCorridor(){if(cityBusy||s.scene!=='rental-corridor')return;city
 function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:previewLightMinute()};}
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=157';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=158';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(s,cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -7359,6 +7362,31 @@ async function cityCurtain(id,key){
  if(cityCore.curtainState(s)==='closed'&&cityObserving){await cityWait(180);cityObserving=false;}
  }finally{cityCurtainAnimating=false;cityLock(false);render();}
  if(cityObserving)cityWindowMenu(result.message);else cityObject('window');
+}
+async function cityDeskQuickClaim(button){
+ if(cityBusy||s.scene!=='rental-room'||cityRoomSelection()?.objectId!=='desk')return;
+ const actor=s,plan=cityCore.deskClaimPlan(actor);
+ if(!plan.count)return;
+ cityUnlockAudio();cityLock(true);button.disabled=true;button.textContent='領取中…';
+ const before=new Set(actor.items);let failure='';
+ try{
+  for(const step of plan.steps){
+   if(actor!==s||actor.scene!=='rental-room'){failure='領取已中止。';break;}
+   const result=cityCore.act(actor,step.id,step.key);
+   if(!result.ok){failure=result.reason;break;}
+   syncCityScene();
+   if(step.key.startsWith('supply-take')||step.key==='notice-take')save();
+   if(step.wait)await cityWait(step.wait);
+  }
+ }catch(error){console.warn('Desk quick claim',error);failure='領取中斷，已取得的物品仍保留。';}
+ finally{
+  if(actor===s&&actor.scene==='rental-room')cityCore.closeDrawers(actor);
+  cityLock(false);
+  if(actor===s&&actor.scene==='rental-room'){
+   const gained=actor.items.filter(item=>!before.has(item));
+   cityObject('desk',failure||'已領取 '+gained.length+' 件物品。');
+  }else render();
+ }
 }
 function cityAction(id,key){
  if(cityBusy)return;
@@ -7507,7 +7535,14 @@ function renderCityObjectPanel(out){
   image.onerror=()=>{frame.remove();};frame.append(image);head.append(frame);
  }
  const info=document.createElement('div');info.className='city-object-card-info';
- const title=document.createElement('strong');title.className='city-object-card-name';title.textContent=card.name;info.append(title);
+ const titleRow=document.createElement('div');titleRow.className='city-object-title-row';
+ const title=document.createElement('strong');title.className='city-object-card-name';title.textContent=card.name;titleRow.append(title);
+ if(id==='desk'&&cityCore.deskClaimPlan(s).count){
+  const quick=document.createElement('button');quick.type='button';quick.className='city-object-quick-claim';quick.textContent='一鍵領取';quick.disabled=cityBusy;
+  quick.setAttribute('aria-label','依序領取書桌及抽屜內的全部物品');
+  quick.onclick=()=>guardedAction(()=>void cityDeskQuickClaim(quick));titleRow.append(quick);
+ }
+ info.append(titleRow);
  if(card.status){const status=document.createElement('span');status.className='city-object-state';status.textContent=card.status;info.append(status);}
  if(card.description){const description=document.createElement('p');description.className='city-object-description';description.textContent=card.description;info.append(description);}
  head.append(info);list.append(head);
