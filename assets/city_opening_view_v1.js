@@ -849,7 +849,10 @@
           const reach=facing==='stairs'?205:405;
           const spread=facing==='stairs'?1.65:1.24;
           const half=[(bottomB[0]-bottomA[0])*spread/2,(bottomB[1]-bottomA[1])*spread/2];
-          const dy=facing==='stairs'?reach*.51:-reach*.34;
+          // The near window-facing doorway opens toward the foreground.
+          // Positive screen Y means light extends down; the floor clip lets
+          // the beam naturally continue beyond the lower edge of the scene.
+          const dy=facing==='stairs'?reach*.51:reach*.15;
           const far=[near[0]+side*reach,near[1]+dy];
           const farA=[far[0]-half[0],far[1]-half[1]];
           const farB=[far[0]+half[0],far[1]+half[1]];
