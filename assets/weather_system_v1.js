@@ -125,8 +125,30 @@ window.DungeonWeatherV1=(function(){
  function snowVelocity(i,speed,drift){return {x:drift*(.8+(i%7)*.07),y:(13+i%12)*speed};}
  function bind(el){canvas=el;ctx=el?.getContext('2d');if(canvas){canvas.width=W;canvas.height=H;}}
  let scene='wreck',sound=false,audio=null,lastThunder=-1,sceneHost=null,snowPreview=false,weatherPreview=false,previewEnv=emptyEnvironment(),lastEnvironmentLabel=0,plantWindow=null,onPlantWindowChanged=null,windOverride=null,windDirectionOverride=null;
- function unlockAudio(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!audio)audio=new AC();if(audio.state==='suspended')audio.resume().catch(()=>{});}catch{}}
- function thunder(){if(!sound||!audio||audio.state!=='running')return;try{const rate=audio.sampleRate,buf=audio.createBuffer(1,Math.floor(rate*2.7),rate),d=buf.getChannelData(0);let low=0;for(let i=0;i<d.length;i++){low=.94*low+.06*(Math.random()*2-1);d[i]=low;}const src=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain(),now=audio.currentTime;src.buffer=buf;f.type='lowpass';f.frequency.value=170;g.gain.setValueAtTime(.001,now);g.gain.linearRampToValueAtTime(scene==='home'?.34:.19,now+.24);g.gain.exponentialRampToValueAtTime(.001,now+2.6);src.connect(f);f.connect(g);g.connect(audio.destination);src.start(now);src.stop(now+2.7);}catch{}}
+ let rainAudio=null;
+ function syncRainAudio(){
+  if(!audio||audio.state!=='running')return;
+  const level=scene==='home'&&sound&&!hidden?clamp(target.rain||0,0,1):0;
+  try{
+   if(level>0&&!rainAudio){
+    const rate=audio.sampleRate,buf=audio.createBuffer(1,Math.floor(rate*4),rate),d=buf.getChannelData(0);
+    let smooth=0;for(let i=0;i<d.length;i++){const n=Math.random()*2-1;smooth=.72*smooth+.28*n;d[i]=.52*n+.48*smooth;}
+    const src=audio.createBufferSource(),hp=audio.createBiquadFilter(),lp=audio.createBiquadFilter(),gain=audio.createGain();
+    src.buffer=buf;src.loop=true;hp.type='highpass';hp.frequency.value=240;lp.type='lowpass';lp.frequency.value=2100;gain.gain.value=0;
+    src.connect(hp);hp.connect(lp);lp.connect(gain);gain.connect(audio.destination);src.start();rainAudio={src,hp,lp,gain};
+   }
+   if(rainAudio){const now=audio.currentTime,r=rainAudio; r.gain.gain.cancelScheduledValues(now);r.gain.gain.setTargetAtTime(level*.16,now,.15);
+    if(!level){rainAudio=null;r.src.stop(now+.75);r.src.onended=()=>{r.src.disconnect();r.hp.disconnect();r.lp.disconnect();r.gain.disconnect();};}}
+  }catch{}
+ }
+ function unlockAudio(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!audio)audio=new AC();if(audio.state==='suspended'||audio.state==='interrupted')audio.resume().then(syncRainAudio).catch(()=>{});else syncRainAudio();}catch{}}
+ function thunder(){if(!sound||!audio||audio.state!=='running')return;try{
+  const home=scene==='home',rate=audio.sampleRate,duration=home?3.2:2.7,buf=audio.createBuffer(1,Math.floor(rate*duration),rate),d=buf.getChannelData(0);
+  let low=0,mid=0;for(let i=0;i<d.length;i++){const n=Math.random()*2-1,t=i/rate;low=.94*low+.06*n;mid=.72*mid+.28*n;d[i]=home?(.70*low+.40*mid+.19*n*Math.exp(-t*6))*(.88+.12*Math.sin(t*11)):low;}
+  const src=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain(),now=audio.currentTime;src.buffer=buf;f.type='lowpass';f.frequency.value=home?900:170;
+  g.gain.setValueAtTime(.001,now);g.gain.linearRampToValueAtTime(home?.56:.19,now+(home?.08:.24));g.gain.exponentialRampToValueAtTime(.001,now+duration-.10);src.connect(f);f.connect(g);g.connect(audio.destination);src.start(now);src.stop(now+duration);
+  src.onended=()=>{src.disconnect();f.disconnect();g.disconnect();};
+ }catch{}}
  let particleSize=1,stormStarted=null;
  function set(weather,indoor,reduce=false,options={}){
   particleSize=clamp(options.particleSize||1,1,4);
@@ -135,6 +157,7 @@ window.DungeonWeatherV1=(function(){
   if(nextScene==='home'&&(indoor||weather.kind!=='storm'||target.kind!=='storm')){stormStarted=null;lastThunder=-1;}
   hidden=Boolean(indoor);reduced=reduce;target=hidden?{...kinds.clear,wet:0,snow:0,snowCover:0}:{...weather,wet:weather.wet??weather.rain*.8,snow:weather.snow||0,snowCover:weather.snowCover||0,windDir:weather.windDir??(weatherPreview?-1:1)};
   if(sceneChanged){for(const key of Object.keys(emptyEnvironment()))shown[key]=target[key]||0;plantWindow=null;}
+  syncRainAudio();
   if(canvas)canvas.hidden=hidden;
   if(hidden&&ctx)ctx.clearRect(0,0,W,H);if(hidden&&sceneHost){for(const key of ['snow-cover','plant-wet','frost','soil-wet','puddle-level'])sceneHost.style.setProperty('--'+key,'0');}
  }
