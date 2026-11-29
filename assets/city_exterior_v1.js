@@ -24,11 +24,16 @@ function windowAppearance(light,weather,minute){
  const t=((minute%1440)+1440)%1440;
  const daylight=Math.max(0,Math.min(1,(light.outsideBrightness-.1)/.98));
  const night=t<300||t>=1140;
+ // Smoothly reduce painted daylight pixels to near-black at night.
+ // Indoor sources are deliberately absent from this calculation.
+ const brightness=.035+.965*Math.pow(daylight,1.48);
  const fog=Math.min(.19,(weather.fog||0)*.46+(weather.snow||0)*.045);
- return {brightness:.22+.78*daylight,shade:Math.min(.64,(1-daylight)*.64),
-  glassTint:night?'#344866':'#8fa9b8',glassOpacity:.07+fog*.22,
-  fog,rain:.12+(weather.rain||0)*.20,snow:.36,
+ const color=light.color||[244,225,188];
+ const shadeColor=color.map(c=>Math.round(c*.035));
+ return {brightness,shade:Math.min(.97,1-brightness),shadeColor,
+  glassTint:'rgb('+color.join(',')+')',glassOpacity:.025+daylight*.045,
+  fog:fog*(.18+.82*daylight),rain:.12+(weather.rain||0)*.20,snow:.36,
   roofSnow:Math.min(1,weather.snowCover||0),night};
 }
-root.DungeonCityExteriorV1=Object.freeze({version:'1.3.0',area,views,ambient,sample,windowAppearance});
+root.DungeonCityExteriorV1=Object.freeze({version:'1.4.0',area,views,ambient,sample,windowAppearance});
 })(window);
