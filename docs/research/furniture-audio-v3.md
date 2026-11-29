@@ -60,3 +60,9 @@ V4 用較亮的薄木門板碰合聲作主撞擊，約 67 毫秒後加上一聲�
 狀態：已通過使用者試聽驗收，目前用於試聽頁。來源為 FOSSarts 的 [solid wood armoire opening 1](https://freesound.org/people/FOSSarts/sounds/740190/)（[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)）。使用公開高音質 MP3 預覽，未使用登入才可下載的原始檔。
 
 重新以 24 kHz 單聲道量測。0.30–0.49 秒的起始聲峰值 0.183，500 Hz 以下頻帶約占 64%。0.57–0.77 秒的中段較弱，峰值 0.056。0.90–1.25 秒的第二段峰值 0.167，150 Hz 以下約占 74%。以分段 Welch 功率取得占比。選取來源 0.27–1.49 秒，保留起始碰動、較弱的中段和較低沉的第二段。音量倍率 1.65，淡入 18 毫秒，淡出 85 毫秒，編碼為 24 kHz 單聲道 MP3。此為實錄剪輯，與關閉版參考的是不同家具。
+
+## 木門關閉實錄試聽版
+
+待驗收。使用 Mariayolanda511 的 [Puerta de madera abriendo y cerrando](https://freesound.org/people/Mariayolanda511/sounds/850566/)（[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)）公開高音質 MP3 預覽。原始 WAV 需登入，未使用。
+
+以 24 kHz 單聲道解碼後量測 50 毫秒 RMS，4.35 秒窗為主峰 0.328，4.60 秒窗另有次峰 0.162。選取來源 3.85–4.89 秒，保留前段門扇移動和後段兩組碰響，避開 4.90 秒開始的下一組較弱聲響。碰框與扣件是依聲響順序做的判讀。將剪輯音量乘以 0.62，加入 35 毫秒淡入和 90 毫秒淡出，輸出 1.04 秒、24 kHz 單聲道 MP3。僅加入試聽頁。
