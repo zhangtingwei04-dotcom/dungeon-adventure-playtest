@@ -42,6 +42,31 @@ window.DungeonEngineV1=(function(){
 })();
 window.DungeonGameTimeV1=(function(engine){
  const DAY=1440,START=960;
+ // Detailed presentation periods retain the legacy four-period gameplay field.
+ const periods=Object.freeze([
+  ['midnight','深夜',0,180,0],['predawn','凌晨',180,300,240],
+  ['daybreak','黎明',300,360,330],['morning','清晨',360,480,420],
+  ['earlyMorning','早晨',480,600,540],['lateMorning','上午',600,720,660],
+  ['noon','正午',720,840,720],['afternoon','午後',840,960,900],
+  ['sunset','黃昏',960,1080,1020],['evening','暮色',1080,1140,1110],
+  ['nightfall','入夜',1140,1260,1200],['lateNight','夜晚',1260,1440,1350]
+ ].map(([id,label,start,end,preview])=>Object.freeze({id,label,start,end,preview})));
+ const minuteOfDay=m=>((Number.isFinite(m)?m:0)%DAY+DAY)%DAY;
+ function detailedPeriod(m){const t=minuteOfDay(m);return periods.find(p=>t>=p.start&&t<p.end);}
+ const daylightKeys=[
+  [0,.025,[55,65,84]],[180,.025,[55,65,84]],[240,.027,[65,73,99]],
+  [300,.038,[96,103,139]],[330,.071,[163,124,146]],[360,.12,[195,154,119]],
+  [420,.20,[235,194,145]],[480,.25,[235,213,180]],[600,.29,[241,231,208]],
+  [720,.32,[244,225,188]],[840,.30,[242,222,192]],[900,.28,[239,218,182]],
+  [960,.25,[236,207,160]],[1020,.20,[229,172,111]],[1080,.14,[194,132,89]],
+  [1110,.09,[151,112,145]],[1140,.05,[91,99,126]],[1200,.035,[69,84,116]],
+  [1260,.025,[55,65,84]],[1440,.025,[55,65,84]]
+ ];
+ function daylightAt(m){
+  const t=minuteOfDay(m);let i=1;while(i<daylightKeys.length-1&&t>daylightKeys[i][0])i++;
+  const a=daylightKeys[i-1],b=daylightKeys[i],q=(t-a[0])/(b[0]-a[0]);
+  return {strength:a[1]+(b[1]-a[1])*q,color:a[2].map((v,j)=>v+(b[2][j]-v)*q)};
+ }
  const valid=n=>Number.isSafeInteger(n)&&n>=0;
  function normalize(actor){
   let n=Number.isFinite(actor.worldMinutes)?Math.floor(actor.worldMinutes):NaN;
@@ -50,7 +75,7 @@ window.DungeonGameTimeV1=(function(engine){
  }
  function parts(minutes){
   const m=Number.isFinite(minutes)?Math.max(0,Math.floor(minutes)):0,h=Math.floor(m%DAY/60);
-  return {minute:m,day:Math.floor(m/DAY)+1,hour:h,minuteOfHour:m%60,period:h>=5&&h<8?'dawn':h>=8&&h<17?'day':h>=17&&h<20?'dusk':'night'};
+  return {minute:m,day:Math.floor(m/DAY)+1,hour:h,minuteOfHour:m%60,detailPeriod:detailedPeriod(m).id,periodLabel:detailedPeriod(m).label,period:h>=5&&h<8?'dawn':h>=8&&h<17?'day':h>=17&&h<20?'dusk':'night'};
  }
  function format(minutes){const p=parts(minutes);return '第'+p.day+'日 '+String(p.hour).padStart(2,'0')+':'+String(p.minuteOfHour).padStart(2,'0');}
  const inProgress=new WeakSet();
@@ -65,7 +90,7 @@ window.DungeonGameTimeV1=(function(engine){
   return event;
  }
  function nextMorning(actor,context={}){const from=normalize(actor);return advance(actor,(Math.floor(from/DAY)+1)*DAY+480-from,{...context,reason:'overnight-rest'});}
- return Object.freeze({DAY,normalize,parts,format,advance,nextMorning});
+ return Object.freeze({DAY,normalize,parts,format,advance,nextMorning,periods,detailedPeriod,daylightAt});
 })(window.DungeonEngineV1);
 window.DungeonEngineV1.register({id:'engine.registry',version:'1.0.0'});
 window.DungeonEngineV1.register({id:'engine.time',version:'1.0.0',requires:['engine.registry']});
