@@ -4318,7 +4318,7 @@ html.stage-locked #app #battleSurface .battle-actions button{font-size:17px;min-
 #app:has(#dialogVeil:not(.hidden)) .discovery-summary{visibility:hidden}
 @media(prefers-reduced-motion:reduce){#app #travelFeed,#app #placeDrawer{transition:none}#app.route-attention .location-reference-card{animation:none}}
 </style>
-<style>#sceneStage #citySceneRenderer{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:2;pointer-events:none;background:#151e19}#app[data-city-native=true] #sceneStage #view,#app[data-city-native=true] #sceneStage #dayTint,#app[data-city-native=true] #sceneStage #shade,#app[data-city-native=true] #sceneStage #weatherOverlay{visibility:hidden}#app[data-city-native=true] #sceneStage #sceneDialogue{z-index:12!important}</style><style>#app[data-city-native=true] .protagonist-card{display:block}#app[data-city-native=true] .protagonist-profile{width:100%;min-width:0}</style></head>
+<style>#sceneStage #citySceneRenderer{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:2;pointer-events:none;background:#151e19}#app[data-city-native=true] #sceneStage #view,#app[data-city-native=true] #sceneStage #dayTint,#app[data-city-native=true] #sceneStage #shade,#app[data-city-native=true] #sceneStage #weatherOverlay{visibility:hidden}#app[data-city-native=true] #sceneStage #sceneDialogue{z-index:12!important}</style><style>#app[data-city-native=true] .protagonist-card{display:block}#app[data-city-native=true] .protagonist-profile{width:100%;min-width:0}</style><style>.city-object-panel{display:grid;gap:6px}.city-object-panel .choice{width:100%;text-align:left;min-height:30px;padding:6px 9px;white-space:normal}.city-object-description,.city-object-feedback{white-space:pre-line;font-size:12px;line-height:1.5;margin:3px 0}.city-object-feedback{color:#d9c396;border-left:2px solid #a58b5c;padding-left:6px}</style></head>
 <body>
 <div id="app"><div id="worldFrame" aria-hidden="true">
  <svg class="worldFrameArt" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" preserveAspectRatio="none">
@@ -5406,7 +5406,7 @@ function setPlaceDrawer(open,expandId=null){
 function closePlaceDrawer(){}
 function setActiveSideTab(tab){
  if(!['locations','character','equipment','inventory'].includes(tab))return;
- if(!activeDialogueSurface())clearRouteAttention();sceneActionView=null;activeSideTab=tab;renderPlaceDrawer();$('placeDrawerList').scrollTop=0;
+ if(!activeDialogueSurface())clearRouteAttention();if(cityRoomSelection()&&cityCore.isWardrobeInteraction(cityRoomSelection().objectId))cityCore.leaveWardrobe(s);if(cityRoomSelection())cityObserving=false;sceneActionView=null;activeSideTab=tab;renderPlaceDrawer();$('placeDrawerList').scrollTop=0;
 }
 function sideInfoText(out,text,cls='side-info-line'){
  const el=document.createElement('p');el.className=cls;el.textContent=text;out.appendChild(el);
@@ -7190,17 +7190,41 @@ let cityCorridorFacing='window';
 function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:previewLightMinute()};}
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=135';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=136';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(s,cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
+$('sceneStage').addEventListener('click',event=>{
+ if(!CITY_NATIVE||s.scene!=='rental-room'||cityBusy||cityObserving||activeDialogueSurface()||!cityFrame)return;
+ if(event.target.closest('button,a,input,select,textarea,#sceneDialogue,#sceneInspection,#battleSurface,#encounterCue'))return;
+ const renderer=cityFrame.contentWindow?.DungeonCitySceneRendererV1;if(!renderer?.hitTest)return;
+ const bounds=cityFrame.getBoundingClientRect();if(!bounds.width||!bounds.height||event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom)return;
+ const id=renderer.hitTest((event.clientX-bounds.left)*cityFrame.clientWidth/bounds.width,(event.clientY-bounds.top)*cityFrame.clientHeight/bounds.height);
+ guardedAction(()=>{if(id)cityObject(id);else cityClearSelection();});
+});
 function cityDiscover(){
  const found=cityInvest.discover(s,cityCore,window.DungeonGameTimeV1,window.DungeonEventsV1);
  sceneActionView={actor:s,scene:s.scene};render();
  if(found.length)openSceneDialogue([{kind:'narration',text:s.scene==='rental-room'?'你環顧房間，家具和昨晚收拾好的衣物都在原處。':s.scene==='rental-corridor'?'長廊兩側排列著房門，一端是採光窗，另一端是下樓的樓梯。':'你留意到附近的住宅入口與燈火會事務所。'}],'investigation-entry');
 }
 function cityLeaveWardrobe(){if(cityCore.leaveWardrobe(s))render();}
+function cityRoomSelection(){return CITY_NATIVE&&s.scene==='rental-room'&&sceneActionView?.actor===s&&sceneActionView?.scene===s.scene&&sceneActionView.objectId?sceneActionView:null;}
+function cityClearSelection(){
+ const selected=cityRoomSelection();
+ if(!selected)return;
+ if(cityCore.isWardrobeInteraction(selected.objectId))cityCore.leaveWardrobe(s);
+ cityObserving=false;sceneActionView=null;render();
+}
 function cityObject(id,feedback=''){
- const view=cityCore.interactionView(s,id);if(!view)return;
+ const room=s.scene==='rental-room';
+ const view=cityCore.interactionView(s,id,{standalone:room});if(!view)return;
+ if(room){
+  const prev=cityRoomSelection();
+  if(prev&&cityCore.isWardrobeInteraction(prev.objectId)&&!cityCore.isWardrobeInteraction(id))cityCore.leaveWardrobe(s);
+  if(id!=='window')cityObserving=false;
+  activeSideTab='locations';
+  sceneActionView={actor:s,scene:s.scene,objectId:id,feedback};
+  render();return;
+ }
  const choices=view.actions.map(([key,label])=>({label,fn:()=>cityAction(id,key)}));
  const wardrobe=cityCore.isWardrobeInteraction(id);
  if(view.exitLabel)choices.push({label:view.exitLabel,fn:()=>{},secondary:true});
@@ -7252,16 +7276,17 @@ async function cityDoor(id,key){
  render();if(!result?.ok)inspectInScene(result?.reason||'未能完成移動。',[{label:'返回',fn:()=>{}}]);
 }
 function cityWindowMenu(message='從窗前望向街道。'){
+ if(s.scene==='rental-room'){cityObject('window',message);return;}
  const view=cityCore.inspect(s,'window');
  inspectInScene(message,[...(view?.actions||[]).filter(([key])=>key.startsWith('curtain-')).map(([key,label])=>({label,fn:()=>cityAction('window',key)})),{label:'離開窗前',fn:()=>{cityObserving=false;render();}}]);
 }
 async function cityCurtain(id,key){
  if(cityBusy)return;const result=cityCore.act(s,id,key);
- if(!result.ok){inspectInScene(result.reason,[{label:'返回',fn:()=>cityObject(id)}]);return;}
+ if(!result.ok){cityObject(id,result.reason);return;}
  cityUnlockAudio();cityLock(true);cityCurtainAnimating=true;
- try{openSceneDialogue([{kind:'narration',text:result.message}],'city-transit');render();await cityWait(840);
+ try{render();await cityWait(840);
  if(cityCore.curtainState(s)==='closed'&&cityObserving){await cityWait(180);cityObserving=false;}
- }finally{cityCurtainAnimating=false;cityLock(false);closeSceneDialogue();render();}
+ }finally{cityCurtainAnimating=false;cityLock(false);render();}
  if(cityObserving)cityWindowMenu(result.message);else cityObject('window');
 }
 function cityAction(id,key){
@@ -7276,7 +7301,7 @@ function cityAction(id,key){
  if(key==='notice-view'){cityObject('report-notice');return;}
  if(key==='report-back'){if(id==='report-notice')cityObject('report-office');return;}
  const before=s.scene,result=cityCore.act(s,id,key);
- if(!result.ok){inspectInScene(result.reason,[{label:'返回',fn:()=>cityObject(id)}]);return;}
+ if(!result.ok){if(before==='rental-room')cityObject(id,result.reason);else inspectInScene(result.reason,[{label:'返回',fn:()=>cityObject(id)}]);return;}
  if(s.scene!==before){
   cityObserving=false;sceneActionView=null;s.visits[s.scene]=(s.visits[s.scene]||0)+1;
   const movement=before==='rental-corridor'&&s.scene==='rental-street'?'downstairs':before==='rental-street'&&s.scene==='rental-corridor'?'upstairs':null;
@@ -7287,13 +7312,19 @@ function cityAction(id,key){
  render();
  if(key==='read'){cityObject('report-notice');return;}
  if(key==='look'){cityWindowMenu();return;}
- if(s.scene!==before||cityCore.interactionEnds(id,key))return;
+ if(s.scene!==before)return;
+ if(before==='rental-room'){
+  if((id==='wardrobe'||id==='chest')&&key==='close'){cityClearSelection();return;}
+  if(id==='report-notice'&&key==='notice-take'){cityObject('desk',result.message);return;}
+  cityObject(id,result.message);return;
+ }
+ if(cityCore.interactionEnds(id,key))return;
  const stateExplainsResult=['open','close','door-open','door-close','switch-on','switch-off','desk-lamp-on','desk-lamp-off','notice-store','notice-take','report','wait-open'].includes(key);
  cityObject(id,stateExplainsResult?'':result.message);
 }
 function cityCards(list,append){
- const discovered=cityInvest.visible(s,cityCore);
- if(cityInvest.objects(cityCore,s.scene).some(o=>!cityInvest.known(s).includes(o.id)))append('調查周遭 · 2分鐘',()=>runSceneAction(cityDiscover));
+ const discovered=s.scene==='rental-room'?cityCore.objects:cityInvest.visible(s,cityCore);
+ if(s.scene!=='rental-room'&&cityInvest.objects(cityCore,s.scene).some(o=>!cityInvest.known(s).includes(o.id)))append('調查周遭 · 2分鐘',()=>runSceneAction(cityDiscover));
  if(!discovered.length)return;
  const objects=discovered.filter(o=>!['return','stairs'].includes(o.id));
  if(!objects.length){sideInfoText(list,'可通行的道路已列在下方。');return;}
@@ -7311,10 +7342,11 @@ function renderSceneActionDock(host){
  }
  for(const item of actions.filter(a=>a.scope==='event'))add(item.title,item.fn,'event');
  for(const item of actions.filter(a=>a.scope!=='event'&&!a.routeTo))add(item.title,item.fn,item.fn===searchNearbyRoute?'explore':'primary');
- add(sceneActionView?'返回資訊':'調查／其他行動',()=>{
+ add(sceneActionView&&!cityRoomSelection()?'返回資訊':'調查／其他行動',()=>{
+  if(cityRoomSelection()){if(cityCore.isWardrobeInteraction(cityRoomSelection().objectId))cityCore.leaveWardrobe(s);cityObserving=false;sceneActionView={actor:s,scene:s.scene};render();return;}
   sceneActionView=sceneActionView?null:{actor:s,scene:s.scene};
   renderPlaceDrawer();
-  if(sceneActionView&&CITY_NATIVE){cityDiscover();return;}
+  if(sceneActionView&&CITY_NATIVE){if(s.scene!=='rental-room')cityDiscover();return;}
   if(sceneActionView)openSceneDialogue([{kind:'narration',text:openingExitOnly()?'天色漸暗，現在得先確認離開的道路。':'你環顧四周，看看有沒有值得留意的地方。'}],'investigation-entry');
  },'investigation');
  if(CITY_NATIVE&&s.scene==='rental-corridor')add(cityCorridorFacing==='window'?'轉向樓梯':'轉向窗戶',()=>{cityCorridorFacing=cityCorridorFacing==='window'?'stairs':'window';render();},'primary');
@@ -7359,6 +7391,20 @@ function renderWreckInvestigation(list,actions,targets,append){
   other.push({entry:item,name:item.title,status:'可調查',action:'調查'});
  }
  appendInvestigationCards(list,other,append);
+}
+function renderCityObjectPanel(out){
+ const selected=cityRoomSelection();if(!selected)return;
+ const id=selected.objectId,view=cityCore.interactionView(s,id,{standalone:true});
+ if(!view){sceneActionView=null;return;}
+ const name=cityCore.objects.find(o=>o.id===id)?.name||(id==='wardrobe-items'?'衣物管理':id==='report-notice'?'報到通知':cityCore.wardrobeItems.find(i=>'wardrobe-item:'+i.id===id)?.name)||'物件資訊';
+ $('sidePanelTitle').textContent=name;$('placeDrawerSummary').textContent='物件互動';$('placeDrawerPanel').setAttribute('aria-label',name);
+ const list=document.createElement('section');list.className='city-object-panel scene-action-list';
+ const description=document.createElement('p');description.className='city-object-description';description.textContent=view.text;list.append(description);
+ if(selected.feedback&&selected.feedback!==view.text){const feedback=document.createElement('p');feedback.className='city-object-feedback';feedback.textContent=selected.feedback;feedback.setAttribute('role','status');list.append(feedback);}
+ function add(label,action){const button=document.createElement('button');button.type='button';button.className='choice';button.textContent=label;button.disabled=cityBusy;button.onclick=()=>guardedAction(action);list.append(button);}
+ for(const [key,label] of view.actions){if(cityObserving&&id==='window'&&key==='look')continue;add(label,()=>cityAction(id,key));}
+ if(cityObserving)add('離開窗前',()=>{cityObserving=false;cityObject('window');});
+ add('返回地點資訊',cityClearSelection);out.append(list);
 }
 function renderSceneActionView(out){
  const title='調查／其他行動';
@@ -7442,6 +7488,7 @@ function renderPlaceDrawer(){
   window.DungeonBattlePlaytestV1.renderPanel(out,{enemy:{name:monster.name,hp:state.enemyHp,maxHp:state.maxEnemyHp||12,status:state.result?outcomes[state.result]:BATTLE_DISTANCES[state.distance]+'｜'+BATTLE_INTENTS[state.intent]},feedback:state.feedback});
   out.scrollTop=priorScroll;return;
  }
+ if(cityRoomSelection()){renderCityObjectPanel(out);out.scrollTop=priorScroll;return;}
  if(sceneActionView){renderSceneActionView(out);out.scrollTop=priorScroll;return;}
  if(activeSideTab!=='locations'){renderSideTab(activeSideTab,out);out.scrollTop=priorScroll;return;}
  const previewTitle=names[previewId][0];
