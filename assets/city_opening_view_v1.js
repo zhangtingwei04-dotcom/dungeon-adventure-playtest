@@ -532,8 +532,10 @@
     // Provisional public-hall schedule; the preview never changes world time.
     const hour=((minute%1440+1440)%1440)/60;
     const lampOn=corridorPreview.value==='on'||(corridorPreview.value==='auto'&&(hour>=18||hour<6));
-    const result=lighting.adjacent({exterior:light,naturalReach:.48,lamps:[{on:lampOn,strength:.66,color:[244,185,112]}]});
-    return {...result,lampOn};
+    const naturalReach=.64;
+    const daylight=lighting.windowDaylight(light,{reach:naturalReach,bounce:.26});
+    const result=lighting.adjacent({exterior:light,naturalReach,lamps:[{on:lampOn,strength:.66,color:[244,185,112]}]});
+    return {...result,lampOn,daylight};
   }
   function renderDoorAmbient(portal) {
     const door=furniture.get('door');
@@ -559,6 +561,10 @@
     hall.dataset.ambientBrightness=ambient.toFixed(3);
     hall.dataset.fixtureBrightness=lampBrightness.toFixed(3);
     hall.style.setProperty('--corridor-brightness',String(ambient));
+    const daylight=portal.daylight;
+    hall.style.setProperty('--hall-day-bounce',String(daylight?.bounce??0));
+    const dayColor=daylight?.color??[235,225,202];
+    for(const stop of hall.querySelectorAll('.hall-daylight-color'))stop.setAttribute('stop-color','rgb('+dayColor.join(',')+')');
     for(const [id,value] of [['hall-ambient-filter',ambient],['hall-fixture-filter',lampBrightness]]){
       for(const channel of hall.querySelectorAll('#'+id+' feComponentTransfer > *')){
         channel.setAttribute('slope',value.toFixed(3));
@@ -566,7 +572,7 @@
     }
     for(const glow of hall.querySelectorAll('.hall-lamp-glow'))glow.style.opacity=portal.lampOn?'1':'0';
     for(const glass of hall.querySelectorAll('.corridor-lantern-unlit'))glass.style.opacity=portal.lampOn?'0':'1';
-    hall.style.setProperty('--corridor-window-shade',String(Math.min(.9,1-portal.natural/.48)));
+    hall.style.setProperty('--corridor-window-shade',String(Math.min(.9,1-portal.natural/.64)));
     get('corridorLightingStatus').textContent=(portal.lampOn?'走廊壁燈亮著':'走廊壁燈熄滅')+'・'+(portal.natural>.12?'有自然光':'自然光微弱');
   }
 
