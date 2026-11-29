@@ -1467,6 +1467,21 @@
       passage(swap){const surface=game.scene==='rental-room'?get('room'):game.scene==='rental-corridor'?get('corridor'):get('street');
         const facing=parentPreview?.corridorFacing;
         return window.DungeonCityTransitionsV1.passage(get('scene'),surface,game.scene==='rental-room'?'98% 72%':game.scene==='rental-corridor'?(facing==='stairs'?'64% 58%':'12% 70%'):'50% 60%',swap);},
+      hitTest(x,y){
+        if(game.scene!=='rental-room'||observingWindow)return null;
+        const scene=get('scene'),prior=scene.style.pointerEvents;
+        scene.style.pointerEvents='auto';
+        try{
+          for(const node of document.elementsFromPoint(x,y)){
+            if(node.closest('.desk-lamp-hit'))return 'desk-lamp';
+            const stored=node.closest('[data-stored-item]');
+            if(stored&&!stored.hidden)return 'wardrobe-item:'+stored.dataset.storedItem;
+            const item=node.closest('button.furniture');
+            if(item&&labels.has(item.dataset.item))return item.dataset.item;
+          }
+          return null;
+        }finally{scene.style.pointerEvents=prior;}
+      },
       thumbnail});
   }
 })();
