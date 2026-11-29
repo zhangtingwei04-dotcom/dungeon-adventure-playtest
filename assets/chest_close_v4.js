@@ -10,7 +10,7 @@
   const open = Object.freeze({
     id: 'chest-open-v4', name: '木箱開啟 V4', category: '家具', duration: 1.32,
     description: '先有輕微木響，接著短促扣聲，掀蓋時帶出幾次較細的摩擦聲。',
-    version: 4, review: 'pending', loop: false, source: 'original-procedural', externalAssets: false
+    version: 4, review: 'accepted', loop: false, source: 'original-procedural', externalAssets: false
   });
   const catalog = Object.freeze([close, open]);
 
