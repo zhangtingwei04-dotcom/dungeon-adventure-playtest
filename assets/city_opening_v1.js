@@ -78,7 +78,7 @@
   {id:'travel-bag',name:'旅行袋',container:'bed',kind:'bag'},
   {id:'cloth',name:'備用布巾',container:'chest'}
  ].map(Object.freeze));
- const suppliesAt=(a,id)=>roomSupplies.filter(item=>item.container===id&&!a.items.includes(item.name));
+ const suppliesAt=(a,id)=>roomSupplies.filter(item=>item.container===id&&!(a.items??[]).includes(item.name));
  const isOpen=(a,id)=>a.flags.furnitureOpen?.[id]===true;
  const drawerIds=Object.freeze(['desk-drawer','desk-drawer-middle','desk-drawer-bottom']);
  const isDrawer=id=>drawerIds.includes(id);
