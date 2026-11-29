@@ -1,7 +1,12 @@
 /* Shared daily-life rules. The world clock is the sole time authority. */
 (function(root){'use strict';
  const defaults=Object.freeze({vitality:100,cleanliness:100,lastSleep:null});
- const settings=Object.freeze({autoSleepLights:true,autoWakeCurtains:true});
+ const settings=Object.freeze({autoSleepLights:true,autoWakeCurtains:true,autoDressOnWake:true});
+ const routines=Object.freeze({
+  sleep:Object.freeze({minutes:480,rate:12.5,reason:'city-opening:sleep'}),
+  rest:Object.freeze({minutes:15,rate:16,reason:'city-opening:rest'}),
+  dress:Object.freeze({minutes:1,reason:'city-opening:sleep-dress'})
+ });
  const cityScenes=new Set(['rental-room','rental-corridor','rental-street']);
  const clamp=n=>Math.max(0,Math.min(100,n));
  function valid(v){return !!v&&Number.isFinite(v.vitality)&&v.vitality>=0&&v.vitality<=100&&Number.isFinite(v.cleanliness)&&v.cleanliness>=0&&v.cleanliness<=100&&(v.lastSleep===null||Number.isSafeInteger(v.lastSleep)&&v.lastSleep>=0);}
@@ -11,15 +16,44 @@
  function timeUpdate(a,e){
   if(!a.lifeV1&&!cityScenes.has(e.fromScene))return;
   const v=ensure(a),reason=e.reason;
-  const rate=reason==='city-opening:sleep'?12.5:reason==='city-opening:rest'?16:-5;
+  const rate=Object.values(routines).find(r=>r.reason===reason)?.rate??-5;
   v.vitality=clamp(v.vitality+e.minutes/60*rate);
-  if(reason==='city-opening:sleep')v.lastSleep=e.to;
+  if(reason===routines.sleep.reason)v.lastSleep=e.to;
  }
  function beforeSleep(a){if(preference(a,'autoSleepLights')){(a.flags.furnitureOpen??={}).lamp=false;a.flags.furnitureOpen['desk-lamp']=false;}}
  function afterWake(a){const m=a.worldMinutes%1440;if(preference(a,'autoWakeCurtains')&&m>=360&&m<1080){a.flags.curtainState='open';(a.flags.furnitureOpen??={}).window=true;}}
+ // Scene adapters own availability, clothing, bags, and furniture. The routine owns order and time.
+ function createRoutine({clock,canAct=()=>true,prepare=()=>({ok:true}),wake=()=>{},pending=()=>false,restore=()=>({ok:true,count:0}),record=()=>{}}){
+  const busy=new WeakSet();
+  function run(a,kind){
+   if(!Object.hasOwn(routines,kind)||!canAct(a,kind)||busy.has(a))return {ok:false,reason:'目前無法進行此生活行動。'};
+   const def=routines[kind];busy.add(a);
+   try{
+    let minutes=def.minutes,message='';
+    if(kind==='sleep'){
+     const result=prepare(a);if(!result.ok)return result;
+     clock.advance(a,minutes,{reason:def.reason,fromScene:a.scene,toScene:a.scene});
+     wake(a);message='睡了八個小時，醒了過來。';
+     if(pending(a)){
+      if(preference(a,'autoDressOnWake')){const result=restore(a);message+=' '+(result.ok?result.message:result.reason);}
+      else message+=' 睡前衣物及旅行袋已妥善放置，可稍後取回。';
+     }
+    }else if(kind==='rest'){
+     clock.advance(a,minutes,{reason:def.reason,fromScene:a.scene,toScene:a.scene});
+     message='在床邊休息了片刻。';
+    }else{
+     const result=restore(a);if(!result.ok)return result;
+     minutes=result.count?def.minutes:0;message=result.message;
+     if(minutes)clock.advance(a,minutes,{reason:def.reason});
+    }
+    if(minutes)record(a,message);return {ok:true,message,minutes};
+   }finally{busy.delete(a);}
+  }
+  return Object.freeze({run});
+ }
  // Future washroom or inn adapters can explicitly call this after a successful hygiene action.
  function clean(a,amount=100){if(!Number.isFinite(amount)||amount<0)return false;const v=ensure(a);v.cleanliness=clamp(v.cleanliness+amount);return true;}
- root.DungeonLifeActionsV1=Object.freeze({version:'1.0.0',defaults,settings,valid,ensure,preference,snapshot,timeUpdate,beforeSleep,afterWake,clean});
- root.DungeonEngineV1.register({id:'character.life-actions',version:'1.0.0',requires:['engine.time']});
+ root.DungeonLifeActionsV1=Object.freeze({version:'1.1.0',defaults,settings,routines,createRoutine,valid,ensure,preference,snapshot,timeUpdate,beforeSleep,afterWake,clean});
+ root.DungeonEngineV1.register({id:'character.life-actions',version:'1.1.0',requires:['engine.time']});
  root.DungeonEngineV1.onTime('character.life-actions',timeUpdate);
 })(window);
