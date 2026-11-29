@@ -520,12 +520,17 @@
     const door=furniture.get('door');
     if(!door)return;
     const rgb=portal.color;
-    const shade=(base,mult)=>'rgb('+base.map((v,i)=>Math.round(v+rgb[i]*portal.strength*mult)).join(',')+')';
-    door.style.setProperty('--portal-dark',shade([21,17,14],.30));
-    door.style.setProperty('--portal-mid',shade([34,26,20],.48));
-    door.style.setProperty('--portal-edge',shade([43,32,23],.58));
+    const emission=lighting.doorwayEmission({source:portal,receiver:null,opening:1});
+    const level=emission.interior;
+    const shade=(base,mult)=>'rgb('+base.map((v,i)=>Math.min(255,Math.round(v+rgb[i]*level*mult))).join(',')+')';
+    // A dark recessed opening, with stronger illumination near the floor.
+    // Actual corridor lamp and daylight state drive every coloured surface.
+    door.style.setProperty('--portal-dark',shade([3,3,4],.12));
+    door.style.setProperty('--portal-mid',shade([9,8,7],.31));
+    door.style.setProperty('--portal-edge',shade([13,10,8],.43));
+    door.style.setProperty('--portal-floor',shade([11,8,6],.56));
     door.style.setProperty('--door-light-core','rgb('+rgb.join(',')+')');
-    door.style.setProperty('--door-light-strength',String(portal.strength*.48));
+    door.style.setProperty('--door-light-strength',String(level*.42));
     const hall=get('corridor');
     hall.dataset.lamp=portal.lampOn?'on':'off';
     hall.dataset.facing=corridorTrial?corridorFacing:parentPreview?.corridorFacing==='stairs'?'stairs':'window';
@@ -612,7 +617,7 @@
     const windowShade = furniture.get('window').querySelector('.window-exterior-shade');
     // Weather tone and canvas already provide cloud/fog attenuation; this layer is time-of-day only.
     const clearLight=exterior.ambient(previewMinute??game.worldMinutes,'clear');
-    windowShade.style.opacity=String(Math.max(0,Math.min(.72,(1-(clearLight.outsideBrightness-.1)/.98)*.72)));
+    windowShade.style.opacity=String(Math.max(0,Math.min(.80,(1-(clearLight.outsideBrightness-.1)/.98)*.80)));
     const windowObject = furniture.get('window');
     windowObject.dataset.weather = visible.kind;
     const wetGlass = windowObject.querySelector('.window-wet-glass');
