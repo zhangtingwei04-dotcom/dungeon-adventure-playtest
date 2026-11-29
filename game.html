@@ -4449,6 +4449,7 @@ html.stage-locked #app[data-city-native=true] #placeActionPanel #placePrimaryAct
 </style><style id="city-sleep-transition">
 .city-sleep-overlay{position:absolute;inset:0;z-index:150;display:flex;align-items:center;justify-content:center;pointer-events:auto;opacity:0;background:radial-gradient(ellipse at center,#14211d 0%,#090e0d 68%,#050807 100%);color:#e6d5ae;text-align:center}
 .city-sleep-caption{display:flex;flex-direction:column;align-items:center;gap:12px;padding:18px 12px;max-width:90%;text-shadow:0 1px 3px #000}
+.city-sleep-gear-caption{position:absolute;z-index:145;bottom:7%;left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:4px;border:1px solid #b19b6c;background:#11251ee8;color:#eadbb7;font-size:clamp(13px,1.7vw,17px);white-space:nowrap;pointer-events:none}
 .city-sleep-caption strong{font-size:clamp(16px,2.2vw,22px);letter-spacing:.08em;font-weight:500}
 .city-sleep-caption span{font-size:clamp(13px,1.65vw,17px);font-variant-numeric:tabular-nums;color:#c6b28a}
 </style></head>
@@ -4786,7 +4787,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <!-- Heavy battle visuals load on first encounter or explicit combat test. -->
 <script src="./assets/encounter_motion_v1.js?v=4-body-scale"></script>
 <script src="./assets/battle_playtest_v1.js?v=encounter-motion-v1"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=45-bag-pick-panel"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=6-sleep-bags"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=5"></script><script src="./assets/city_transitions_v1.js?v=sleep-bags-1"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=46-sleep-motion"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=6-sleep-bags"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=5"></script><script src="./assets/city_transitions_v1.js?v=sleep-bags-1"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -7386,10 +7387,11 @@ function runSceneAction(fn){
 let cityCorridorFacing='stairs';
 function cityTurnCorridor(){if(cityBusy||s.scene!=='rental-corridor')return;cityCorridorFacing=cityCorridorFacing==='stairs'?'window':'stairs';render();}
 function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:previewLightMinute()};}
+let citySleepVisualOverride=null;
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=170';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
- try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(s,cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=171';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
  if(!CITY_NATIVE||s.scene!=='rental-room'||cityBusy||cityObserving||activeDialogueSurface()||!cityFrame)return;
@@ -7527,6 +7529,34 @@ async function cityStorageQuickClaim(id,button,mode='take'){
   }else render();
  }
 }
+async function citySleepGearMotion(from,to,mode){
+ const steps=cityCore.sleepVisualSteps(from,to,mode),stage=$('sceneStage'),taking=mode==='take';
+ if(!steps.length)return;
+ const label=document.createElement('div');label.className='city-sleep-gear-caption';stage.append(label);
+ const show=state=>{citySleepVisualOverride=state;syncCityScene();};
+ try{
+  show(from);
+  for(const step of steps){
+   if(step.kind==='wardrobe'){
+    label.textContent=step.state.flags.furnitureOpen.wardrobe?'打開衣櫃……':'關上衣櫃……';
+    show(step.state);await cityWait(step.wait);continue;
+   }
+   label.textContent=(taking?(step.kind==='bag'?'拿起':'穿回'):'放好')+step.label+'……';
+   show(taking?step.before:step.state);
+   const renderer=cityFrame?.contentWindow?.DungeonCitySceneRendererV1;
+   try{if(renderer?.sleepItemMotion)await renderer.sleepItemMotion(step.id,step.kind,mode);else await cityWait(360);}catch(error){console.warn('Sleep equipment motion',error);}
+   show(step.state);await cityWait(80);
+  }
+ }finally{label.remove();citySleepVisualOverride=to;syncCityScene();}
+}
+async function citySleepDress(){
+ if(cityBusy||s.scene!=='rental-room'||!cityCore.inspect(s,'bed')?.actions.some(x=>x[0]==='sleep-dress'))return;
+ const actor=s,before=JSON.parse(JSON.stringify(actor));let result=null;
+ cityUnlockAudio();cityLock(true);
+ try{result=cityCore.act(actor,'bed','sleep-dress');if(result.ok){save();await citySleepGearMotion(before,actor,'take');}}
+ catch(error){console.warn('Wake equipment motion',error);}
+ finally{citySleepVisualOverride=null;cityLock(false);if(actor===s)cityObject('bed',result?.ok?result.message:result?.reason||'操作中斷。');}
+}
 async function citySleep(){
  if(cityBusy||s.scene!=='rental-room'||!cityCore.inspect(s,'bed')?.actions.some(x=>x[0]==='sleep'))return;
  const actor=s,stage=$('sceneStage'),overlay=document.createElement('div');
@@ -7534,7 +7564,7 @@ async function citySleep(){
  const caption=document.createElement('div');caption.className='city-sleep-caption';
  const title=document.createElement('strong'),time=document.createElement('span');
  caption.append(title,time);overlay.append(caption);stage.append(overlay);
- const before=actor.worldMinutes;let result=null;
+ const before=actor.worldMinutes;let result=null,prepared=null;
  const clockLabel=n=>'第 '+(Math.floor(n/1440)+1)+' 日 · '+String(Math.floor(n%1440/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
  const show=(msg,n)=>{title.textContent=msg;time.textContent=clockLabel(n);};
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -7542,22 +7572,29 @@ async function citySleep(){
   overlay.style.opacity=String(to);
   if(!reduced&&overlay.animate){const animation=overlay.animate([{opacity:from},{opacity:to}],{duration:ms,easing:'ease-in-out'});await animation.finished.catch(()=>{});}
  };
- cityLock(true);
+ cityUnlockAudio();cityLock(true);
  try{
-  show('放下行囊，準備入睡……',before);await fade(0,1,850);
+  prepared=cityCore.sleepVisualPreparation(actor);
+  if(!prepared){result={ok:false,reason:'無法整理睡前裝備。'};return;}
+  await citySleepGearMotion(actor,prepared,'store');
+  show('準備入睡……',before);await fade(0,1,850);
   if(actor!==s||actor.scene!=='rental-room')return;
   result=cityCore.act(actor,'bed','sleep');
   if(!result.ok)return;
+  prepared.worldMinutes=actor.worldMinutes;citySleepVisualOverride=prepared;
   save();render();
   show('安靜地睡著了……',before);
   if(!reduced){await cityWait(400);for(let i=1;i<=8;i++){time.textContent=clockLabel(Math.min(before+i*60,actor.worldMinutes));await cityWait(145);}}
   show('醒來了',actor.worldMinutes);await cityWait(550);await fade(1,0,850);
+  overlay.remove();
+  if(cityCore.autoDressOnWake(actor))await citySleepGearMotion(prepared,actor,'take');
  }catch(error){console.warn('Sleep transition',error);if(!result)result={ok:false,reason:'睡眠操作中斷，請重試。'};}
- finally{overlay.remove();cityLock(false);if(actor===s&&result)cityObject('bed',result.ok?result.message:result.reason);}
+ finally{overlay.remove();citySleepVisualOverride=null;cityLock(false);if(actor===s&&result)cityObject('bed',result.ok?result.message:result.reason);else syncCityScene();}
 }
 function cityAction(id,key){
  if(cityBusy)return;
  if(id==='bed'&&key==='sleep'){void citySleep();return;}
+ if(id==='bed'&&key==='sleep-dress'){void citySleepDress();return;}
  if((s.scene==='rental-room'&&id==='door'&&key==='leave')||(s.scene==='rental-corridor'&&id==='return'&&key==='return')){void cityDoor(id,key);return;}
  if(id==='window'&&key.startsWith('curtain-')){void cityCurtain(id,key);return;}
  cityUnlockAudio();
