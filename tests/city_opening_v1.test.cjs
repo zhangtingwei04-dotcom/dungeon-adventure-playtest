@@ -180,6 +180,12 @@ life.ensure(washActor).cleanliness=50;const washStart=washActor.worldMinutes;act
 act(washActor,'washbasin','wash-face');ck(life.snapshot(washActor).cleanliness===80,'wash face');
 act(washActor,'wash-area','wash-body');ck(life.snapshot(washActor).cleanliness===100,'bath clamps cleanliness');
 ck(!c.act(washActor,'washbasin','sleep').ok,'cannot sleep in public washroom');
+const washObjects=window.DungeonCityInvestigationV1.objects(c,'rental-washroom');
+ck(['washroom-mirror','washroom-cabinet'].every(id=>washObjects.some(o=>o.id===id)),'washroom furniture cards');
+ck(choices(washActor,'washroom-mirror').includes('mirror'),'washroom mirror action');
+act(washActor,'washroom-mirror','mirror');
+ck(choices(washActor,'washroom-cabinet').length===0&&!c.act(washActor,'washroom-cabinet','open').ok,'public cabinet is not player storage');
+ck(!c.act(washActor,'washroom-mirror','wash-body').ok,'mirror cannot trigger bathing');
 act(washActor,'return','return');ck(washActor.scene==='rental-corridor'&&save.valid(washActor),'washroom exits to corridor');
 ck(!c.act(washActor,'wash-area','wash-body').ok,'no remote washing');
 // Independent service contracts: no rental-room IDs are needed by the container or flow.
