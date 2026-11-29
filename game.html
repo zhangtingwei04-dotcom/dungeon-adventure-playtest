@@ -4772,7 +4772,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <!-- Heavy battle visuals load on first encounter or explicit combat test. -->
 <script src="./assets/encounter_motion_v1.js?v=4-body-scale"></script>
 <script src="./assets/battle_playtest_v1.js?v=encounter-motion-v1"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=38-pocket-storage"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=3-storage-validation"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=5"></script><script src="./assets/city_transitions_v1.js?v=7-item-sync"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=39-shared-transfer"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=3-storage-validation"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=5"></script><script src="./assets/city_transitions_v1.js?v=7-item-sync"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -5622,16 +5622,20 @@ function renderCarriedTravelBag(out){
  toggle.onclick=()=>{if(cityBusy||activeDialogueSurface())return;carriedTravelBagExpanded=!carriedTravelBagExpanded;refresh();};
  box.append(toggle);out.append(box);
  if(!carriedTravelBagExpanded)return;
- function transfer(steps,verb){
+ function transfer(mode,singleStep){
   if(cityBusy||activeDialogueSurface()||!s.items.includes('旅行袋'))return;
-  let count=0,reason='';
-  for(const step of steps){const result=cityCore.act(s,step.id,step.key);if(!result.ok){reason=result.reason;break;}count++;if(result.capacityBlocked){reason=result.message;break;}}
-  save();refresh();toast(reason||'已'+verb+' '+count+' 件物品。');
+  const batch=cityCore.beginTransfer(s,'travel-bag',mode,singleStep);
+  let failure='';
+  cityLock(true);
+  try{for(const step of batch.plan.steps){const result=batch.step(step);if(!result.ok||result.capacityBlocked)break;}}
+  catch(error){failure='操作中斷，已轉移的物品仍保留。';}
+  finally{cityLock(false);}
+  const result=batch.finish(failure);save();refresh();toast(result.message);
  }
  const shortcuts=document.createElement('div');shortcuts.className='carried-bag-shortcuts';
  for(const [mode,label,plan] of [['store','一鍵存放',cityCore.quickStorePlan(s,'travel-bag')],['take','一鍵領取',cityCore.quickClaimPlan(s,'travel-bag')]]){
   const btn=document.createElement('button');btn.type='button';btn.className='carried-bag-quick';btn.dataset.transfer=mode;btn.textContent=label;btn.disabled=!plan.count||cityBusy;
-  btn.onclick=()=>transfer((mode==='store'?cityCore.quickStorePlan:cityCore.quickClaimPlan)(s,'travel-bag').steps,mode==='store'?'存放':'領取');shortcuts.append(btn);
+  btn.onclick=()=>transfer(mode);shortcuts.append(btn);
  }
  box.append(shortcuts);
  const view=cityCore.inspect(s,'travel-bag');
@@ -5639,7 +5643,7 @@ function renderCarriedTravelBag(out){
  for(const [key,label] of view.actions){
   if(!key.startsWith('supply-'))continue;
   const row=document.createElement('button');row.type='button';row.className='carried-bag-item';row.textContent=label;
-  row.onclick=()=>transfer([{id:'travel-bag',key}],key.startsWith('supply-store:')?'存放':'領取');box.append(row);
+  row.onclick=()=>transfer(key.startsWith('supply-store:')?'store':'take',{id:'travel-bag',key});box.append(row);
  }
 }
 function renderBackpackPanel(out){
@@ -7347,7 +7351,7 @@ function cityTurnCorridor(){if(cityBusy||s.scene!=='rental-corridor')return;city
 function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:previewLightMinute()};}
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=163';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=164';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(s,cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -7452,21 +7456,20 @@ async function cityCurtain(id,key){
 }
 async function cityStorageQuickClaim(id,button,mode='take'){
  if(cityBusy||s.scene!=='rental-room'||cityRoomSelection()?.objectId!==id)return;
- const actor=s,storing=mode==='store',planFor=storing?cityCore.quickStorePlan:cityCore.quickClaimPlan,plan=planFor(actor,id),verb=storing?'存放':'領取';
- if(!plan.count)return;
+ const actor=s,storing=mode==='store',transfer=cityCore.beginTransfer(actor,id,mode);
+ if(!transfer.plan.count)return;
  if(!storing&&!cityCore.carryStatus(actor).free){toast('口袋空間不足，物品留在原處。');return;}
- cityUnlockAudio();cityLock(true);button.disabled=true;button.textContent=verb+'中…';
- let failure='',blocked=false,reason='';
+ cityUnlockAudio();cityLock(true);button.disabled=true;button.textContent=storing?'存放中…':'領取中…';
+ let failure='';
  try{
-  for(const step of plan.steps){
+  for(const step of transfer.plan.steps){
    if(actor!==s||actor.scene!=='rental-room'){failure='操作已中止。';break;}
-   if(!storing&&step.key!=='close'&&!cityCore.carryStatus(actor).free){blocked=true;reason='口袋空間不足，物品留在原處。';break;}
-   const result=cityCore.act(actor,step.id,step.key);
-   if(!result.ok){if(result.capacityBlocked){blocked=true;reason=result.reason;}else failure=result.reason;break;}
+   const result=transfer.step(step);
+   if(!result.ok)break;
    syncCityScene();
-   if(/^(supply-(take|store)|notice-take|item-(take|store))/.test(step.key))save();
+   if(result.moved?.length)save();
    if(step.wait)await cityWait(step.wait);
-   if(result.capacityBlocked){blocked=true;reason=result.message;break;}
+   if(result.capacityBlocked)break;
   }
  }catch(error){console.warn('Storage quick transfer',error);failure='操作中斷，已轉移的物品仍保留。';}
  finally{
@@ -7477,12 +7480,12 @@ async function cityStorageQuickClaim(id,button,mode='take'){
      cityCore.act(actor,target,'close');syncCityScene();await cityWait(400);
     }
    }
-  }finally{cityLock(false);}
+  }catch(error){failure=failure||'收納動畫中斷。';if(actor===s)cityCore.closeStorage(actor);}
+  finally{cityLock(false);}
+  const result=transfer.finish(failure);
   if(actor===s&&actor.scene==='rental-room'){
-   const remaining=planFor(actor,id).count,gained=Math.max(0,plan.count-remaining);
-   const message=failure||('已'+verb+' '+gained+' 件物品。'+(blocked?(reason||'空間不足，剩餘物品留在原處。'):''));
-   cityObject(id,message);
-   if(blocked)toast(reason||'空間不足，未轉移的物品留在原處。');
+   cityObject(id,result.message);
+   if(result.reason)toast(result.reason);
   }else render();
  }
 }
