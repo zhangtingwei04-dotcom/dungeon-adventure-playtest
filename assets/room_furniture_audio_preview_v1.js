@@ -41,7 +41,9 @@
           return response.arrayBuffer();
         })
         .then(bytes => context.decodeAudioData(bytes)) : Promise.resolve().then(() => {
-        const clip = id.startsWith('curtain-')
+        const clip = id.startsWith('movement-')
+          ? root.DungeonMovementAudioV1.synth(id.slice(9))
+          : id.startsWith('curtain-')
           ? curtainSamples(id === 'curtain-short') : root.DungeonFurnitureSoundsV4.synth(id + '-v4');
         const buffer = context.createBuffer(1, clip.samples.length, clip.rate);
         buffer.copyToChannel(clip.samples, 0);
@@ -116,9 +118,13 @@
     return playClip('curtain', short ? 'curtain-short' : 'curtain-long');
   }
 
+  function playMovement(kind) {
+    return playClip('movement','movement-'+kind);
+  }
+
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopAll();
   });
   root.addEventListener('pagehide', stopAll);
-  root.DungeonRoomFurnitureAudioPreview = Object.freeze({ unlock, play, playCurtain, stopAll });
+  root.DungeonRoomFurnitureAudioPreview = Object.freeze({ unlock, play, playCurtain, playMovement, stopAll });
 })(window);
