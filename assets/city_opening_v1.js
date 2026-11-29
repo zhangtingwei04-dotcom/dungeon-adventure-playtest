@@ -154,11 +154,11 @@
  }
  const fullResult=()=>({ok:false,capacityBlocked:true,reason:'隨身空間不足，物品留在原處。'});
  const supplyHome=(a,item)=>item.kind==='bag'?item.container:a.flags.supplyHomesV1?.[item.id]||item.container;
- const suppliesAt=(a,id)=>roomSupplies.filter(item=>supplyHome(a,item)===id&&!(a.items??[]).includes(item.name));
+ const suppliesAt=(a,id)=>containerCore.contents(a,id);
  const storageLimits=Object.freeze({'desk-drawer':4,'desk-drawer-middle':4,'desk-drawer-bottom':4,chest:20,'travel-bag':24});
  const accepts=(id,item)=>item.kind!=='bag'&&!item.protected&&(id==='chest'||isBagId(id)||item.container===id);
- const storableAt=(a,id)=>roomSupplies.filter(item=>a.items.includes(item.name)&&accepts(id,item));
- const containerSpace=(a,id)=>{const limit=bagById(a,id)?.capacity||storageLimits[id]||0,used=suppliesAt(a,id).length;return {used,limit,free:Math.max(0,limit-used)};};
+ const containerCore=root.DungeonContainerCoreV1.create({items:()=>roomSupplies,home:supplyHome,carried:(a,item)=>(a.items??[]).includes(item.name),capacity:(a,id)=>bagById(a,id)?.capacity||storageLimits[id]||0,accepts:(a,id,item)=>accepts(id,item)});
+ const storableAt=containerCore.storable,containerSpace=containerCore.space;
  const storeFull=()=>({ok:false,capacityBlocked:true,reason:'收納空間不足，物品仍隨身攜帶。'});
  const takeFree=(a,id)=>carryStatus(a).free;
  function quickStorePlan(a,id){
@@ -240,11 +240,8 @@
  // Interaction presentation is separate from action authority (travel still
  // calls inspect/act via the navigation dock).
  function interactionView(a,id,{standalone=false}={}){
-  const view=inspect(a,id);if(!view)return null;
-  const choices=view.actions.filter(([key])=>standalone||!(id==="door"&&key==="leave"));
   const container=Object.hasOwn(containers,id);
-  const back=choices.some(([key])=>["bag-back","notice-back","report-back","storage-back"].includes(key)||key==="storage-list"&&id!=="wardrobe");
-  return {...view,actions:choices,exitLabel:back||container&&isOpen(a,id)?null:container?"返回":"離開"};
+  return root.DungeonObjectInteractionV1.view(inspect(a,id),{filter:key=>standalone||!(id==='door'&&key==='leave'),exitLabel:choices=>{const back=choices.some(([key])=>root.DungeonObjectInteractionV1.returnAction(id,key,{isDrawer}));return back||container&&isOpen(a,id)?null:container?'返回':'離開';}});
  }
  function interactionEnds(id,key){
   return ((["wardrobe","chest"].includes(id)||isDrawer(id))&&key==="close")||
@@ -254,7 +251,7 @@
    (id==="mirror"&&key==="mirror")||(id==="report-notice"&&key==="notice-take");
  }
  function act(a,id,key,{batch=false}={}){
-  const view=inspect(a,id);if(!view?.actions.some(x=>x[0]===key))return {ok:false,reason:"無法在目前位置執行此行動。"};
+  const view=inspect(a,id);if(!root.DungeonObjectInteractionV1.allows(view,key))return {ok:false,reason:"無法在目前位置執行此行動。"};
   if(key.startsWith('bag-pick:')||key.startsWith('bag-place:')){
    const bagId=key.slice(key.indexOf(':')+1),result=moveBag(a,bagId,key.startsWith('bag-pick:')?'carried':'bed');
    if(result.ok){clock.advance(a,1,{reason:'bag-location'});if(!batch)events.appendTravel(a,'daily',result.message,'');}
@@ -348,29 +345,11 @@
  // One shared executor for both animated furniture and carried bag transfers.
  // Individual actions still own all validation and time costs.
  function beginTransfer(a,id,mode='take',singleStep){
-  const storing=mode==='store',verb=storing?'存放':'領取';
-  const plan=singleStep?{count:1,steps:[singleStep]}:(storing?quickStorePlan:quickClaimPlan)(a,id);
-  const moved=[];let done=false,reason='',blocked=false;
-  function step(x){
-   if(done||reason)return {ok:false,reason:reason||'操作已結束。'};
-   if(!storing&&x.key!=='close'&&!carryStatus(a).free){
-    blocked=true;reason='口袋空間不足，物品留在原處。';return {ok:false,capacityBlocked:true,reason};
-   }
-   const result=act(a,x.id,x.key,{batch:true});
-   if(result.ok&&result.moved)moved.push(...result.moved);
-   if(!result.ok||result.capacityBlocked){blocked=!!result.capacityBlocked;reason=result.reason||result.message||'無法繼續轉移。';}
-   return result;
-  }
-  function finish(interrupted=''){
-   if(interrupted&&!reason)reason=interrupted;
-   const summary='已'+verb+' '+moved.length+' 件物品。'+(reason?' '+reason:'');
-   if(!done&&moved.length){
-    const target=bagById(a,id)?.label||({desk:'書桌',wardrobe:'衣櫃',chest:'木箱',bed:'旅行袋','travel-bag':'旅行袋'})[id]||containers[id]?.name||'收納處';
-    events.appendTravel(a,'daily',(storing?'將物品存入':'從'+target+'取出')+(storing?target+'：':'：')+moved.join('、')+'。','');
-   }
-   done=true;return {count:moved.length,moved:[...moved],blocked,reason,message:summary};
-  }
-  return {plan,step,finish};
+  const storing=mode==='store',plan=singleStep?{count:1,steps:[singleStep]}:(storing?quickStorePlan:quickClaimPlan)(a,id);
+  return root.DungeonActionFlowV1.transfer({plan,mode,free:()=>carryStatus(a).free,execute:x=>act(a,x.id,x.key,{batch:true}),onFinish:moved=>{
+   const target=bagById(a,id)?.label||({desk:'書桌',wardrobe:'衣櫃',chest:'木箱',bed:'旅行袋','travel-bag':'旅行袋'})[id]||containers[id]?.name||'收納處';
+   events.appendTravel(a,'daily',(storing?'將物品存入':'從'+target+'取出')+(storing?target+'：':'：')+moved.join('、')+'。','');
+  }});
  }
- return Object.freeze({version:"1.6.0",sleepVisualPreparation,sleepVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
-})(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.6.0',requires:['engine.time','engine.events','character.life-actions'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);
+ return Object.freeze({version:"1.7.0",sleepVisualPreparation,sleepVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
+})(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.7.0',requires:['engine.time','engine.events','character.life-actions','items.containers','scene.object-interaction','scene.action-flow'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);
