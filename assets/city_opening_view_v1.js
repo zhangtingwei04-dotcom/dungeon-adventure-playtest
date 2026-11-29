@@ -946,6 +946,8 @@
     }
   }
   function updateHallDoorLight(exteriorLight,receiver){
+    const controls=get('otherDoorLightControls');
+    if(controls)controls.hidden=!corridorTrial||game.scene!=='rental-corridor';
     if(!corridorTrial||!lighting.roomEmission)return;
     hallRoomLight=lighting.roomEmission({exterior:exteriorLight,curtain:city.curtainState(game),lamp:city.isOpen(game,'lamp'),deskLamp:city.isOpen(game,'desk-lamp')});
     hallReceiverLight=receiver;
