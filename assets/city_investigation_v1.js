@@ -14,7 +14,7 @@
  {from:'rental-corridor',to:'rental-street',id:'stairs',action:'downstairs',minutes:3},
  {from:'rental-street',to:'rental-corridor',id:'return',action:'return',minutes:3}
  ].map(Object.freeze));
- function routes(actor,city){return routeDefs.filter(r=>r.from===actor.scene&&known(actor).includes(r.id)).map(r=>({...r,allowed:r.action!=='downstairs'||city.ready(actor)}));}
+ function routes(actor,city){return root.DungeonRouteVisibilityV1.adjacent(routeDefs,actor.scene,r=>known(actor).includes(r.id)).map(r=>({...r,allowed:r.action!=='downstairs'||city.ready(actor)}));}
  function visible(actor,city){return objects(city,actor.scene).filter(o=>known(actor).includes(o.id));}
  root.DungeonCityInvestigationV1=Object.freeze({scenes,objects,known,discover,visible,routes});
 })(window);
