@@ -33,7 +33,13 @@
  const wardrobeContents=a=>storage.contents(a.storageV1,wardrobeItems,'wardrobe');
  const clothingText=(a,id)=>root.DungeonClothingStateV1?.text(a,id,root.DungeonCharacterEnvironmentV1?.gear||{})||'';
  const syncExposure=a=>root.DungeonWeatherV1?.exposure(a,root.DungeonWeatherV1.isIndoor(a.scene));
- const moveItems=(a,commands)=>{syncExposure(a);return storage.apply(a.storageV1,wardrobeItems,a.equipmentV1,commands);};
+ const moveItems=(a,commands)=>{
+  const staged={locations:{...a.storageV1.locations}},equipment={...a.equipmentV1};
+  const trial=storage.apply(staged,wardrobeItems,equipment,commands);if(!trial.ok)return trial;
+  const previous=carryStatus(a),next=carryStatus({...a,storageV1:staged});
+  if(next.used>next.limit&&next.used>previous.used)return fullResult();
+  syncExposure(a);return storage.apply(a.storageV1,wardrobeItems,a.equipmentV1,commands);
+ };
  // Carry-only equipment action: no remote access to furniture.
  function wearCarried(a,id,equip){
   const item=itemById(id);if(!item)return {ok:false,reason:'找不到衣物。'};
@@ -78,6 +84,15 @@
   {id:'travel-bag',name:'旅行袋',container:'bed',kind:'bag'},
   {id:'cloth',name:'備用布巾',container:'chest'}
  ].map(Object.freeze));
+ // Initial city slot limits; no weight rules or changes to legacy forest inventory.
+ const carryLimits=Object.freeze({pockets:6,travelBag:24});
+ function carryStatus(a){
+  const items=Array.isArray(a.items)?a.items:[],hasBag=items.includes('旅行袋');
+  const used=items.filter(v=>v!=='旅行袋').length+Object.values(a.storageV1?.locations||{}).filter(v=>v==='carried').length;
+  const limit=hasBag?carryLimits.travelBag:carryLimits.pockets;
+  return {used,limit,free:Math.max(0,limit-used),hasBag};
+ }
+ const fullResult=()=>({ok:false,capacityBlocked:true,reason:'隨身空間不足，物品留在原處。'});
  const suppliesAt=(a,id)=>roomSupplies.filter(item=>item.container===id&&!(a.items??[]).includes(item.name));
  const isOpen=(a,id)=>a.flags.furnitureOpen?.[id]===true;
  const drawerIds=Object.freeze(['desk-drawer','desk-drawer-middle','desk-drawer-bottom']);
@@ -97,6 +112,21 @@
    steps.push({id,key:'open',wait:400},{id,key:available.length>1?'supply-take-all':'supply-take:'+available[0].id,wait:100},{id,key:'close',wait:400});
   }
   return {count,steps};
+ }
+ function quickClaimPlan(a,id){
+  if(id==='desk')return deskClaimPlan(a);
+  if(a.scene!=='rental-room')return {count:0,steps:[]};
+  const entries=id==='wardrobe'?wardrobeContents(a):['chest','bed',...drawerIds].includes(id)?suppliesAt(a,id):[];
+  if(!entries.length)return {count:0,steps:[]};
+  const steps=[];
+  if(id==='bed')steps.push({id,key:'supply-take:travel-bag',wait:0});
+  else {
+   if(!isOpen(a,id))steps.push({id,key:'open',wait:400});
+   if(id==='wardrobe')for(const item of entries)steps.push({id:'wardrobe-item:'+item.id,key:'item-take',wait:100});
+   else steps.push({id,key:entries.length>1?'supply-take-all':'supply-take:'+entries[0].id,wait:100});
+   steps.push({id,key:'close',wait:400});
+  }
+  return {count:entries.length,steps};
  }
  function closeDrawers(a,except){for(const id of drawerIds)if(id!==except)(a.flags.furnitureOpen??={})[id]=false;}
  const isWardrobeInteraction=id=>id==="wardrobe"||id==="wardrobe-items"||typeof id==="string"&&id.startsWith("wardrobe-item:");
@@ -141,16 +171,20 @@
    if(a.scene!=='rental-room'||!isOpen(a,id))return {ok:false,reason:'請先打開收納處。'};
    const available=suppliesAt(a,id);
    if(available.length<2)return {ok:false,reason:'沒有可一次領取的多件物品。'};
-   const minutes=available.length;
-   a.items.push(...available.map(v=>v.name));
-   const message='取出了'+available.map(v=>v.name).join('、')+'。';
+   const accepted=available.slice(0,carryStatus(a).free);
+   if(!accepted.length)return fullResult();
+   const minutes=accepted.length,remaining=available.length-minutes;
+   a.items.push(...accepted.map(v=>v.name));
+   const message='取出了'+accepted.map(v=>v.name).join('、')+'。'+(remaining?'空間不足，剩餘 '+remaining+' 件留在原處。':'');
    clock.advance(a,minutes,{reason:'room-supplies:take-all'});events.appendTravel(a,'daily',message,'');
-   return {ok:true,message,minutes};
+   return {ok:true,message,minutes,capacityBlocked:remaining>0};
   }
   if(key.startsWith('supply-take:')||key.startsWith('supply-store:')){
    const take=key.startsWith('supply-take:');
    const supply=roomSupplies.find(v=>v.id===key.split(':')[1]&&v.container===id);
    if(!supply||a.scene!=='rental-room'||(id==='bed'?supply.kind!=='bag':!isOpen(a,id)))return {ok:false,reason:'請先打開收納處。'};
+   if(take&&supply.kind!=='bag'&&!carryStatus(a).free)return fullResult();
+   if(!take&&supply.kind==='bag'&&carryStatus(a).used>carryLimits.pockets)return {ok:false,capacityBlocked:true,reason:'隨身空間不足，請先卸下部分物品，再放回旅行袋。'};
    if(take)a.items.push(supply.name);else a.items=a.items.filter(v=>v!==supply.name);
    const message=(take?'取出了':'放回了')+supply.name+'。';
    clock.advance(a,1,{reason:'room-supplies:'+key});events.appendTravel(a,'daily',message,'');
@@ -161,7 +195,7 @@
    if(isOpen(a,"door")||!setLock(a,rentalLock,key==="door-lock"))return {ok:false,reason:"目前無法操作門鎖。"};
    return {ok:true,message:key==="door-lock"?"房門已上鎖。":"房門已解鎖。",minutes:0};
   }
-  if(key==="notice-take"||key==="notice-store"){const take=key==="notice-take";a.reportV1.notice=take?"carried":"desk";a.items=a.items.filter(v=>v!==noticeId);if(take)a.items.push(noticeId);return {ok:true,message:take?"將報到通知隨身收好。":"將報到通知放回書桌。",minutes:0};}
+  if(key==="notice-take"||key==="notice-store"){const take=key==="notice-take";if(take&&!carryStatus(a).free)return fullResult();a.reportV1.notice=take?"carried":"desk";a.items=a.items.filter(v=>v!==noticeId);if(take)a.items.push(noticeId);return {ok:true,message:take?"將報到通知隨身收好。":"將報到通知放回書桌。",minutes:0};}
   if(key==="report"){const r=reportStatus(a),result=timed.complete(a.reportV1,reportConfig,a.worldMinutes,r.requirements);if(!result.ok)return result;a.reportV1.notice="delivered";a.items=a.items.filter(v=>v!==noticeId);const message=result.record.late?"辦妥了報到手續，雖然比預定時間晚了一些。":"報到手續辦妥了。";clock.advance(a,2,{reason:"report"});events.appendTravel(a,"daily",message,"後續等待燈火會安排考察。");return {ok:true,message,minutes:2};}
   if(key==="wait-open"){const r=reportStatus(a),minutes=(r.state==="early"?540:780)-r.minute;clock.advance(a,minutes,{reason:"wait"});return {ok:true,message:"事務所開始受理報到了。",minutes};}
   if(typeof id==="string"&&id.startsWith("wardrobe-item:")&&["item-equip","item-take","item-store"].includes(key)){
@@ -192,5 +226,5 @@
   else if(key==="return"){(a.flags.furnitureOpen??={}).door=false;minutes=3;to=a.scene==="rental-street"?"rental-corridor":"rental-room";const wasLocked=locked(a,rentalLock);if(to==="rental-room"&&wasLocked)setLock(a,rentalLock,false);message=to==="rental-corridor"?"回到二樓公共走廊。":wasLocked?"用鑰匙解鎖房門，回到私人房間。":"回到私人房間。"}
   const before=a.scene;clock.advance(a,minutes,{reason:"city-opening:"+key,fromScene:before,toScene:to});a.scene=to;events.appendTravel(a,"daily",message,thought);return {ok:true,message:thought||message,minutes}
  }
- return Object.freeze({version:"1.1.5",ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,deskClaimPlan,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
-})(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.1.5',requires:['engine.time','engine.events'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);
+ return Object.freeze({version:"1.1.6",ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,deskClaimPlan,quickClaimPlan,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
+})(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.1.6',requires:['engine.time','engine.events'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);
