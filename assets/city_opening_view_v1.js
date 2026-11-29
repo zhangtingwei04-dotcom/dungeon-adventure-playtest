@@ -735,20 +735,24 @@
 
   // Independent corridor art trial. One physical ID is shared by both views.
   // The original art stays fixed: only a clipped leaf moves over its doorway.
+  // Handle side refers to screen coordinates, not the physical door side.
+  // The same door always has opposite handle/hinge sides in the reverse view.
+  // Polygon is TL, TR, BR, BL. The knob ellipse is included in the moving leaf
+  // and in the source-cover mask, so a protruding knob cannot remain on the jamb.
   const hallDoorGeometry = {
     window: {
-      'door-05': [[81,105,237,184,237,853,81,936],81],
-      'door-04': [[31,53,86,76,86,437,31,488],86],
-      'door-03': [[10,24,49,36,49,291,10,320],10],
-      'door-02': [[47,185,213,92,213,936,47,857],213],
-      'door-01': [[11,43,53,30,53,340,11,299],53]
+      'door-05': {leaf:[81,105,237,184,237,853,81,936],handle:'right',knob:[226,566,19,20]},
+      'door-04': {leaf:[25,51,88,76,88,442,25,489],handle:'left',knob:[44,265,10,12]},
+      'door-03': {leaf:[9,24,49,36,49,291,9,320],handle:'right',knob:[43,174,7,8]},
+      'door-02': {leaf:[47,185,213,92,213,936,47,857],handle:'left',knob:[60,566,17,19]},
+      'door-01': {leaf:[12,44,55,27,55,337,12,301],handle:'left',knob:[18,189,9,10]}
     },
     stairs: {
-      'door-01': [[34,84,197,157,197,850,34,902],34],
-      'door-02': [[8,35,44,51,44,318,8,348],8],
-      'door-03': [[58,166,215,89,215,928,58,862],215],
-      'door-04': [[31,62,91,40,91,466,31,424],31],
-      'door-05': [[12,39,38,26,38,302,12,275],38]
+      'door-01': {leaf:[31,92,199,159,199,855,31,902],handle:'right',knob:[191,532,18,19]},
+      'door-02': {leaf:[8,35,44,51,44,318,8,348],handle:'right',knob:[37,197,6,8]},
+      'door-03': {leaf:[58,166,215,89,215,928,58,862],handle:'left',knob:[70,560,17,19]},
+      'door-04': {leaf:[29,61,91,40,91,466,29,424],handle:'right',knob:[80,265,9,12]},
+      'door-05': {leaf:[12,39,38,26,38,302,12,275],handle:'left',knob:[17,179,6,8]}
     }
   };
   const hallDoorOpen = new Set();
@@ -764,7 +768,11 @@
       return node;
     }
     for (const [facing, doors] of Object.entries(hallDoorGeometry)) {
-      for (const [id,[vertices,hinge]] of Object.entries(doors)) {
+      for (const [id,geometry] of Object.entries(doors)) {
+        const {leaf:vertices,handle,knob}=geometry;
+        const reverse=hallDoorGeometry[facing==='window'?'stairs':'window'][id];
+        if (!reverse || reverse.handle===handle) throw new Error('Invalid reverse door handedness: '+id);
+        const hinge=handle==='right'?vertices[0]:vertices[2];
         const original = get('corridor').querySelector('[data-hall-view="'+facing+'"] [data-door-id="'+id+'"]');
         if (!original) continue;
         const x=Number(original.getAttribute('x')), y=Number(original.getAttribute('y'));
@@ -772,13 +780,20 @@
         const clipId='hall-leaf-'+facing+'-'+id;
         const group=svg('g',{transform:'translate('+x+' '+y+')','pointer-events':'none','aria-hidden':'true',visibility:'hidden'});
         const clip=svg('clipPath',{id:clipId,clipPathUnits:'userSpaceOnUse'});
-        clip.append(svg('polygon',{points}));
-        const reveal=svg('polygon',{points,fill:'#241b17',stroke:'#31231b','stroke-width':.7});
+        const [cx,cy,rx,ry]=knob;
+        const knobShape={cx,cy,rx,ry};
+        clip.append(svg('polygon',{points}),svg('ellipse',knobShape));
+        const gradientId=clipId+'-portal';
+        const gradient=svg('linearGradient',{id:gradientId,x1:handle==='right'?'0%':'100%',x2:handle==='right'?'100%':'0%',y1:'0%',y2:'0%'});
+        gradient.append(svg('stop',{offset:'0%','stop-color':'#49372a'}),svg('stop',{offset:'26%','stop-color':'#2c211a'}),svg('stop',{offset:'100%','stop-color':'#211915'}));
+        const reveal=svg('g');
+        // Cover the knob beyond the quadrilateral first, then paint the opening.
+        reveal.append(svg('ellipse',{...knobShape,fill:'#392a20'}),svg('polygon',{points,fill:'url(#'+gradientId+')'}));
         const leaf=svg('g');
         const cropped=svg('g',{'clip-path':'url(#'+clipId+')'});
         cropped.append(svg('image',{href:original.getAttribute('href'),x:0,y:0,width:original.getAttribute('width'),height:original.getAttribute('height')}));
         leaf.append(cropped);
-        group.append(clip,reveal,leaf);
+        group.append(clip,gradient,reveal,leaf);
         original.after(group);
         if(!hallDoorLayers.has(id))hallDoorLayers.set(id,[]);
         hallDoorLayers.get(id).push({group,leaf,hinge});
@@ -788,7 +803,10 @@
   function poseHallDoor(id, progress) {
     for(const {group,leaf,hinge} of hallDoorLayers.get(id)||[]) {
       group.setAttribute('visibility',progress>0?'visible':'hidden');
-      const scale=1-.88*progress;
+      // Match the rental-room door's 0-to-90 degree inward swing and
+      // disappearance at full opening, rather than leaving a compressed strip.
+      const scale=Math.max(0,Math.cos(progress*Math.PI/2));
+      leaf.setAttribute('visibility',progress>=1?'hidden':'visible');
       leaf.setAttribute('transform','translate('+hinge+' 0) scale('+scale+' 1) translate('+(-hinge)+' 0)');
     }
   }
