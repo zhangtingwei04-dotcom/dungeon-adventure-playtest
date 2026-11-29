@@ -7630,7 +7630,7 @@ function cityAction(id,key){
  if(key==='curtain-close')cityObserving=false;
  // Room selection functions already render and save; do not rebuild the old panel first.
  if(s.scene!==before){render();return;}
- if(key==='read'){cityObject('report-notice');cityActionDialogue(cityCore.noticeText);return;}
+ if(key==='read'){cityObject('report-notice');if(before==='rental-room')cityActionDialogue(cityCore.noticeText);return;}
  if(key==='look'){cityWindowMenu();cityActionDialogue('你站在窗前，望著外面的街巷。');return;}
  if(before==='rental-room'&&['rest','mirror'].includes(key)){cityObject(id);cityActionDialogue(key==='rest'?'你在床邊坐了一會兒，讓自己稍微放鬆。':'你對著鏡子整理衣著和儀容。');return;}
  if(before==='rental-room'){
