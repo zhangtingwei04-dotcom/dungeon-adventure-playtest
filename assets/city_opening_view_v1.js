@@ -678,47 +678,46 @@
 
   // One travel action; the two door toggles are visual-only and cost no world time.
   async function leaveThroughDoor() {
-    if(doorTransit || game.scene!=='rental-room')return;
+    if(doorTransit||curtainAnimating||game.scene!=='rental-room')return;
     doorTransit=true;
-    const activeGame=game;
+    const activeGame=game,transitions=window.DungeonCityTransitionsV1,t=transitions.passageTiming;
     const wait=ms=>new Promise(resolve=>setTimeout(resolve,reduceMotion.matches?0:ms));
-    const show=message=>{
-      render();
-      get('status').textContent=message;
-    };
+    const show=message=>{render();get('status').textContent=message;};
     let result;
     try{
-      try{
-        if(!city.isOpen(game,'door')){
-          actWithFurnitureAudio('door','door-open');
-          show('打開房門……');
-          await wait(doorDuration + 20);
+      if(!city.isOpen(game,'door')){
+        actWithFurnitureAudio('door','door-open');
+        show('打開房門……');
+        await wait(doorDuration+20);
+      }
+      await wait(t.pause);
+      if(game!==activeGame||game.scene!=='rental-room')return;
+      show('走出房間……');
+      const wardrobeWasOpen=city.isOpen(game,'wardrobe');
+      await transitions.passage(get('scene'),get('room'),'98% 72%',()=>{
+        result=city.act(game,'door','leave');
+        if(!result.ok)return;
+        selected=null;hallDoorSelected=null;
+        if(corridorTrial){
+          prepareHallDoors();hallDoorOpen.add(rentalHallDoorId);
+          poseHallDoor(rentalHallDoorId,1);
         }
         show('走出房間……');
-        await wait(80);
-
-      }catch(error){
-        console.warn('Door animation interrupted; completing travel.',error);
+      });
+      if(result?.ok){
+        await wait(t.settle);
+        show('隨手關上房門……');
+        void furnitureAudio?.play('door',false);
+        if(corridorTrial){hallDoorOpen.delete(rentalHallDoorId);await animateHallDoor(rentalHallDoorId,false);}
+        else await wait(doorDuration);
+        if(wardrobeWasOpen&&!city.isOpen(game,'wardrobe'))void furnitureAudio?.play('wardrobe',false);
       }
-      if(game!==activeGame)return;
-      if(game.scene==='rental-room'){
-        const wardrobeWasOpen=city.isOpen(game,'wardrobe');
-        result=city.act(game,'door','leave');
-        if (result.ok) {
-          show('隨手關上房門……');
-          void furnitureAudio?.play('door', false);
-          await wait(window.DungeonCityTransitionsV1.timing.fade);
-        }
-        if(result.ok&&wardrobeWasOpen&&!city.isOpen(game,'wardrobe'))void furnitureAudio?.play('wardrobe',false);
-      }
-      if(result?.ok)selected=null;
     }catch(error){
       console.error('Room exit failed',error);
-      result={ok:false,reason:'未能切換地點，請再試一次。'};
+      if(!result?.ok)result={ok:false,reason:'未能切換地點，請再試一次。'};
     }finally{
+      if(result?.ok){hallDoorOpen.delete(rentalHallDoorId);poseHallDoor(rentalHallDoorId,0);}
       doorTransit=false;
-      get('reset').disabled=false;
-      get('layoutQuick').disabled=false;
       if(result)get('status').textContent=result.ok?result.message+'（'+result.minutes+'分鐘）':result.reason;
       render();
     }
@@ -1045,7 +1044,7 @@
   // Returning is one travel action, with zero-minute visual door toggles.
   async function returnThroughDoor(){
     if(doorTransit||hallDoorBusy||curtainAnimating||game.scene!=='rental-corridor')return;
-    const activeGame=game;
+    const activeGame=game,transitions=window.DungeonCityTransitionsV1,t=transitions.passageTiming;
     doorTransit=true;
     let result;
     const wait=ms=>new Promise(resolve=>setTimeout(resolve,reduceMotion.matches?0:ms));
@@ -1061,19 +1060,20 @@
           await animateHallDoor(rentalHallDoorId,true);
         }else await wait(doorDuration);
       }
-      show('走進房間……');
-      await wait(80);
+      await wait(t.pause);
       if(game!==activeGame||game.scene!=='rental-corridor')return;
-      result=city.act(game,'return','return');
-      if(!result.ok)return;
-      // Render the already-open door from the interior before closing it.
-      city.act(game,'door','door-open');
-      hallDoorOpen.delete(rentalHallDoorId);
-      poseHallDoor(rentalHallDoorId,0);
-      hallDoorSelected=null;
-      selected=null;
       show('走進房間……');
-      await wait(window.DungeonCityTransitionsV1.timing.fade);
+      await transitions.passage(get('scene'),get('corridor'),corridorFacing==='window'?'12% 70%':'64% 58%',()=>{
+        result=city.act(game,'return','return');
+        if(!result.ok)return;
+        city.act(game,'door','door-open');
+        hallDoorOpen.delete(rentalHallDoorId);
+        poseHallDoor(rentalHallDoorId,0);
+        hallDoorSelected=null;selected=null;
+        show('走進房間……');
+      });
+      if(!result?.ok)return;
+      await wait(t.settle);
       actWithFurnitureAudio('door','door-close');
       show('隨手關上房門……');
       await wait(doorDuration);
@@ -1117,7 +1117,7 @@
     get('scene').dataset.scene = game.scene;
     const viewKey = observingWindow ? 'window-view' : game.scene;
     const transitions = window.DungeonCityTransitionsV1;
-    if (transitions.sceneFadeAllowed(lastSceneView, viewKey)) transitions.fadeScene(get('scene'));
+    if (!doorTransit && transitions.sceneFadeAllowed(lastSceneView, viewKey)) transitions.fadeScene(get('scene'));
     lastSceneView = viewKey;
     get('room').dataset.observing=String(observingWindow);
     get('room').dataset.lamp = city.isOpen(game, 'lamp') ? 'on' : 'off';
