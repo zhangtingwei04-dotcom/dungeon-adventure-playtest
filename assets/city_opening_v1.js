@@ -86,36 +86,55 @@
  ].map(Object.freeze));
  // Initial city slot limits; no weight rules or changes to legacy forest inventory.
  const carryLimits=Object.freeze({pockets:6,travelBag:24});
+ // The original bag retains its legacy marker; additional instances use unique stable IDs.
+ const isBagId=id=>typeof id==='string'&&/^travel-bag(?:-[2-9][0-9]*|-1[0-9]+)?$/.test(id);
+ function bags(a){return [{id:'travel-bag',name:'旅行袋',label:'初始旅行袋',capacity:24,location:(a.items||[]).includes('旅行袋')?'carried':'bed'},...Object.entries(a.flags?.extraBagsV1||{}).map(([id,b])=>({id,name:b.name,label:b.label,capacity:b.capacity,location:b.location}))];}
+ const bagById=(a,id)=>bags(a).find(b=>b.id===id);
+ const bedBag=a=>bags(a).find(b=>b.location==='bed')||null;
+ const carriedBags=a=>bags(a).filter(b=>b.location==='carried');
+ const bagAccessible=(a,id)=>{const b=bagById(a,id);return !!b&&(b.location==='carried'||b.location==='bed'&&a.scene==='rental-room');};
+ function addBag(a,{name='旅行袋',label,capacity=24}={}){
+  if(!Number.isSafeInteger(capacity)||capacity<1||capacity>1000||typeof name!=='string'||!name.trim())return null;
+  const all=a.flags.extraBagsV1??={};let n=2;while(all['travel-bag-'+n])n++;
+  const id='travel-bag-'+n;all[id]={name,label:label||name+' '+n,capacity,location:'carried'};return id;
+ }
+ function moveBag(a,id,to){
+  const b=bagById(a,id);if(a.scene!=='rental-room'||!b||!['bed','carried'].includes(to)||b.location===to)return {ok:false,reason:'旅行袋不在可操作的位置。'};
+  if(to==='bed'&&bedBag(a))return {ok:false,reason:'床邊已放有旅行袋。'};
+  if(id==='travel-bag'){if(to==='carried')a.items.push('旅行袋');else a.items=a.items.filter(v=>v!=='旅行袋');}
+  else a.flags.extraBagsV1[id].location=to;
+  return {ok:true,message:(to==='bed'?'放下了':'攜帶了')+b.label+'。',minutes:1,moved:[b.label]};
+ }
  function carryStatus(a){
-  const items=Array.isArray(a.items)?a.items:[],hasBag=items.includes('旅行袋');
+  const items=Array.isArray(a.items)?a.items:[],hasBag=carriedBags(a).length>0;
   const pocketUsed=items.filter(v=>v!=='旅行袋').length+Object.values(a.storageV1?.locations||{}).filter(v=>v==='carried').length;
-  const bagUsed=suppliesAt(a,'travel-bag').length;
+  const bagUsed=carriedBags(a).reduce((n,b)=>n+suppliesAt(a,b.id).length,0);
   const used=pocketUsed,limit=carryLimits.pockets;
-  return {used,limit,free:Math.max(0,limit-used),hasBag,pocketUsed,bagUsed,bagLimit:carryLimits.travelBag};
+  return {used,limit,free:Math.max(0,limit-used),hasBag,pocketUsed,bagUsed,bagLimit:carriedBags(a).reduce((n,b)=>n+b.capacity,0)};
  }
  const fullResult=()=>({ok:false,capacityBlocked:true,reason:'隨身空間不足，物品留在原處。'});
  const supplyHome=(a,item)=>item.kind==='bag'?item.container:a.flags.supplyHomesV1?.[item.id]||item.container;
  const suppliesAt=(a,id)=>roomSupplies.filter(item=>supplyHome(a,item)===id&&!(a.items??[]).includes(item.name));
  const storageLimits=Object.freeze({'desk-drawer':4,'desk-drawer-middle':4,'desk-drawer-bottom':4,chest:20,'travel-bag':24});
- const accepts=(id,item)=>item.kind!=='bag'&&!item.protected&&(id==='chest'||id==='travel-bag'||item.container===id);
+ const accepts=(id,item)=>item.kind!=='bag'&&!item.protected&&(id==='chest'||isBagId(id)||item.container===id);
  const storableAt=(a,id)=>roomSupplies.filter(item=>a.items.includes(item.name)&&accepts(id,item));
- const containerSpace=(a,id)=>({used:suppliesAt(a,id).length,limit:storageLimits[id]||0,free:Math.max(0,(storageLimits[id]||0)-suppliesAt(a,id).length)});
+ const containerSpace=(a,id)=>{const limit=bagById(a,id)?.capacity||storageLimits[id]||0,used=suppliesAt(a,id).length;return {used,limit,free:Math.max(0,limit-used)};};
  const storeFull=()=>({ok:false,capacityBlocked:true,reason:'收納空間不足，物品仍隨身攜帶。'});
- const bagAccessible=a=>a.scene==='rental-room'||a.items.includes('旅行袋');
  const takeFree=(a,id)=>carryStatus(a).free;
  function quickStorePlan(a,id){
-  if(a.scene!=='rental-room'&&!(id==='travel-bag'&&bagAccessible(a)))return {count:0,steps:[]};
+  if(a.scene!=='rental-room'&&!(isBagId(id)&&bagAccessible(a,id)))return {count:0,steps:[]};
   const steps=[];let count=0;
-  if(id==='bed')return a.items.includes('旅行袋')?{count:0,steps:[]}:quickStorePlan(a,'travel-bag');
+  if(id==='bed')return bedBag(a)?quickStorePlan(a,bedBag(a).id):{count:0,steps:[]};
+  if(isBagId(id)&&!bagAccessible(a,id))return {count:0,steps:[]};
   const targets=id==='desk'?drawerIds:[id];
   for(const target of targets){
    const items=target==='wardrobe'?wardrobeItems.filter(v=>itemLocation(a,v.id)==='carried'):storableAt(a,target);
    if(!items.length)continue;count+=items.length;
    // Opening another drawer closes the previously open drawer. For a desk batch,
    // every target is explicitly opened after the initial close sequence.
-   if(target!=='travel-bag'&&(id==='desk'||!isOpen(a,target)))steps.push({id:target,key:'open',wait:400});
+   if(!isBagId(target)&&(id==='desk'||!isOpen(a,target)))steps.push({id:target,key:'open',wait:400});
    for(const item of items)steps.push(target==='wardrobe'?{id:'wardrobe-item:'+item.id,key:'item-store',wait:100}:{id:target,key:'supply-store:'+item.id,wait:100});
-   if(target!=='travel-bag')steps.push({id:target,key:'close',wait:400});
+   if(!isBagId(target))steps.push({id:target,key:'close',wait:400});
   }
   if(id==='desk'&&count)steps.unshift(...drawerIds.filter(drawer=>isOpen(a,drawer)).map(drawer=>({id:drawer,key:'close',wait:400})));
   return {count,steps};
@@ -141,12 +160,13 @@
  }
  function quickClaimPlan(a,id){
   if(id==='desk')return deskClaimPlan(a);
-  if(id==='bed')return a.scene==='rental-room'&&!a.items.includes('旅行袋')?quickClaimPlan(a,'travel-bag'):{count:0,steps:[]};
-  if(a.scene!=='rental-room'&&!(id==='travel-bag'&&bagAccessible(a)))return {count:0,steps:[]};
-  const entries=id==='wardrobe'?wardrobeContents(a):['chest','travel-bag',...drawerIds].includes(id)?suppliesAt(a,id):[];
+  if(id==='bed')return a.scene==='rental-room'&&bedBag(a)?quickClaimPlan(a,bedBag(a).id):{count:0,steps:[]};
+  if(isBagId(id)&&!bagAccessible(a,id))return {count:0,steps:[]};
+  if(a.scene!=='rental-room'&&!(isBagId(id)&&bagAccessible(a,id)))return {count:0,steps:[]};
+  const entries=id==='wardrobe'?wardrobeContents(a):(isBagId(id)||['chest',...drawerIds].includes(id))?suppliesAt(a,id):[];
   if(!entries.length)return {count:0,steps:[]};
   const steps=[];
-  if(id==='travel-bag')for(const item of entries)steps.push({id,key:'supply-take:'+item.id,wait:100});
+  if(isBagId(id))for(const item of entries)steps.push({id,key:'supply-take:'+item.id,wait:100});
   else {
    if(!isOpen(a,id))steps.push({id,key:'open',wait:400});
    if(id==='wardrobe')for(const item of entries)steps.push({id:'wardrobe-item:'+item.id,key:'item-take',wait:100});
@@ -176,7 +196,7 @@
   }
   return {id,text:open&&id==="wardrobe"?"衣櫃內有 "+wardrobeContents(a).length+" 件衣物。":open?item.open:item.closed,actions:choices};
  }
- function inspect(a,id){if(id==='travel-bag'&&bagAccessible(a)){const items=suppliesAt(a,id);return {id,text:items.length?'袋內有：'+items.map(v=>v.name).join('、')+'。':'旅行袋目前是空的。',actions:[...items.map(v=>['supply-take:'+v.id,'取出'+v.name]),...storableAt(a,id).map(v=>['supply-store:'+v.id,'放入'+v.name]),...(a.scene==='rental-room'&&!a.items.includes('旅行袋')?[['bag-back','返回床邊']]:[])]};}if(id==="report-notice"&&((a.scene==="rental-room"&&a.reportV1.notice==='desk')||a.items.includes(noticeId)))return {id,text:noticeText,actions:[...(a.scene==='rental-room'&&a.reportV1.notice==='desk'?[['notice-take','收好通知']]:[]),...(a.items.includes(noticeId)&&!a.flags.noticeRead?[['read','閱讀通知']]:[]),...(a.scene==="rental-room"&&a.reportV1.notice==='desk'?[["notice-back","返回書桌"]]:a.scene==="rental-street"?[["report-back","返回事務所"]]:[])]};if(a.scene==="rental-street"&&id==="report-office"){const r=reportStatus(a);const missing=r.requirements.filter(q=>!q.ok);const readyToReport=!r.completed&&missing.length===0;const wait=r.state==='early'?540-r.minute:r.state==='break'?780-r.minute:0;return {id,text:r.completed?'報到手續已辦妥。接下來，等候燈火會的安排。':r.message+(missing.length?'\\n還得準備好'+missing.map(q=>q.label).join('及')+'。':''),actions:[...(readyToReport&&r.accept?[["report","辦理報到"]]:[]),...(readyToReport&&!r.accept&&wait>0?[["wait-open","等候開始受理（"+wait+"分鐘）"]]:[]),...(a.items.includes(noticeId)?[["notice-view","查看報到通知"]]:[])]};}if(a.scene==="rental-room"&&isOpen(a,"wardrobe")){if(id==="wardrobe-items")return {id,text:"選擇要管理的衣物。",actions:[...wardrobeItems.map(item=>["item:"+item.id,item.name+"（"+({carried:"隨身",equipped:"穿戴中",container:"衣櫃"}[itemLocation(a,item.id)?.split(":")[0]]??"未知")+"）"]),["storage-back","返回衣櫃"]]};if(typeof id==="string"&&id.startsWith("wardrobe-item:")){const item=itemById(id.slice(14));if(!item)return null;const pos=itemLocation(a,item.id),home=storage.home(item),worn=item.slot&&pos===storage.equip(item);return {id,text:item.name+"・"+(worn?"穿戴中":pos===home?"存放於衣櫃":"隨身攜帶")+"\n"+clothingText(a,item.id),actions:[...(item.slot&&!worn?[["item-equip","穿上"]]:[]),...(pos===home?[["item-take","收進隨身物品"]]:[]),...(pos!==home?[["item-store",worn?"脫下並放回":"放回衣櫃"]]:[]),["storage-list","返回衣物列表"]]};}}if(a.scene==="rental-corridor"){const door=floor2.find(o=>o.id===id);if(door?.description)return {id,text:door.description,actions:[]};if(id==="return")return {id,text:locked(a,rentalLock)?"自己的房門已上鎖。":"自己的房門未上鎖。",actions:!locked(a,rentalLock)||canUnlock(a,rentalLock)?[["return","回到房間"]]:[]};if(id==="stairs")return {id,text:ready(a)?"木造樓梯通往一樓。":"木造樓梯通往一樓。前往街道前，請先回房換好外出衣著與鞋子。",actions:ready(a)?[["downstairs","下樓前往街道"]]:[]};return null;}if(a.scene==="rental-street"){return id==="return"?{id,text:"沿原路上樓，回到二樓走廊。",actions:[["return","返回住宅走廊"]]}:null;}if(a.scene==="rental-room"&&!objects.some(o=>o.id===id)||a.scene==="rental-street"&&id!=="return"||!["rental-room","rental-street"].includes(a.scene))return null;if(Object.hasOwn(containers,id))return inspectContainer(a,id);if(id==="bed"){const carried=a.items.includes('旅行袋');return {id,text:carried?'一張簡單的木床，床邊的旅行袋放置處空著。':'一張簡單的木床，床邊放著旅行袋。',actions:[...actions.bed,...(carried?[]:[['bag-view','檢視旅行袋']]),[carried?'supply-store:travel-bag':'supply-take:travel-bag',carried?'將旅行袋放回床邊':'攜帶旅行袋']]};}if(id==="desk-lamp")return {id,text:isOpen(a,id)?"桌上油燈正亮著，暖光照在書桌上。":"桌上油燈已熄滅。",actions:[[isOpen(a,id)?"desk-lamp-off":"desk-lamp-on",isOpen(a,id)?"熄滅桌燈":"點亮桌燈"]]};if(id==="desk")return {id,text:a.reportV1.notice==="delivered"?"報到通知已交付。":a.reportV1.notice==="carried"?"報到通知已隨身攜帶。":"桌上放著軍校寄來的報到通知。",actions:[...(a.reportV1.notice==="desk"?[["read",a.flags.noticeRead?"查看校方通知":"閱讀校方通知"]]:[]),...(a.reportV1.notice==="desk"?[["notice-take","領取校方通知"]]:[]),...(a.reportV1.notice==="carried"?[["notice-store","將通知放回書桌"]]:[]),["drawer-view:desk-drawer","查看上層抽屜"],["drawer-view:desk-drawer-middle","查看中層抽屜"],["drawer-view:desk-drawer-bottom","查看下層抽屜"]]};if(id==="lamp")return {id,text:isOpen(a,id)?"吊燈正亮著。":"吊燈已熄滅。",actions:[[isOpen(a,id)?"switch-off":"switch-on",isOpen(a,id)?"熄滅吊燈":"點亮吊燈"]]};if(id==="window"){const state=curtainState(a);return {id,text:{open:"窗簾已拉開，可以看見城鎮。",half:"窗簾半開，部分自然光進入室內。",closed:"窗簾已拉上，只剩少量透光。"}[state],actions:[...([["curtain-open","拉開窗簾"],["curtain-half","半開窗簾"],["curtain-close","拉上窗簾"]].filter(([key])=>key!==({open:"curtain-open",half:"curtain-half",closed:"curtain-close"}[state]))),...(state!=="closed"?actions.window:[])]};}if(id==="door"){const open=isOpen(a,id),lock=locked(a,rentalLock),key=canUnlock(a,rentalLock);return {id,text:open?"房門已打開。":lock?"房門已上鎖。":"房門關著，尚未上鎖。",actions:[...(open?[["door-close","關上房門"]]:lock?(key?[["door-unlock","解鎖房門"]]:[["lock-inspect","調查門鎖"]]):[["door-open","打開房門"],...(key?[["door-lock","上鎖"]]:[])]),...(!lock||key?actions.door:[])]};}const descriptions={bed:"一張簡單的木床，床邊放著昨晚整理好的物品。",desk:a.flags.noticeRead?"校方通知已閱讀，報到事項尚待確認。":"桌上放著軍校寄來的通知。",window:"街巷在窗外延伸。",mirror:"鏡中的自己，正準備開始新的一天。",door:ready(a)?"已經換好外出衣著，可以出門。":"先換好外出衣著，再出門。",return:"沿著街道走回自己的出租屋。"};return {id,text:descriptions[id],actions:actions[id]}}
+ function inspect(a,id){if(id==='bag-place-select'&&a.scene==='rental-room'&&!bedBag(a)){const list=carriedBags(a);return {id,text:'選擇要放在床邊的旅行袋。',actions:[...list.map(b=>['bag-place:'+b.id,b.label+'（'+containerSpace(a,b.id).used+'/'+b.capacity+' 格）']),['bag-back','返回床邊']]};}if(isBagId(id)&&bagAccessible(a,id)){const items=suppliesAt(a,id);return {id,text:items.length?'袋內有：'+items.map(v=>v.name).join('、')+'。':'旅行袋目前是空的。',actions:[...items.map(v=>['supply-take:'+v.id,'取出'+v.name]),...storableAt(a,id).map(v=>['supply-store:'+v.id,'放入'+v.name]),...(bagById(a,id).location==='bed'?[['bag-back','返回床邊']]:[])]};}if(id==="report-notice"&&((a.scene==="rental-room"&&a.reportV1.notice==='desk')||a.items.includes(noticeId)))return {id,text:noticeText,actions:[...(a.scene==='rental-room'&&a.reportV1.notice==='desk'?[['notice-take','收好通知']]:[]),...(a.items.includes(noticeId)&&!a.flags.noticeRead?[['read','閱讀通知']]:[]),...(a.scene==="rental-room"&&a.reportV1.notice==='desk'?[["notice-back","返回書桌"]]:a.scene==="rental-street"?[["report-back","返回事務所"]]:[])]};if(a.scene==="rental-street"&&id==="report-office"){const r=reportStatus(a);const missing=r.requirements.filter(q=>!q.ok);const readyToReport=!r.completed&&missing.length===0;const wait=r.state==='early'?540-r.minute:r.state==='break'?780-r.minute:0;return {id,text:r.completed?'報到手續已辦妥。接下來，等候燈火會的安排。':r.message+(missing.length?'\\n還得準備好'+missing.map(q=>q.label).join('及')+'。':''),actions:[...(readyToReport&&r.accept?[["report","辦理報到"]]:[]),...(readyToReport&&!r.accept&&wait>0?[["wait-open","等候開始受理（"+wait+"分鐘）"]]:[]),...(a.items.includes(noticeId)?[["notice-view","查看報到通知"]]:[])]};}if(a.scene==="rental-room"&&isOpen(a,"wardrobe")){if(id==="wardrobe-items")return {id,text:"選擇要管理的衣物。",actions:[...wardrobeItems.map(item=>["item:"+item.id,item.name+"（"+({carried:"隨身",equipped:"穿戴中",container:"衣櫃"}[itemLocation(a,item.id)?.split(":")[0]]??"未知")+"）"]),["storage-back","返回衣櫃"]]};if(typeof id==="string"&&id.startsWith("wardrobe-item:")){const item=itemById(id.slice(14));if(!item)return null;const pos=itemLocation(a,item.id),home=storage.home(item),worn=item.slot&&pos===storage.equip(item);return {id,text:item.name+"・"+(worn?"穿戴中":pos===home?"存放於衣櫃":"隨身攜帶")+"\n"+clothingText(a,item.id),actions:[...(item.slot&&!worn?[["item-equip","穿上"]]:[]),...(pos===home?[["item-take","收進隨身物品"]]:[]),...(pos!==home?[["item-store",worn?"脫下並放回":"放回衣櫃"]]:[]),["storage-list","返回衣物列表"]]};}}if(a.scene==="rental-corridor"){const door=floor2.find(o=>o.id===id);if(door?.description)return {id,text:door.description,actions:[]};if(id==="return")return {id,text:locked(a,rentalLock)?"自己的房門已上鎖。":"自己的房門未上鎖。",actions:!locked(a,rentalLock)||canUnlock(a,rentalLock)?[["return","回到房間"]]:[]};if(id==="stairs")return {id,text:ready(a)?"木造樓梯通往一樓。":"木造樓梯通往一樓。前往街道前，請先回房換好外出衣著與鞋子。",actions:ready(a)?[["downstairs","下樓前往街道"]]:[]};return null;}if(a.scene==="rental-street"){return id==="return"?{id,text:"沿原路上樓，回到二樓走廊。",actions:[["return","返回住宅走廊"]]}:null;}if(a.scene==="rental-room"&&!objects.some(o=>o.id===id)||a.scene==="rental-street"&&id!=="return"||!["rental-room","rental-street"].includes(a.scene))return null;if(Object.hasOwn(containers,id))return inspectContainer(a,id);if(id==="bed"){const b=bedBag(a),carried=carriedBags(a);return {id,text:b?'一張簡單的木床，床邊放著'+b.label+'。':'一張簡單的木床，床邊的旅行袋放置處空著。',actions:[...actions.bed,...(b?[['bag-view','檢視旅行袋'],['bag-pick:'+b.id,'攜帶旅行袋']]:carried.length===1?[['bag-place:'+carried[0].id,'將旅行袋放回床邊']]:carried.length>1?[['bag-place-select','放置旅行袋']]:[])]};}if(id==="desk-lamp")return {id,text:isOpen(a,id)?"桌上油燈正亮著，暖光照在書桌上。":"桌上油燈已熄滅。",actions:[[isOpen(a,id)?"desk-lamp-off":"desk-lamp-on",isOpen(a,id)?"熄滅桌燈":"點亮桌燈"]]};if(id==="desk")return {id,text:a.reportV1.notice==="delivered"?"報到通知已交付。":a.reportV1.notice==="carried"?"報到通知已隨身攜帶。":"桌上放著軍校寄來的報到通知。",actions:[...(a.reportV1.notice==="desk"?[["read",a.flags.noticeRead?"查看校方通知":"閱讀校方通知"]]:[]),...(a.reportV1.notice==="desk"?[["notice-take","領取校方通知"]]:[]),...(a.reportV1.notice==="carried"?[["notice-store","將通知放回書桌"]]:[]),["drawer-view:desk-drawer","查看上層抽屜"],["drawer-view:desk-drawer-middle","查看中層抽屜"],["drawer-view:desk-drawer-bottom","查看下層抽屜"]]};if(id==="lamp")return {id,text:isOpen(a,id)?"吊燈正亮著。":"吊燈已熄滅。",actions:[[isOpen(a,id)?"switch-off":"switch-on",isOpen(a,id)?"熄滅吊燈":"點亮吊燈"]]};if(id==="window"){const state=curtainState(a);return {id,text:{open:"窗簾已拉開，可以看見城鎮。",half:"窗簾半開，部分自然光進入室內。",closed:"窗簾已拉上，只剩少量透光。"}[state],actions:[...([["curtain-open","拉開窗簾"],["curtain-half","半開窗簾"],["curtain-close","拉上窗簾"]].filter(([key])=>key!==({open:"curtain-open",half:"curtain-half",closed:"curtain-close"}[state]))),...(state!=="closed"?actions.window:[])]};}if(id==="door"){const open=isOpen(a,id),lock=locked(a,rentalLock),key=canUnlock(a,rentalLock);return {id,text:open?"房門已打開。":lock?"房門已上鎖。":"房門關著，尚未上鎖。",actions:[...(open?[["door-close","關上房門"]]:lock?(key?[["door-unlock","解鎖房門"]]:[["lock-inspect","調查門鎖"]]):[["door-open","打開房門"],...(key?[["door-lock","上鎖"]]:[])]),...(!lock||key?actions.door:[])]};}const descriptions={bed:"一張簡單的木床，床邊放著昨晚整理好的物品。",desk:a.flags.noticeRead?"校方通知已閱讀，報到事項尚待確認。":"桌上放著軍校寄來的通知。",window:"街巷在窗外延伸。",mirror:"鏡中的自己，正準備開始新的一天。",door:ready(a)?"已經換好外出衣著，可以出門。":"先換好外出衣著，再出門。",return:"沿著街道走回自己的出租屋。"};return {id,text:descriptions[id],actions:actions[id]}}
  // Interaction presentation is separate from action authority (travel still
  // calls inspect/act via the navigation dock).
  function interactionView(a,id,{standalone=false}={}){
@@ -195,6 +215,11 @@
  }
  function act(a,id,key,{batch=false}={}){
   const view=inspect(a,id);if(!view?.actions.some(x=>x[0]===key))return {ok:false,reason:"無法在目前位置執行此行動。"};
+  if(key.startsWith('bag-pick:')||key.startsWith('bag-place:')){
+   const bagId=key.slice(key.indexOf(':')+1),result=moveBag(a,bagId,key.startsWith('bag-pick:')?'carried':'bed');
+   if(result.ok){clock.advance(a,1,{reason:'bag-location'});if(!batch)events.appendTravel(a,'daily',result.message,'');}
+   return result;
+  }
   if(key==='supply-take-all'){
    if(a.scene!=='rental-room'||!isOpen(a,id))return {ok:false,reason:'請先打開收納處。'};
    const available=suppliesAt(a,id);
@@ -210,7 +235,8 @@
   if(key.startsWith('supply-take:')||key.startsWith('supply-store:')){
    const take=key.startsWith('supply-take:');
    const supply=roomSupplies.find(v=>v.id===key.split(':')[1]);
-   if(!supply||(a.scene!=='rental-room'&&!(id==='travel-bag'&&bagAccessible(a)))||(id==='bed'?supply.kind!=='bag':id!=='travel-bag'&&!isOpen(a,id)))return {ok:false,reason:'請先打開收納處。'};
+   if(isBagId(id)&&!bagAccessible(a,id))return {ok:false,reason:'旅行袋不在可操作的位置。'};
+   if(!supply||(a.scene!=='rental-room'&&!(isBagId(id)&&bagAccessible(a,id)))||(id==='bed'?supply.kind!=='bag':!isBagId(id)&&!isOpen(a,id)))return {ok:false,reason:'請先打開收納處。'};
    if(take&&!suppliesAt(a,id).includes(supply)||!take&&(!a.items.includes(supply.name)||(id==='bed'?supply.kind!=='bag':!accepts(id,supply))))return {ok:false,reason:'物品不在可操作的位置。'};
    if(take&&supply.kind!=='bag'&&!takeFree(a,id))return fullResult();
    // Taking or setting down a bag does not transfer its contents into pockets.
@@ -285,12 +311,12 @@
    if(interrupted&&!reason)reason=interrupted;
    const summary='已'+verb+' '+moved.length+' 件物品。'+(reason?' '+reason:'');
    if(!done&&moved.length){
-    const target=({desk:'書桌',wardrobe:'衣櫃',chest:'木箱',bed:'旅行袋','travel-bag':'旅行袋'})[id]||containers[id]?.name||'收納處';
+    const target=bagById(a,id)?.label||({desk:'書桌',wardrobe:'衣櫃',chest:'木箱',bed:'旅行袋','travel-bag':'旅行袋'})[id]||containers[id]?.name||'收納處';
     events.appendTravel(a,'daily',(storing?'將物品存入':'從'+target+'取出')+(storing?target+'：':'：')+moved.join('、')+'。','');
    }
    done=true;return {count:moved.length,moved:[...moved],blocked,reason,message:summary};
   }
   return {plan,step,finish};
  }
- return Object.freeze({version:"1.2.3",ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
-})(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.2.3',requires:['engine.time','engine.events'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);
+ return Object.freeze({version:"1.3.0",bags,bagById,bedBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
+})(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.3.0',requires:['engine.time','engine.events'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);
