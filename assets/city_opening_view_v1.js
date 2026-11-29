@@ -568,6 +568,20 @@
   }
   window.addEventListener('resize',()=>{if(game.scene==='rental-room')renderWeather();});
 
+  function renderCorridorWindow(visible, light, minute) {
+    const hall = get('corridor');
+    const twilight = (minute >= 300 && minute < 430) || (minute >= 1040 && minute < 1140);
+    const shade = Math.min(.84, Math.max(0, (1 - light.outsideBrightness) * .82));
+    const mist = Math.min(.48, (visible.fog || 0) * 1.1 + (visible.snow || 0) * .12) * (1 - shade * .64);
+    hall.style.setProperty('--hall-glass-color', twilight ? '#875444' : '#18223d');
+    hall.style.setProperty('--hall-glass-shade', shade.toFixed(3));
+    hall.style.setProperty('--hall-glass-fog', mist.toFixed(3));
+    hall.style.setProperty('--hall-glass-rain', String(.22 + (visible.rain || 0) * .35));
+    const facingWindow = game.scene === 'rental-corridor' && hall.dataset.facing === 'window';
+    hall.dataset.glassRain = String(facingWindow && !document.hidden && visible.rain > 0);
+    hall.dataset.glassSnow = String(facingWindow && !document.hidden && visible.snow > 0);
+  }
+
   function renderWeather() {
     const room = game.scene === 'rental-room';
     const preview = parentPreview?.kind||weatherPicker.value;
@@ -577,6 +591,7 @@
     const portal=corridorLighting(light,previewMinute??game.worldMinutes);
     renderRoomLighting(light,portal);
     renderDoorAmbient(portal);
+    renderCorridorWindow(visible, light, previewMinute ?? game.worldMinutes % 1440);
     get('street').style.filter = 'brightness('+Math.max(.14,light.outsideBrightness)+') saturate('+light.outsideSaturation+')';
     const windowShade = furniture.get('window').querySelector('.window-exterior-shade');
     // Weather tone and canvas already provide cloud/fog attenuation; this layer is time-of-day only.
