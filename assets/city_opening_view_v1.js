@@ -473,7 +473,7 @@
     const bed=placements.find(p=>p.id==='bed');
     if(bed){
       layout.position(bedsideBag,{x:bed.x+bed.width*bed.scale*.57,y:bed.y-3,width:9,scale:bed.scale,angle:0,z:bed.z+1});
-      bedsideBag.style.display=city.suppliesAt(game,'bed').some(item=>item.id==='travel-bag')?'block':'none';
+      bedsideBag.style.display=!!city.bedBag(game)?'block':'none';
     }
     for (const item of placements) {
       const element = furniture.get(item.id);
@@ -1232,7 +1232,8 @@
       const choice=button(label, () => {
         if(doorTransit||curtainAnimating)return;
         if(key.startsWith('drawer-view:')){select(key.slice(12));return;}
-        if(key==='bag-view'){select('travel-bag');return;}
+        if(key==='bag-view'){const bag=city.bedBag(game);if(bag)select(bag.id);return;}
+        if(key==='bag-place-select'){select('bag-place-select');return;}
         if(key==='bag-back'){select('bed');return;}
         if(key==='notice-back'){select('desk');return;}
         if(key==='report-back'){select(selected==='report-notice'?'report-office':null);return;}
@@ -1250,6 +1251,7 @@
         get('status').textContent = result.ok
           ? result.message + (result.minutes ? '（' + result.minutes + '分鐘）' : '')
           : result.reason;
+        if(result.ok&&(key.startsWith('bag-place:')||key.startsWith('bag-pick:')))selected='bed';
         if(result.ok&&key==='read')selected='report-notice';
         if(result.ok&&key==='look'){observingWindow=true;editor.open=false;}
         if(result.ok&&city.isDrawer(selected)&&key==='close')selected='desk';
@@ -1499,11 +1501,11 @@
         const scene=get('scene'),prior=scene.style.pointerEvents,bagPrior=bedsideBag.style.pointerEvents;
         scene.style.pointerEvents='auto';
         // The bag is visual-only outside hit testing; route its visible sprite to the shared storage panel.
-        const bagPresent=city.suppliesAt(game,'bed').some(item=>item.id==='travel-bag')&&bedsideBag.style.display!=='none';
+        const bagPresent=!!city.bedBag(game)&&bedsideBag.style.display!=='none';
         if(bagPresent)bedsideBag.style.pointerEvents='auto';
         try{
           for(const node of document.elementsFromPoint(x,y)){
-            if(bagPresent&&node.closest('[data-item="bedside-bag"]')===bedsideBag)return 'travel-bag';
+            if(bagPresent&&node.closest('[data-item="bedside-bag"]')===bedsideBag)return city.bedBag(game).id;
             if(node.closest('.desk-lamp-hit'))return 'desk-lamp';
 
             const stored=node.closest('[data-stored-item]');
