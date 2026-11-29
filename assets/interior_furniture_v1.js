@@ -6,7 +6,7 @@ window.DungeonInteriorFurnitureV1 = Object.freeze({
   'chest-open': 'assets/interiors/furniture/chest-front-painted-open.webp',
   chest: 'assets/interiors/furniture/chest-front-painted-closed.webp',
   desk: 'assets/interiors/furniture/desk-without-chair-v1.svg',
-  chair: 'assets/interiors/furniture/chair-straight-painted-v4.svg',
+  chair: 'assets/interiors/furniture/chair-straight-painted-v4.svg?v=5-aligned',
   window: 'assets/interiors/rental-room/reference/window.webp',
   mirror: 'assets/interiors/furniture/mirror-wall-fit-v2.svg',
   ...Object.fromEntries(
