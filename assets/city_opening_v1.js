@@ -105,7 +105,7 @@
  function quickStorePlan(a,id){
   if(a.scene!=='rental-room'&&!(id==='travel-bag'&&bagAccessible(a)))return {count:0,steps:[]};
   const steps=[];let count=0;
-  if(id==='bed')return a.items.includes('旅行袋')?{count:1,steps:[{id,key:'supply-store:travel-bag',wait:0}]}:{count:0,steps:[]};
+  if(id==='bed')return a.items.includes('旅行袋')?{count:0,steps:[]}:quickStorePlan(a,'travel-bag');
   const targets=id==='desk'?drawerIds:[id];
   for(const target of targets){
    const items=target==='wardrobe'?wardrobeItems.filter(v=>itemLocation(a,v.id)==='carried'):storableAt(a,target);
@@ -137,12 +137,12 @@
  }
  function quickClaimPlan(a,id){
   if(id==='desk')return deskClaimPlan(a);
+  if(id==='bed')return a.scene==='rental-room'&&!a.items.includes('旅行袋')?quickClaimPlan(a,'travel-bag'):{count:0,steps:[]};
   if(a.scene!=='rental-room'&&!(id==='travel-bag'&&bagAccessible(a)))return {count:0,steps:[]};
-  const entries=id==='wardrobe'?wardrobeContents(a):['chest','bed','travel-bag',...drawerIds].includes(id)?suppliesAt(a,id):[];
+  const entries=id==='wardrobe'?wardrobeContents(a):['chest','travel-bag',...drawerIds].includes(id)?suppliesAt(a,id):[];
   if(!entries.length)return {count:0,steps:[]};
   const steps=[];
-  if(id==='bed')steps.push({id,key:'supply-take:travel-bag',wait:0});
-  else if(id==='travel-bag')for(const item of entries)steps.push({id,key:'supply-take:'+item.id,wait:100});
+  if(id==='travel-bag')for(const item of entries)steps.push({id,key:'supply-take:'+item.id,wait:100});
   else {
    if(!isOpen(a,id))steps.push({id,key:'open',wait:400});
    if(id==='wardrobe')for(const item of entries)steps.push({id:'wardrobe-item:'+item.id,key:'item-take',wait:100});
@@ -252,5 +252,5 @@
   else if(key==="return"){(a.flags.furnitureOpen??={}).door=false;minutes=3;to=a.scene==="rental-street"?"rental-corridor":"rental-room";const wasLocked=locked(a,rentalLock);if(to==="rental-room"&&wasLocked)setLock(a,rentalLock,false);message=to==="rental-corridor"?"回到二樓公共走廊。":wasLocked?"用鑰匙解鎖房門，回到私人房間。":"回到私人房間。"}
   const before=a.scene;clock.advance(a,minutes,{reason:"city-opening:"+key,fromScene:before,toScene:to});a.scene=to;events.appendTravel(a,"daily",message,thought);return {ok:true,message:thought||message,minutes}
  }
- return Object.freeze({version:"1.1.8",ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,deskClaimPlan,quickClaimPlan,quickStorePlan,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
-})(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.1.8',requires:['engine.time','engine.events'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);
+ return Object.freeze({version:"1.1.9",ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,deskClaimPlan,quickClaimPlan,quickStorePlan,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
+})(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.1.9',requires:['engine.time','engine.events'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);
