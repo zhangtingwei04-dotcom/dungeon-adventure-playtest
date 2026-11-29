@@ -535,7 +535,7 @@
     if(lightFrame)cancelAnimationFrame(lightFrame);
     lightFrame=0;
     if(!lightState||reduceMotion.matches||game.scene!=='rental-room'||document.hidden){paintRoomLight(state);return;}
-    const start=lightState,at=performance.now(),duration=Math.abs(start.transmission-state.transmission)>.01?curtainDuration:Math.abs(start.portalProjection.strength-state.portalProjection.strength)>.01?720:420;
+    const start=lightState,at=performance.now(),duration=Math.abs(start.transmission-state.transmission)>.01?curtainDuration:Math.abs(start.portalProjection.strength-state.portalProjection.strength)>.01?360:420;
     function step(now){const t=Math.min(1,(now-at)/duration);paintRoomLight(lighting.interpolate(start,state,t*t*(3-2*t)));if(t<1)lightFrame=requestAnimationFrame(step);else lightFrame=0;}
     lightFrame=requestAnimationFrame(step);
   }
@@ -619,13 +619,13 @@
         if(!city.isOpen(game,'door')){
           city.act(game,'door','door-open');
           show('打開房門……');
-          await wait(760);
+          await wait(380);
         }
         show('走出房間……');
-        await wait(240);
+        await wait(80);
         city.act(game,'door','door-close');
         show('隨手關上房門……');
-        await wait(760);
+        await wait(380);
       }catch(error){
         console.warn('Door animation interrupted; completing travel.',error);
       }
@@ -676,6 +676,9 @@
     get('room').dataset.observing=String(observingWindow);
     get('room').dataset.lamp = city.isOpen(game, 'lamp') ? 'on' : 'off';
     get('room').dataset.curtains = city.curtainState(game);
+    // The parent owns all gameplay UI. Do not build hidden log, controls,
+    // inventory or report widgets for every embedded frame update.
+    if(sceneOnly){if(room)renderFurniture();renderWeather();return;}
     editor.hidden = !room||observingWindow;
     get('clock').textContent = time.format(game.worldMinutes);
     const corridor=game.scene==='rental-corridor';
@@ -876,14 +879,21 @@
     render();
   };
 
-  renderFields();
+  if(!sceneOnly)renderFields();
   render();
   if(sceneOnly){
-    let svgSource='',svgImage=null;
+    let svgSource='',svgImage=null,lastVisualKey='',visualRevision=0;
+    const thumbState=new WeakMap();
+    get('scene').addEventListener('load',()=>visualRevision++,true);
+    window.addEventListener('resize',()=>visualRevision++);
     function thumbnail(canvas){
       const g=canvas.getContext('2d'),bounds=get('scene').getBoundingClientRect();
       if(!g||!bounds.width||!bounds.height)return false;
-      const width=canvas.width,height=canvas.height;
+      const width=canvas.width,height=canvas.height,now=performance.now(),prior=thumbState.get(canvas);
+      // Keep the location preview responsive to scene changes without repeatedly
+      // serializing SVG or forcing layout on an unchanged view.
+      if(prior&&prior.revision===visualRevision&&prior.width===width&&prior.height===height&&now-prior.at<1000)return true;
+      const mark=()=>{thumbState.set(canvas,{revision:visualRevision,width,height,at:now});return true;};
       const draw=(node)=>{if(node.tagName==='IMG'&&(!node.complete||!node.naturalWidth))return;const r=node.getBoundingClientRect();if(!r.width||!r.height)return;let opacity=1;for(let el=node;el&&el!==get('scene');el=el.parentElement){const cs=getComputedStyle(el);if(cs.display==='none'||cs.visibility==='hidden'||el.hidden)return;opacity*=Number(cs.opacity);}if(opacity<.01)return;g.save();g.globalAlpha=opacity;try{const filter=getComputedStyle(node).filter;if(filter&&filter!=='none')g.filter=filter;g.drawImage(node,(r.left-bounds.left)*width/bounds.width,(r.top-bounds.top)*height/bounds.height,r.width*width/bounds.width,r.height*height/bounds.height);}finally{g.restore();}};
       if(game.scene!=='rental-room'){
         const svg=get(game.scene==='rental-corridor'?'corridor':'street');
@@ -891,7 +901,7 @@
         const source=new XMLSerializer().serializeToString(copy);
         if(source!==svgSource){svgSource=source;svgImage=new Image();svgImage.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(source);}
         if(!svgImage?.complete||!svgImage.naturalWidth)return false;
-        g.clearRect(0,0,width,height);g.save();try{g.filter=getComputedStyle(svg).filter;g.drawImage(svgImage,0,0,width,height);}finally{g.restore();}return true;
+        g.clearRect(0,0,width,height);g.save();try{g.filter=getComputedStyle(svg).filter;g.drawImage(svgImage,0,0,width,height);}finally{g.restore();}return mark();
       }
       const base=get('room').querySelector('.room-base');if(!base?.complete||!base.naturalWidth)return false;
       g.clearRect(0,0,width,height);
@@ -899,8 +909,14 @@
       else draw(base);
       const items=[...furniture.values()].sort((a,b)=>(Number(getComputedStyle(a).zIndex)||0)-(Number(getComputedStyle(b).zIndex)||0));
       for(const item of items)for(const image of item.querySelectorAll('img,canvas'))draw(image);
-      draw(get('roomLighting'));return true;
+      draw(get('roomLighting'));return mark();
     }
-    window.DungeonCitySceneRendererV1=Object.freeze({update(state,observe=false,options={}){game=JSON.parse(JSON.stringify(state));observingWindow=!!observe;curtainAnimating=!!options.curtainAnimating;thunderSound=!!options.sound;parentPreview=options.preview||null;selected=null;render();},unlockAudio(){weather.unlockAudio();},thumbnail});
+    window.DungeonCitySceneRendererV1=Object.freeze({update(state,observe=false,options={}){
+      const next=window.DungeonCityTransitionsV1.visualState(state,observe,options),key=JSON.stringify(next);
+      if(key===lastVisualKey)return false;
+      game={scene:next.scene,seed:next.seed,worldMinutes:next.worldMinutes,flags:next.flags,storageV1:next.storageV1};
+      observingWindow=next.observe;curtainAnimating=next.curtainAnimating;thunderSound=next.sound;parentPreview=next.preview;selected=null;
+      render();lastVisualKey=key;visualRevision++;return true;
+    },unlockAudio(){weather.unlockAudio();},thumbnail});
   }
 })();
