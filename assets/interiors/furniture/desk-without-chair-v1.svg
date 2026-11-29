@@ -7,7 +7,7 @@
  <clipPath id="apron"><path d="M70 111H81V131H70Z"/></clipPath>
  <linearGradient id="leglight" x2="1" y2="0"><stop stop-color="#755035"/><stop offset=".35" stop-color="#b8895c"/><stop offset="1" stop-color="#805333"/></linearGradient>
  <radialGradient id="contact"><stop stop-color="#23170e" stop-opacity=".27"/><stop offset="1" stop-color="#23170e" stop-opacity="0"/></radialGradient>
-</defs>
+<radialGradient id="lantern-contact"><stop stop-color="#392516" stop-opacity=".40"/><stop offset="1" stop-color="#392516" stop-opacity="0"/></radialGradient></defs>
 <ellipse cx="79" cy="251" rx="17" ry="5" fill="url(#contact)"/>
 <ellipse cx="277" cy="252" rx="59" ry="6" fill="url(#contact)"/>
 <path d="M69 111H88V244L85 250L70 248Z" fill="url(#leglight)" stroke="#64432b" stroke-width="1.25"/>
@@ -18,4 +18,5 @@
 <g clip-path="url(#top)"><svg x="64" y="83" width="15" height="28" viewBox="81 83 15 28" preserveAspectRatio="none" overflow="hidden"><use href="#painted-desk"/></svg></g>
 <path d="M64 99H79M64 110H79" stroke="#68432b" stroke-width=".85" opacity=".85"/>
 <path d="M69 111V248L85 250" fill="none" stroke="#68432b" stroke-width=".85" opacity=".7"/>
+<ellipse cx="293" cy="96" rx="30" ry="4.2" fill="url(#lantern-contact)"/>
 </svg>
