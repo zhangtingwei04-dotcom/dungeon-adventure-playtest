@@ -592,6 +592,7 @@
     const portal=corridorLighting(light,previewMinute??game.worldMinutes);
     renderRoomLighting(light,portal);
     renderDoorAmbient(portal);
+    updateHallDoorLight(light,portal);
     renderCorridorWindow(visible, light, previewMinute ?? game.worldMinutes % 1440);
     get('street').style.filter = 'brightness('+Math.max(.14,light.outsideBrightness)+') saturate('+light.outsideSaturation+')';
     const windowShade = furniture.get('window').querySelector('.window-exterior-shade');
@@ -755,6 +756,10 @@
       'door-05': {leaf:[12,39,38,26,38,302,12,275],handle:'left',knob:[17,179,6,8]}
     }
   };
+  // The first left-side room in the approved stair-to-window plan.
+  // This is the provisional art-to-scene mapping, not a new room.
+  const rentalHallDoorId='door-05';
+  let hallRoomLight=null,hallReceiverLight=null;
   const hallDoorOpen = new Set();
   const hallDoorLayers = new Map();
   let hallDoorBusy = false;
@@ -819,13 +824,56 @@
         leaf.append(edge);
         group.append(clip,defs,reveal,leaf);
         original.after(group);
+        let emission=null;
+        if(id===rentalHallDoorId){
+          const lightGroup=svg('g',{transform:'translate('+x+' '+y+')','pointer-events':'none','aria-hidden':'true'});
+          const gid=clipId+'-spill';
+          const bottomA=bl,bottomB=br;
+          // A bounded floor footprint projects toward the centre of the hall.
+          const side=x<836?1:-1;
+          const reach=Math.min(155,Math.max(18,Math.abs(br[0]-bl[0])*.85));
+          const farA=[bottomA[0]+side*reach,Math.min(939-y,bottomA[1]+reach*.24)];
+          const farB=[bottomB[0]+side*reach,Math.min(939-y,bottomB[1]+reach*.39)];
+          const poly=p=>p.map(q=>q.join(',')).join(' ');
+          const grad=svg('linearGradient',{id:gid,x1:side===1?'0%':'100%',x2:side===1?'100%':'0%',y1:'0%',y2:'0%'});
+          const nearStop=svg('stop',{offset:'0%','stop-opacity':'.75'});
+          const farStop=svg('stop',{offset:'100%','stop-opacity':'0'});
+          grad.append(nearStop,farStop);
+          const spill=svg('polygon',{points:poly([bottomA,bottomB,farB,farA]),fill:'url(#'+gid+')',opacity:0});
+          const seam=svg('line',{x1:bottomA[0],y1:bottomA[1],x2:bottomB[0],y2:bottomB[1],'stroke-width':Math.max(1,Math.abs(br[0]-bl[0])*.025),opacity:0});
+          lightGroup.append(grad,spill,seam);
+          // Draw spill behind the moving door, but over the hallway background.
+          original.after(lightGroup);
+          emission={spill,seam,nearStop,farStop,interior:reveal.lastElementChild};
+        }
         if(!hallDoorLayers.has(id))hallDoorLayers.set(id,[]);
-        hallDoorLayers.get(id).push({group,leaf,hinge,ht,hb,ft,fb,strips,edge,facing});
+        hallDoorLayers.get(id).push({group,leaf,hinge,ht,hb,ft,fb,strips,edge,facing,emission,progress:0});
       }
     }
   }
+  function paintHallDoorLight(layer){
+    if(!layer.emission||!hallRoomLight||!hallReceiverLight)return;
+    const p=lighting.doorwayEmission({source:hallRoomLight,receiver:hallReceiverLight,opening:layer.progress});
+    const {spill,seam,nearStop,farStop,interior}=layer.emission;
+    const rgb='rgb('+p.color.map(Math.round).join(',')+')';
+    const cavity=p.color.map(c=>Math.round(c*p.interior*.54));
+    interior.setAttribute('fill','rgb('+cavity.join(',')+')');
+    seam.setAttribute('stroke',rgb);
+    seam.setAttribute('opacity',String(p.seam));
+    nearStop.setAttribute('stop-color',rgb);farStop.setAttribute('stop-color',rgb);
+    spill.setAttribute('opacity',String(p.spill));
+  }
+  function updateHallDoorLight(exteriorLight,receiver){
+    if(!corridorTrial||!lighting.roomEmission)return;
+    hallRoomLight=lighting.roomEmission({exterior:exteriorLight,curtain:city.curtainState(game),lamp:city.isOpen(game,'lamp'),deskLamp:city.isOpen(game,'desk-lamp')});
+    hallReceiverLight=receiver;
+    for(const layer of hallDoorLayers.get(rentalHallDoorId)||[])paintHallDoorLight(layer);
+  }
   function poseHallDoor(id, progress) {
-    for(const {group,leaf,hinge,ht,hb,ft,fb,strips,edge,facing} of hallDoorLayers.get(id)||[]) {
+    for(const layer of hallDoorLayers.get(id)||[]) {
+      const {group,leaf,hinge,ht,hb,ft,fb,strips,edge,facing}=layer;
+      layer.progress=progress;
+      paintHallDoorLight(layer);
       group.setAttribute('visibility',progress>0?'visible':'hidden');
       if(progress<=0)returnToClosed(leaf,edge);
       if(progress<=0)continue;
@@ -954,6 +1002,7 @@
     choices.replaceChildren();
     if (corridor && corridorTrial) {
       prepareHallDoors();
+      for(const layer of hallDoorLayers.get(rentalHallDoorId)||[])paintHallDoorLight(layer);
       const addTrialControl=(label,action)=>{
         const control=button(label,action);control.disabled=hallDoorBusy;choices.append(control);return control;
       };
@@ -967,7 +1016,7 @@
       if(!view){
         for(const id of Object.keys(hallDoorGeometry[corridorFacing])){
           const open=hallDoorOpen.has(id);
-          const control=addTrialControl('門 '+id.slice(-2)+'・'+(open?'關上':'打開'),()=>void toggleHallDoor(id));
+          const control=addTrialControl('門 '+id.slice(-2)+(id===rentalHallDoorId?'（租屋）':'')+'・'+(open?'關上':'打開'),()=>void toggleHallDoor(id));
           control.setAttribute('aria-pressed',String(open));
         }
       }
