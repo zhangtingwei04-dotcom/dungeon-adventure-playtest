@@ -903,13 +903,24 @@
           interior.setAttribute('fill','url(#'+cavityId+')');
           const reflection=svg('polyline',{points:poly([bl,tl,tr,br]),fill:'none','stroke-width':facing==='stairs'?3.4:6,'stroke-linejoin':'round',filter:'url(#'+blurId+')',opacity:0});
           reflection.style.mixBlendMode='screen';
-          const seam=svg('line',{x1:bottomA[0],y1:bottomA[1],x2:bottomB[0],y2:bottomB[1],'stroke-width':Math.max(1,Math.abs(br[0]-bl[0])*.025),opacity:0});
+          // Cut the emitted seam to the inner threshold, rather than drawing
+          // a bright full-width stroke across the wooden frame or floor.
+          const nearStairDoor=facing==='stairs'&&(id==='door-01'||id==='door-03');
+          const inset=nearStairDoor?.10:.045;
+          const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+          const seamA=lerp(bottomA,bottomB,inset);
+          const seamB=lerp(bottomA,bottomB,1-inset);
+          const seamId=gid+'-seam';
+          const seamGrad=svg('linearGradient',{id:seamId,gradientUnits:'userSpaceOnUse',x1:seamA[0],y1:seamA[1],x2:seamB[0],y2:seamB[1]});
+          const seamStops=[0,.18,.82,1].map((v,i)=>svg('stop',{offset:v,'stop-opacity':i===0||i===3?0:1}));
+          seamGrad.append(...seamStops);
+          const seam=svg('line',{x1:seamA[0],y1:seamA[1],x2:seamB[0],y2:seamB[1],'stroke-width':nearStairDoor?1.25:Math.min(1.8,Math.max(.55,Math.abs(br[0]-bl[0])*.012)),'stroke-linecap':'round',stroke:'url(#'+seamId+')',opacity:0});
           const lightDefs=svg('defs');
-          lightDefs.append(grad,blur,floorClip,cavityGrad);
+          lightDefs.append(grad,blur,floorClip,cavityGrad,seamGrad);
           lightGroup.append(lightDefs,floorGroup,reflection,seam);
           // Keep the open cavity and moving leaf above the emitted light.
           original.after(lightGroup);
-          emission={spill,seam,nearStop,midStop,farStop,reflection,cavityStops,bounce,bounceStops};
+          emission={spill,seam,seamStops,nearStairDoor,nearStop,midStop,farStop,reflection,cavityStops,bounce,bounceStops};
         }
         if(!hallDoorLayers.has(id))hallDoorLayers.set(id,[]);
         hallDoorLayers.get(id).push({id,group,leaf,hinge,ht,hb,ft,fb,strips,edge,facing,emission,progress:0});
@@ -921,7 +932,7 @@
     const source=layer.id===rentalHallDoorId?hallRoomLight:hallOtherRoomLight;
     if(!source)return;
     const p=lighting.doorwayEmission({source,receiver:hallReceiverLight,opening:layer.progress});
-    const {spill,seam,nearStop,midStop,farStop,reflection,cavityStops,bounce,bounceStops}=layer.emission;
+    const {spill,seam,seamStops,nearStairDoor,nearStop,midStop,farStop,reflection,cavityStops,bounce,bounceStops}=layer.emission;
     // A restrained warm bounce from timber in the stair-facing view.
     // Keep the sampled daylight/weather colour and lamp state authoritative.
     const tint=layer.facing==='stairs'?[1.08,1.025,.90]:[1,1,1];
@@ -938,8 +949,8 @@
       cavityStops[i].setAttribute('stop-color',color);
       cavityStops[i].style.stopColor=color;
     }
-    seam.setAttribute('stroke',rgb);
-    seam.setAttribute('opacity',String(p.seam));
+    for(const stop of seamStops)stop.setAttribute('stop-color',rgb);
+    seam.setAttribute('opacity',String(p.seam*(nearStairDoor?.24:.48)));
     nearStop.setAttribute('stop-color',rgb);midStop.setAttribute('stop-color',rgb);farStop.setAttribute('stop-color',rgb);
     spill.setAttribute('opacity',String(Math.min(.90,p.spill*(layer.facing==='window'?1.48:.9))));
     reflection.setAttribute('stroke',rgb);
