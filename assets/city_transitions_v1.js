@@ -60,6 +60,39 @@
    curtainAnimating:!!options.curtainAnimating,sound:!!options.sound,
    preview:options.preview?{...options.preview}:null};
  }
+ // A transition may display many frames, but can commit game state only once.
+ function createTravel({commit,valid=()=>true,onVisualError=()=>{}}){
+  const active=new WeakSet();
+  async function run(actor,id,key,{before=()=>{},cover=swap=>swap(),after=()=>{},repair=()=>{}}={}){
+   if(active.has(actor)||!valid(actor))return {ok:false,reason:'目前無法移動。'};
+   active.add(actor);
+   let result=null,attempted=false,committing=true;
+   const swap=()=>{
+    if(attempted||!committing)return result;
+    attempted=true;
+    if(!valid(actor))return result={ok:false,reason:'移動已取消。'};
+    return result=commit(actor,id,key);
+   };
+   try{
+    await before();
+    if(!valid(actor))return {ok:false,reason:'移動已取消。'};
+    await cover(swap);
+    committing=false;
+    if(!attempted)return {ok:false,reason:'移動已取消。'};
+    if(result?.ok&&valid(actor))await after(result);
+    return result||{ok:false,reason:'未能完成移動。'};
+   }catch(error){
+    try{onVisualError(error);}catch{}
+    // A successful game-state change is never retried after a presentation failure.
+    return result||{ok:false,reason:'未能完成移動，請再試一次。'};
+   }finally{
+    committing=false;
+    try{if(valid(actor))await repair(result);}catch(error){try{onVisualError(error);}catch{}}
+    finally{active.delete(actor);}
+   }
+  }
+  return Object.freeze({run,busy:actor=>active.has(actor)});
+ }
  function create({core,wait,show,commit,valid=()=>true}){
   let busy=false;
   const snapshot=(actor,door,leaving=false)=>{const next=JSON.parse(JSON.stringify(actor));next.flags.furnitureOpen.door=door;if(leaving)next.flags.furnitureOpen.wardrobe=false;return next;};
@@ -79,5 +112,6 @@
   }
   return Object.freeze({door,busy:()=>busy});
  }
- root.DungeonCityTransitionsV1=Object.freeze({create,timing,passageTiming,passage,visualState,fadeScene,sceneFadeAllowed});
+ root.DungeonCityTransitionsV1=Object.freeze({create,createTravel,timing,passageTiming,passage,visualState,fadeScene,sceneFadeAllowed});
+ root.DungeonEngineV1.register({id:'scene.transitions',version:'1.0.0',requires:['engine.registry','scene.animation-flow']});
 })(window);
