@@ -7370,7 +7370,7 @@ function renderSceneActionDock(host){
   const button=document.createElement('button');button.type='button';
   button.className='side-main-action '+(kind==='investigation'?'explore':kind);
   if(CITY_NATIVE)paintCityAction(button,label,kind);else setActionVisual(button,kind,label);
-  button.onclick=()=>kind==='investigation'?guardedAction(fn):runSceneAction(fn);
+  button.onclick=()=>kind==='investigation'||kind==='turn'?guardedAction(fn):runSceneAction(fn);
   host.appendChild(button);
  }
  for(const item of actions.filter(a=>a.scope==='event'))add(item.title,item.fn,'event');
@@ -7383,6 +7383,7 @@ function renderSceneActionDock(host){
   if(sceneActionView)openSceneDialogue([{kind:'narration',text:openingExitOnly()?'天色漸暗，現在得先確認離開的道路。':'你環顧四周，看看有沒有值得留意的地方。'}],'investigation-entry');
  },'investigation');
 
+ if(CITY_NATIVE&&s.scene==='rental-corridor')add(cityCorridorFacing==='stairs'?'轉向採光窗':'轉向樓梯',cityTurnCorridor,'turn');
  if(CITY_NATIVE)for(const route of cityInvest.routes(s,cityCore)){add('前往'+names[route.to][0]+' · '+route.minutes+'分鐘',()=>{if(!route.allowed){inspectInScene('請先換上外出衣物及鞋子。',[{label:'知道了',fn:()=>{}}]);return;}cityAction(route.id,route.action);},'route');}
  for(const item of actions.filter(a=>a.routeTo))add(item.title,item.fn,'route');
  if(s.scene==='wreck'&&!s.flags.inBattle&&new URLSearchParams(location.search).get('combat-trial')==='1')add('測試多怪物戰鬥 · V2',openOpeningCombatTrial,'investigation');
@@ -7592,12 +7593,7 @@ function renderPlaceDrawer(){
  hero.appendChild(intro);summary.appendChild(hero);
  const description=document.createElement('p');description.className='location-summary-description';
  description.textContent=locationMeta.description;summary.appendChild(description);
- if(CITY_NATIVE&&previewId==='rental-corridor'){
-  const facing=document.createElement('p');facing.className='location-summary-description';
-  facing.textContent='目前面向：'+(cityCorridorFacing==='stairs'?'樓梯':'採光窗');summary.appendChild(facing);
-  const turn=document.createElement('button');turn.type='button';turn.className='choice city-corridor-turn';
-  paintCityAction(turn,cityCorridorFacing==='stairs'?'轉向採光窗':'轉向樓梯','turn');turn.disabled=cityBusy;turn.onclick=()=>guardedAction(cityTurnCorridor);summary.appendChild(turn);
- }
+
  if(currentWeather){
   const engine=window.DungeonWeatherV1,indoor=INDOOR_SCENES.has(previewId);
   // Each destination reads its own surface history.
