@@ -31,7 +31,15 @@ function doorwayEmission({source,receiver,opening=0}){
  return {color:source?.color??[0,0,0],interior:intensity,
   seam:contrast*(1-p)*.75,spill:contrast*p*.72};
 }
-function portalProjection({portal,open=false,bounds}){
+// Shared doorway cavity tone for near and distant views, independent of spill.
+function doorwayCavity(emission,view='window'){
+ const tint=view==='stairs'?[1.08,1.025,.90]:[1,1,1];
+ const rgb=emission.color.map((c,i)=>Math.min(255,Math.round(c*tint[i])));
+ const level=Math.min(.77,emission.interior);
+ const factors=view==='stairs'?[.29,.64,.44]:[.34,.88,.71];
+ return {rgb,stops:factors.map(f=>rgb.map(c=>Math.round(c*level*f)))};
+}
+function portalProjection({portal,open=false,bounds,receiver=null}){
  const strength=clamp((portal?.natural??0)+(portal?.artificial??0));
  const color=portal?.color??[55,48,43];
  const b=bounds??{x:.91,y:.17,w:.09,h:.72};
@@ -42,9 +50,12 @@ function portalProjection({portal,open=false,bounds}){
  // Open the fan on the visible floor, not beyond the bottom of the screen.
  // Keep the threshold fixed; widen the far side toward the room centre.
  const length=.23+.135*strength;
- const farA=[nearA[0]-length,Math.max(.75,nearA[1]-.045)];
- const farB=[nearB[0]-length*.86,Math.min(.998,nearB[1]+.16)];
- return {strength:open?strength:0,seam:open?0:strength*.28,color,polygon:[nearA,nearB,farB,farA]};
+ const farA=[nearA[0]-length,nearA[1]-.015];
+ const farB=[nearB[0]-length*.86,Math.min(1.08,nearB[1]+.20)];
+ const contrast=doorwayEmission({source:portal,receiver,opening:1}).spill/.72;
+ // Keep some visible incident light even when both rooms are lit.
+ const visible=receiver?strength*.42+contrast*.58:strength;
+ return {strength:open?visible:0,seam:open?0:strength*.28,color,polygon:[nearA,nearB,farB,farA]};
 }
 function paintPortal(ctx,w,h,p,mode){
  if(!p||p.strength<=.001)return;
@@ -60,13 +71,13 @@ function paintPortal(ctx,w,h,p,mode){
  const gx=(far[0]-near[0])*w,gy=(far[1]-near[1])*h;
  const edgeProjection=Math.abs((b[0]-a[0])*w*gx+(b[1]-a[1])*h*gy)/(2*Math.max(1,gx*gx+gy*gy));
  g.addColorStop(Math.min(.35,edgeProjection+.025),'rgba('+(mode==='cut'?'0,0,0':rgb)+','+alpha+')');
- g.addColorStop(.55,'rgba('+(mode==='cut'?'0,0,0':rgb)+','+alpha*.69+')');
+ g.addColorStop(.55,'rgba('+(mode==='cut'?'0,0,0':rgb)+','+alpha*.51+')');
  g.addColorStop(1,'rgba('+(mode==='cut'?'0,0,0':rgb)+',0)');
  // Feather both sides of the fan with nested footprints. No additional
  // canvas, filter pass or full-screen layer is needed on mobile.
  const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
  ctx.save();ctx.fillStyle=g;
- for(const [inset,weight] of [[0,.22],[.07,.27],[.15,.32],[.24,.39]]){
+ for(const [inset,weight] of [[0,.13],[.06,.16],[.12,.22],[.18,.28],[.25,.34]]){
   ctx.globalAlpha=weight;
   // All layers start at both threshold corners; feather only the far fan.
   trace([a,b,lerp(c,d,inset),lerp(d,c,inset)]);
@@ -80,13 +91,14 @@ function sample({exterior,curtain='open',lamp=false,deskLamp=false,windowX=.475,
  const natural=clamp((.055+daylight*.88)*t);
  const night=clamp(1-daylight*5);
  const base=clamp(.69-natural*.46-(lamp?.13:0)+night*.035,.17,.74);
+ const receiver=roomEmission({exterior,curtain,lamp,deskLamp});
  const sources=[
   {id:'window',kind:kinds.natural,x:windowX,y:.47,rx:.40,ry:.67,strength:natural*.77,color:exterior.color},
   {id:'ceiling',kind:kinds.artificial,x:lampX,y:lampY+.19,rx:.62-night*.06,ry:.83-night*.055,strength:lamp?.98:0,color:[255,204,133]},
   {id:'desk',kind:kinds.artificial,x:deskX,y:deskY,rx:.205,ry:.34,strength:deskLamp?.95:0,color:[255,190,108]},
-  {id:'adjacent-door',kind:kinds.artificial,x:doorX,y:doorY,rx:.12,ry:.36,strength:doorOpen&&portal?clamp((portal.natural??0)+(portal.artificial??0))*.95:0,color:portal?.color??[55,48,43]}
+  {id:'adjacent-door',kind:kinds.artificial,x:doorX,y:doorY,rx:.12,ry:.36,strength:doorOpen&&portal?(.42*clamp((portal.natural??0)+(portal.artificial??0))+.58*doorwayEmission({source:portal,receiver,opening:1}).spill/.72)*.95:0,color:portal?.color??[55,48,43]}
  ];
- return {base,natural,transmission:t,beam:clamp(daylight*t*.18),beamWidth:curtain==='closed'?.12:curtain==='half'?.52:1,beamColor:exterior.color,sources,portalProjection:portalProjection({portal,open:doorOpen,bounds:doorBounds??undefined})};
+ return {base,natural,transmission:t,beam:clamp(daylight*t*.18),beamWidth:curtain==='closed'?.12:curtain==='half'?.52:1,beamColor:exterior.color,sources,portalProjection:portalProjection({portal,open:doorOpen,bounds:doorBounds??undefined,receiver})};
 }
 function interpolate(a,b,t){
  const mix=(x,y)=>x+(y-x)*t;
@@ -117,5 +129,5 @@ function paint(canvas,state){
  }
  paintPortal(ctx,w,h,state.portalProjection,'tint');
 }
-root.DungeonLightingV1=Object.freeze({version:'1.3.5',kinds,transmission,adjacent,roomEmission,doorwayEmission,portalProjection,sample,interpolate,paint});
+root.DungeonLightingV1=Object.freeze({version:'1.3.6',kinds,transmission,adjacent,roomEmission,doorwayEmission,doorwayCavity,portalProjection,sample,interpolate,paint});
 })(window);
