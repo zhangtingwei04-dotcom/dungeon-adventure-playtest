@@ -742,7 +742,7 @@
 
     get('dialogTitle').textContent = selected==='report-notice'?'報到須知':selected==='report-office'?'燈火會報到（流程測試）':room ? (labels.get(selected)??(selected==='wardrobe-items'?'衣物管理':city.wardrobeItems.find(item=>'wardrobe-item:'+item.id===selected)?.name??'衣櫃')) : selected==='stairs'?'樓梯':corridor?'返回房間':'返回住宅走廊';
     get('dialogText').textContent = view.text;
-    if(city.isWardrobeInteraction(selected))choices.append(button('離開衣櫃',()=>select(null)));
+    if(selected==='wardrobe'&&!city.isOpen(game,'wardrobe'))choices.append(button('返回',()=>select(null)));
     for (const [key, label] of view.actions) {
       const choice=button(label, () => {
         if(doorTransit||curtainAnimating)return;
@@ -761,7 +761,7 @@
         if(result.ok&&key==='read')selected='report-notice';
         if(result.ok&&key==='notice-take'&&selected==='report-notice')selected='desk';
         if(result.ok&&key==='look'){observingWindow=true;editor.open=false;}
-        if (result.ok && (['leave','return','downstairs'].includes(key))) selected = null;
+        if (result.ok && (['leave','return','downstairs'].includes(key)||selected==='wardrobe'&&key==='close')) selected = null;
         render();
       });
       choice.disabled=doorTransit||curtainAnimating;
