@@ -4713,7 +4713,7 @@ html.stage-locked #app[data-city-native=true] #placeActionPanel #placePrimaryAct
 <script src="./assets/creature_capture_v1.js?v=1"></script>
 <script src="./assets/scene_action_time_v1.js?v=1"></script>
 <script src="./assets/scene_hourly_v1.js?v=1"></script>
-<script src="./assets/scene_dialogue_v1.js?v=2"></script>
+<script src="./assets/scene_dialogue_v1.js?v=3-blank-tap"></script>
 <script src="./assets/opening_progression_v1.js?v=3-real-clock"></script>
 <script src="./assets/discovery_cue_v1.js?v=1"></script>
 <script>window.DungeonRuntimeFaultsV1=window.DungeonFaultIsolationV1.create();</script>
@@ -7593,7 +7593,8 @@ async function citySleep(){
 }
 // Important actions use the shared scene dialogue; routine furniture actions stay in the side panel.
 function cityActionDialogue(text,choices=[{label:'繼續',fn:()=>{}}]){
- openSceneDialogue([{kind:'narration',text}],'city-action',choices);
+ const safeChoices=choices.length===1&&choices[0].label==='繼續'?[{...choices[0],tapToContinue:true}]:choices;
+ openSceneDialogue([{kind:'narration',text}],'city-action',safeChoices);
 }
 function cityAction(id,key){
  if(cityBusy)return;
@@ -8355,7 +8356,7 @@ function refreshSceneFraming(){
  $('view').style.objectFit=illustrated?'fill':'cover';
  $('view').style.transform='none';$('hotspots').style.transform='none';
 }
-const {sceneDialogueState, openSceneDialogue, closeSceneDialogue, nextSceneDialogue} =
+const {sceneDialogueState, openSceneDialogue, closeSceneDialogue, nextSceneDialogue, advanceBlank} =
  window.DungeonSceneDialogueV1.create({
   $, syncDialogueInputLock,
   endLabels:{
@@ -8413,7 +8414,16 @@ function dialogueInfoAllowed(target){
 }
 function blockBackgroundDialogueInput(e){
  if(e.target.closest?.('.battle-playtest[open]'))return;
- const active=activeDialogueSurface();
+ const active=activeDialogueSurface(),dialogue=$('sceneDialogue'),target=e.target;
+ // Only blank scene space; never consume choices, menus, or underlying actions.
+ const blank=sceneDialogueState.open&&!dialogue.classList.contains('hidden')&&!cityBusy&&(!active||active===dialogue)&&
+  $('journalVeil').classList.contains('hidden')&&$('menuVeil').classList.contains('hidden')&&
+  $('sceneStage').contains(target)&&!dialogue.contains(target)&&!target.closest?.('button,a,input,select,textarea,[role="button"],#sceneInspection,#battleSurface,#encounterCue');
+ if(blank){
+  if(e.type==='click'){if(e.cancelable)e.preventDefault();e.stopImmediatePropagation();advanceBlank();return;}
+  // Do not cancel the native touch gesture; iOS needs it to synthesize the click.
+  if(['pointerdown','pointerup','touchstart','touchend','dblclick'].includes(e.type)){e.stopImmediatePropagation();return;}
+ }
  if(!active)return;
  const map=$('journalVeil');
  const mapOpen=!map.classList.contains('hidden')&&journalTab==='map';
@@ -9723,7 +9733,7 @@ $('hudWeatherBtn').onclick=()=>{ syncWakeDressSetting();$('menuVeil').classList.
  $('menuVeil').addEventListener('click',event=>{const button=event.target.closest('[data-preview-weather]');if(button){event.preventDefault();selectWeatherPreview(button.dataset.previewWeather);return;}const wind=event.target.closest('[data-preview-wind],[data-preview-wind-dir]');if(wind){event.preventDefault();if(wind.hasAttribute('data-preview-wind'))previewWind=wind.dataset.previewWind==='auto'?null:Number(wind.dataset.previewWind);else previewWindDir=wind.dataset.previewWindDir==='auto'?null:Number(wind.dataset.previewWindDir);$('menuVeil').classList.add('hidden');syncTimeAtmosphere();renderHotspots();renderPlaceDrawer();renderSceneInfoBar();toast('風力預覽：'+window.DungeonWeatherV1.windLabel(currentWeather.wind,currentWeather.windDir));}});
 $('timePreviewTag').onclick=()=>{previewPeriod=null;previewWeather=null;previewWind=null;previewWindDir=null;syncTimeAtmosphere();renderHotspots();renderPlaceDrawer();renderSceneInfoBar();};
 $('sceneDialogueNext').onclick=e=>{e.stopPropagation();nextSceneDialogue();};
-$('sceneDialogue').onclick=e=>{if(e.target.closest('button'))return;nextSceneDialogue();};
+$('sceneDialogue').onclick=e=>{if(cityBusy||e.target.closest('button,a,input,select,textarea'))return;e.stopPropagation();advanceBlank();};
 function syncWakeDressSetting(){$('wakeDressSetting').hidden=!CITY_NATIVE;$('wakeDressCheck').checked=CITY_NATIVE&&cityCore.autoDressOnWake(s);for(const key of ['autoSleepLights','autoWakeCurtains'])$(key).checked=CITY_NATIVE&&window.DungeonLifeActionsV1.preference(s,key);}
 for(const key of ['autoSleepLights','autoWakeCurtains'])$(key).onchange=()=>{if(CITY_NATIVE){s.flags[key]=$(key).checked;save();}};
 $('wakeDressCheck').onchange=()=>{if(!CITY_NATIVE)return;s.flags.autoDressOnWake=$('wakeDressCheck').checked;save();};
