@@ -522,15 +522,14 @@
     const rgb=portal.color;
     const emission=lighting.doorwayEmission({source:portal,receiver:null,opening:1});
     const level=emission.interior;
-    const shade=(base,mult)=>'rgb('+base.map((v,i)=>Math.min(255,Math.round(v+rgb[i]*level*mult))).join(',')+')';
-    // A dark recessed opening, with stronger illumination near the floor.
-    // Actual corridor lamp and daylight state drive every coloured surface.
-    door.style.setProperty('--portal-dark',shade([3,3,4],.12));
-    door.style.setProperty('--portal-mid',shade([9,8,7],.31));
-    door.style.setProperty('--portal-edge',shade([13,10,8],.43));
-    door.style.setProperty('--portal-floor',shade([11,8,6],.56));
+    // Use exactly the same close-door cavity profile as the second-floor hall.
+    const cavity=lighting.doorwayCavity(emission,'window');
+    const css=channels=>'rgb('+channels.join(',')+')';
+    door.style.setProperty('--portal-dark',css(cavity.stops[0]));
+    door.style.setProperty('--portal-mid',css(cavity.stops[1]));
+    door.style.setProperty('--portal-floor',css(cavity.stops[2]));
     door.style.setProperty('--door-light-core','rgb('+rgb.join(',')+')');
-    door.style.setProperty('--door-light-strength',String(level*.42));
+    door.style.setProperty('--door-light-strength',String(level*.48));
     const hall=get('corridor');
     hall.dataset.lamp=portal.lampOn?'on':'off';
     hall.dataset.facing=corridorTrial?corridorFacing:parentPreview?.corridorFacing==='stairs'?'stairs':'window';
@@ -940,17 +939,10 @@
     const {spill,seam,seamStops,nearStairDoor,nearStop,midStop,farStop,reflection,cavityStops,bounce,bounceStops}=layer.emission;
     // A restrained warm bounce from timber in the stair-facing view.
     // Keep the sampled daylight/weather colour and lamp state authoritative.
-    const tint=layer.facing==='stairs'?[1.08,1.025,.90]:[1,1,1];
-    const colorRGB=p.color.map((c,i)=>Math.min(255,Math.round(c*tint[i])));
-    const rgb='rgb('+colorRGB.join(',')+')';
-    const cavityFactors=layer.facing==='window'?[.34,.88,.71]:[.29,.64,.44];
-    // A shared display ceiling matches the standard lit-room preview (.77).
-    // Additional real lamps can still increase floor spill; a lone desk lamp,
-    // daylight and an unlit room retain their actual lower emission.
-    const cavityIntensity=Math.min(.77,p.interior);
-    for(const [i,factor] of cavityFactors.entries()){
-      const cavity=colorRGB.map(c=>Math.round(c*cavityIntensity*factor));
-      const color='rgb('+cavity.join(',')+')';
+    const cavity=lighting.doorwayCavity(p,layer.facing);
+    const rgb='rgb('+cavity.rgb.join(',')+')';
+    for(const [i,channels] of cavity.stops.entries()){
+      const color='rgb('+channels.join(',')+')';
       cavityStops[i].setAttribute('stop-color',color);
       cavityStops[i].style.stopColor=color;
     }
