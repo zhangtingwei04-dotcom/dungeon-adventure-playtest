@@ -2,6 +2,13 @@
 (function(root){'use strict';
  let ctx=null,buffers={},last=-Infinity;
  function synth(kind='click',rate=22050){
+  if(kind==='lock'){
+   const pcm=new Float32Array(Math.ceil(rate*.17));let seed=38121;
+   for(let i=0;i<pcm.length;i++){const t=i/rate;seed=(Math.imul(seed,1664525)+1013904223)>>>0;const n=seed/4294967296*2-1;
+    let y=0;for(const [at,amp] of [[0,.12],[.065,.19]]){const d=t-at;if(d<0)continue;const e=Math.min(1,d/.002)*Math.exp(-d/.014);y+=amp*e*(.42*Math.sin(2*Math.PI*940*d)+.26*Math.sin(2*Math.PI*1580*d)+.32*n*Math.exp(-d/.009));}
+    pcm[i]=y*Math.min(1,(.17-t)/.012);
+   }return pcm;
+  }
   // A dry wooden tap: irregular impact noise and quickly damped, inharmonic body resonances.
   const duration=kind==='select'?.095:.078,pcm=new Float32Array(Math.ceil(rate*duration));
   let seed=kind==='select'?82917:9271,low=0,slow=0;
