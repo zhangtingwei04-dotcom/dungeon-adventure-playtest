@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const window={};
-for(const name of ['engine_foundation_v1','engine_events_save_v1','scene_action_time_v1','timed_tasks_v1','furniture_storage_v1','life_actions_v1','interaction_core_v1','city_opening_v1','city_campaign_save_v1']){
+for(const name of ['engine_foundation_v1','engine_events_save_v1','scene_action_time_v1','timed_tasks_v1','furniture_storage_v1','life_actions_v1','interaction_core_v1','character_location_core_v1','city_opening_v1','city_investigation_v1','city_campaign_save_v1']){
  new Function('window',fs.readFileSync(path.join(__dirname,'../assets',name+'.js'),'utf8'))(window);
 }
 const c=window.DungeonCityOpeningV1,save=window.DungeonCityCampaignSaveV1;
