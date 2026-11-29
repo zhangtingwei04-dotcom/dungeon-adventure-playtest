@@ -15,6 +15,9 @@
 .furniture{position:absolute;display:block;padding:0;background:none;border:0;border-radius:0;min-height:0;transform-origin:50% 100%}
 .furniture[data-item=bed]{clip-path:polygon(0 100%,0 54%,11% 54%,28% 33%,33% 0,100% 0,100% 63%,74% 88%,74% 100%)}
 .furniture img{display:block;width:100%;height:auto;pointer-events:none}
+.furniture .bed-unmade-layer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .42s ease-in-out}
+.furniture[data-bed-made="false"] .bed-unmade-layer{opacity:1}
+@media(prefers-reduced-motion:reduce){.furniture .bed-unmade-layer{transition:none}}
 /* Chair material correction only; the room lighting compositor still controls time and lamps. */
 .furniture[data-item=chair]>img{filter:brightness(1.08) saturate(.95)}
 .furniture[aria-pressed=true],.furniture:focus-visible,.furniture.is-editing{outline:2px solid #f4d48d;outline-offset:2px}
@@ -296,12 +299,12 @@ html[data-renderer=scene] .furniture{outline:none!important}
 <script src="assets/rental_window_sky_v1.js?v=5"></script>
 <script src="assets/city_exterior_v1.js?v=10-night-pane"></script>
 <script src="assets/lighting_core_v1.js?v=13-desk-glow"></script>
-<script src="assets/city_transitions_v1.js?v=2-shared-travel"></script>
+<script src="assets/city_transitions_v1.js?v=3-bed-state"></script>
 <script src="assets/chest_close_v4.js?v=6"></script>
 <script src="assets/movement_audio_v1.js?v=1"></script>
 <script src="assets/room_furniture_audio_preview_v1.js?v=5-policy"></script>
 <script src="assets/door_motion_v1.js?v=1"></script>
-<script src="assets/city_opening_view_v1.js?v=159-audio-policy"></script>
+<script src="assets/city_opening_view_v1.js?v=160-bed-state"></script>
 <script>
 (function(){
  const panel=document.getElementById('layoutEditor'), quick=document.getElementById('layoutQuick');
