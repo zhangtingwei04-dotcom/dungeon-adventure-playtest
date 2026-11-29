@@ -4334,6 +4334,21 @@ html.stage-locked #app[data-city-native=true] #placeActionPanel #placePrimaryAct
 #app[data-city-native=true] .city-action-row:disabled{opacity:.5;transform:none}
 #app[data-city-native=true] .city-action-row:focus-visible{outline:2px solid #efd18f!important;outline-offset:1px}
 @media(prefers-reduced-motion:reduce){#app[data-city-native=true] .city-action-row{transition:none!important}}
+</style><style>
+/* Compact illustrated object dossier; only selected rental-room objects. */
+#app[data-city-native=true] #placeDrawerList .city-object-panel{padding:2px 1px 4px;gap:8px}
+#app[data-city-native=true] #placeDrawerList .city-object-card-head{display:flex;align-items:center;gap:10px;min-width:0;padding:3px 1px 8px;border-bottom:1px solid #a48c5e65}
+#app[data-city-native=true] #placeDrawerList .city-object-art{width:76px;height:79px;flex:0 0 76px;display:grid;place-items:center;padding:5px;box-sizing:border-box;border:1px solid #9b85594f;border-radius:5px;background:radial-gradient(ellipse at 50% 55%,#36504488,#112b2588);overflow:hidden}
+#app[data-city-native=true] #placeDrawerList .city-object-art img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 2px #071e1999)}
+#app[data-city-native=true] #placeDrawerList .city-object-card-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+#app[data-city-native=true] #placeDrawerList .city-object-card-name{font-size:16px;line-height:1.2;font-weight:600;color:#eed8ad;overflow-wrap:anywhere}
+#app[data-city-native=true] #placeDrawerList .city-object-state{font-size:12px;line-height:1.25;color:#d0ba8e}
+#app[data-city-native=true] #placeDrawerList .city-object-card-info .city-object-description{font-size:14px;line-height:1.45;margin:0;color:#c2cebd;white-space:pre-line}
+#app[data-city-native=true] #placeDrawerList .city-object-actions{display:flex;flex-direction:column;gap:6px}
+#app[data-city-native=true] #placeDrawerList .city-object-actions-heading{font-size:12px;letter-spacing:.06em;color:#b9a47c;margin-bottom:1px}
+#app[data-city-native=true] #placeDrawerList .city-object-actions .city-action-row .action-title{font-size:15px}
+#app[data-city-native=true] #placeDrawerList .city-object-panel button.city-action-return{justify-content:center!important;gap:6px!important;min-height:31px!important;padding:4px 6px!important}
+#app[data-city-native=true] #placeDrawerList .city-object-panel button.city-action-return .action-title{flex:0 1 auto}
 </style></head>
 <body>
 <div id="app"><div id="worldFrame" aria-hidden="true">
@@ -7410,6 +7425,29 @@ function renderWreckInvestigation(list,actions,targets,append){
  }
  appendInvestigationCards(list,other,append);
 }
+// Read-only presentation of real scene object state; never advances world time.
+function cityObjectCardData(actor,id,view){
+ const art=window.DungeonInteriorFurnitureV1,icons=window.DungeonInteriorInvestigationIconsV1;
+ const open=cityCore.isOpen(actor,id);
+ const info={
+  wardrobe:{name:'木製衣櫃',status:open?'已打開':'關閉',description:open?'櫃內有 '+cityCore.wardrobeContents(actor).length+' 件衣物。':'收放私人衣物。',image:open?art['wardrobe-open']:art.wardrobe},
+  chest:{name:'木製收納箱',status:open?'已打開':'關閉',description:open?view.text:'收納私人用品。',image:open?art['chest-open']:art.chest},
+  door:{name:'木製房門',status:open?'已打開':'關閉',description:'通往二樓公共走廊。',image:icons.door},
+  window:{name:'採光窗',status:({open:'窗簾拉開',half:'窗簾半開',closed:'窗簾關閉'})[cityCore.curtainState(actor)],description:view.text,image:art.window},
+  lamp:{name:'室內吊燈',status:open?'點亮中':'已熄滅',description:'提供室內照明。',image:art.lamp},
+  'desk-lamp':{name:'桌上油燈',status:open?'點亮中':'已熄滅',description:'照亮書桌。',image:icons['desk-lamp']},
+  desk:{name:'木製書桌',status:({desk:'通知在桌上',carried:'通知已攜帶',delivered:'通知已交付'})[actor.reportV1.notice],description:view.text,image:art.desk},
+  bed:{name:'木製單人床',status:'',description:view.text,image:art.bed},
+  mirror:{name:'立式鏡子',status:'',description:view.text,image:icons.mirror},
+  'wardrobe-items':{name:'衣物管理',status:cityCore.wardrobeContents(actor).length+' 件存於衣櫃',description:view.text,image:art['wardrobe-open']}
+ };
+ if(id.startsWith('wardrobe-item:')){
+  const item=cityCore.wardrobeItems.find(v=>v.id===id.slice(14));
+  if(item){const status=({container:'存於衣櫃',carried:'隨身攜帶',equipped:'穿戴中'})[cityCore.itemLocation(actor,item.id)?.split(':')[0]]||'';
+   return {name:item.name,status,description:view.text.split('\n').slice(1).join('\n'),image:item.asset};}
+ }
+ return info[id]||{name:id==='report-notice'?'軍校派遣公文':'物件資訊',description:view.text};
+}
 function renderCityObjectPanel(out){
  const selected=cityRoomSelection();if(!selected)return;
  const id=selected.objectId,view=cityCore.interactionView(s,id,{standalone:true});
@@ -7417,12 +7455,24 @@ function renderCityObjectPanel(out){
  const name=cityCore.objects.find(o=>o.id===id)?.name||(id==='wardrobe-items'?'衣物管理':id==='report-notice'?'報到通知':cityCore.wardrobeItems.find(i=>'wardrobe-item:'+i.id===id)?.name)||'物件資訊';
  $('sidePanelTitle').textContent=name;$('placeDrawerSummary').textContent='物件互動';$('placeDrawerPanel').setAttribute('aria-label',name);
  const list=document.createElement('section');list.className='city-object-panel scene-action-list';
- const description=document.createElement('p');description.className='city-object-description';description.textContent=view.text;list.append(description);
+ const card=cityObjectCardData(s,id,view),head=document.createElement('div');head.className='city-object-card-head';
+ if(card.image){
+  const frame=document.createElement('div');frame.className='city-object-art';
+  const image=document.createElement('img');image.src=card.image;image.alt='';image.decoding='async';
+  image.onerror=()=>{frame.remove();};frame.append(image);head.append(frame);
+ }
+ const info=document.createElement('div');info.className='city-object-card-info';
+ const title=document.createElement('strong');title.className='city-object-card-name';title.textContent=card.name;info.append(title);
+ if(card.status){const status=document.createElement('span');status.className='city-object-state';status.textContent=card.status;info.append(status);}
+ if(card.description){const description=document.createElement('p');description.className='city-object-description';description.textContent=card.description;info.append(description);}
+ head.append(info);list.append(head);
  if(selected.feedback&&selected.feedback!==view.text){const feedback=document.createElement('p');feedback.className='city-object-feedback';feedback.textContent=selected.feedback;feedback.setAttribute('role','status');list.append(feedback);}
- function add(label,action,kind='object'){const button=document.createElement('button');button.type='button';button.className='choice';paintCityAction(button,label,kind);button.disabled=cityBusy;button.onclick=()=>guardedAction(action);list.append(button);}
+ const section=document.createElement('div');section.className='city-object-actions';
+ const heading=document.createElement('div');heading.className='city-object-actions-heading';heading.textContent='可執行行動';section.append(heading);list.append(section);
+ function add(label,action,kind='object'){const button=document.createElement('button');button.type='button';button.className='choice';paintCityAction(button,label,kind);button.disabled=cityBusy;button.onclick=()=>guardedAction(action);(kind==='back'?list:section).append(button);}
  for(const [key,label] of view.actions){if(cityObserving&&id==='window'&&key==='look')continue;add(label,()=>cityAction(id,key),key==='leave'?'route':key);}
  if(cityObserving)add('離開窗前',()=>{cityObserving=false;cityObject('window');});
- add('返回地點資訊',cityClearSelection,'back');out.append(list);
+ add('返回',cityClearSelection,'back');out.append(list);
 }
 function renderSceneActionView(out){
  const title='調查／其他行動';
