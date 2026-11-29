@@ -196,9 +196,10 @@ window.DungeonWeatherV1=(function(){
   g.gain.setValueAtTime(.001,now);g.gain.linearRampToValueAtTime((home?.56:.32)*Math.min(1,audioShelter/.66),now+(home?.08:.24));g.gain.exponentialRampToValueAtTime(.001,now+duration-.10);src.connect(f);f.connect(g);g.connect(audio.destination);src.start(now);src.stop(now+duration);
   thunderVoices.add(src);src.onended=()=>{thunderVoices.delete(src);src.disconnect();f.disconnect();g.disconnect();};
  }catch{}}
- let particleSize=1,stormStarted=null;
+ let particleSize=1,stormStarted=null,onStormFlash=null;
  function set(weather,indoor,reduce=false,options={}){
   particleSize=clamp(options.particleSize||1,1,4);
+  onStormFlash=typeof options.onStormFlash==='function'?options.onStormFlash:null;
   const nextScene=options.scene||'wreck',sceneChanged=nextScene!==scene;scene=nextScene;sound=Boolean(options.sound);sceneHost=options.sceneHost||sceneHost;onPlantWindowChanged=options.onPlantWindowChanged||null;windOverride=Number.isFinite(options.windOverride)?clamp(options.windOverride,0,5)/5:null;windDirectionOverride=Number.isFinite(options.windDirectionOverride)?clamp(options.windDirectionOverride,-1,1):null;
   const nextPreview=Boolean(options.snowPreview),nextWeatherPreview=Boolean(options.weatherPreview)||nextPreview;if(nextWeatherPreview&&(!weatherPreview||sceneChanged)){previewEnv=emptyEnvironment();for(const key of Object.keys(previewEnv))previewEnv[key]=clamp((sceneChanged?weather[key]:shown[key])||0,0,1);if(nextPreview)previewEnv.snowCover=Math.max(previewEnv.snowCover,options.previewStart??.04);}if(!nextWeatherPreview)previewEnv=emptyEnvironment();snowPreview=nextPreview;weatherPreview=nextWeatherPreview;
   if(nextScene==='home'&&(weather.kind!=='storm'||audioWeather.kind!=='storm')){stormStarted=null;lastThunder=-1;}
@@ -209,6 +210,7 @@ window.DungeonWeatherV1=(function(){
   audioVisible=options.audioVisible??!hidden;
   if(!sound||!audioVisible||audioWeather.kind!=='storm')stopThunder();
   syncWeatherAudio();
+  if(weather.kind!=='storm'||!audioVisible||reduced||pageHidden())onStormFlash?.(0,0);
   if(canvas)canvas.hidden=hidden;
   if(hidden&&ctx)ctx.clearRect(0,0,W,H);if(hidden&&sceneHost){for(const key of ['snow-cover','plant-wet','frost','soil-wet','puddle-level'])sceneHost.style.setProperty('--'+key,'0');}
  }
@@ -222,15 +224,22 @@ window.DungeonWeatherV1=(function(){
    const firstFlash=Math.max(0,1-Math.abs(cycle-5.1)/.24);
    const secondFlash=secondStrike?Math.max(0,1-Math.abs(cycle-6.65)/.2)*.8:0;
    const flash=Math.max(firstFlash,secondFlash);
+   onStormFlash?.(reduced||pageHidden()?0:flash,group*2+(secondFlash>firstFlash?1:0));
    if(flash>0&&ctx&&!hidden&&!reduced){
     ctx.fillStyle='rgba(224,234,241,'+(flash*(atHome?.34:.12))+')';
     ctx.fillRect(0,0,W,H);
+    if(atHome&&flash>.40){
+     const x=W*(.40+.23*hash('storm-bolt',group*2+(secondFlash>firstFlash?1:0)));
+     ctx.save();ctx.globalAlpha=flash*.67;ctx.strokeStyle='#e8f1ff';ctx.lineWidth=1.9;
+     ctx.beginPath();ctx.moveTo(x,H*.12);ctx.lineTo(x-14,H*.22);ctx.lineTo(x+6,H*.21);ctx.lineTo(x-22,H*.39);ctx.stroke();
+     ctx.lineWidth=.9;ctx.beginPath();ctx.moveTo(x-14,H*.22);ctx.lineTo(x-35,H*.26);ctx.lineTo(x-43,H*.32);ctx.stroke();ctx.restore();
+    }
    }
    const strike=cycle>=6.2&&cycle<7.2?0:
     secondStrike&&cycle>=7.75&&cycle<8.75?1:-1;
    const id=group*2+strike;
    if(strike>=0&&id!==lastThunder){lastThunder=id;thunder();}
-  }
+  }else onStormFlash?.(0,0);
  }
  function draw(ms,particleScale=1){
   if(ms-lastWeatherAudioUpdate>=100){
