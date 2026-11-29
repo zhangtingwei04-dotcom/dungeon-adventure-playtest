@@ -9,58 +9,38 @@
  // Shared keyring and lock state, independent of ordinary inventory capacity.
  const keyDefs=Object.freeze({rental_room_key:Object.freeze({id:'rental_room_key',name:'出租屋鑰匙'})});
  const lockDefs=Object.freeze({rental_room_door:Object.freeze({key:'rental_room_key',name:'出租屋房門'})});
- function ensureLocks(a){
-  if(!a.keyringV1)a.keyringV1=['rental_room_key'];
-  if(!a.locksV1)a.locksV1={rental_room_door:a.scene!=='rental-room'};
-  return a;
- }
- const hasKey=(a,id)=>Array.isArray(a.keyringV1)?a.keyringV1.includes(id):id==='rental_room_key';
- const locked=(a,id)=>typeof a.locksV1?.[id]==='boolean'?a.locksV1[id]:id==='rental_room_door'&&a.scene!=='rental-room';
- const keys=a=>Object.values(keyDefs).filter(k=>hasKey(a,k.id));
- const canUnlock=(a,id)=>!!lockDefs[id]&&hasKey(a,lockDefs[id].key);
- function setLock(a,id,value){if(!canUnlock(a,id))return false;ensureLocks(a);a.locksV1[id]=!!value;return true;}
+ const access=root.DungeonAccessCoreV1.create({keys:keyDefs,locks:lockDefs,initialKeys:()=>['rental_room_key'],initialLocked:(a,id)=>id==='rental_room_door'&&a.scene!=='rental-room'});
+ const {ensure:ensureLocks,hasKey,locked,keys,canUnlock,canPass,setLock}=access;
  const rentalLock='rental_room_door';
  const noticeId='academy_report_notice';
  const noticeText='軍校教務處・畢業生派遣公文\\n一、請先完成住宿及生活安頓。\\n二、第1日09:00至11:00前往燈火會事務所報到。\\n三、須穿著完整軍校制服，並攜帶本通知。\\n四、後續考察任務由燈火會安排，須遵守當地規範。\\n五、派遣不代表正式錄取，任用資格依考察結果決定。'.replaceAll('\\n','\n');
- const academyReady=a=>Object.entries(outfits.academy).every(([slot,id])=>a.equipmentV1[slot]===id);
+ const academyReady=a=>equipment.matches(a,outfits.academy);
  const reportStatus=a=>{const status=timed.evaluate(reportConfig,a.worldMinutes),task=a.reportV1;
  const requirements=[{label:'完整軍校制服',ok:academyReady(a)},{label:'攜帶報到通知',ok:a.items.includes(noticeId)}];
  return {...status,completed:task.completed,read:!!a.flags.noticeRead,notice:task.notice,requirements,message:task.completed?(task.completed.late?'已補辦報到，留有遲到紀錄。':'已準時完成報到。'):reportConfig.messages[status.state]};};
  const storage=root.DungeonFurnitureStorageV1;
  const wardrobeItems=Object.freeze([{"id":"academy_uniform","name":"軍校制服上衣","slot":"chest","home":"hanger-1","kind":"uniform","color":"#3c4d56","container":"wardrobe","asset":"assets/interiors/wardrobe-items/uniform-painted-v1.webp"},{"id":"starter_tunic","name":"日常布衣","slot":"chest","home":"hanger-2","kind":"tunic","color":"#cfc7ad","container":"wardrobe","asset":"assets/interiors/wardrobe-items/tunic-painted-v1.webp"},{"id":"academy_trousers","name":"軍校制服長褲","slot":"legs","home":"hanger-3","kind":"trousers","color":"#43525e","container":"wardrobe","asset":"assets/interiors/wardrobe-items/academy-trousers-painted-v1.webp"},{"id":"starter_trousers","name":"日常長褲","slot":"legs","home":"hanger-4","kind":"trousers","color":"#77715c","container":"wardrobe","asset":"assets/interiors/wardrobe-items/trousers-painted-v1.webp"},{"id":"academy_boots","name":"軍靴","slot":"feet","home":"shelf-1","kind":"boots","color":"#46392f","container":"wardrobe","asset":"assets/interiors/wardrobe-items/academy-boots-painted-v1.webp"},{"id":"starter_boots","name":"日常便鞋","slot":"feet","home":"shelf-2","kind":"boots","color":"#74513a","container":"wardrobe","asset":"assets/interiors/wardrobe-items/daily-shoes-painted-v1.webp"}].map(Object.freeze));
- const itemById=id=>wardrobeItems.find(item=>item.id===id);
- const itemLocation=(a,id)=>storage.location(a.storageV1,id);
+ const equipment=root.DungeonEquipmentCoreV1.create({storage,definitions:wardrobeItems,capacity:a=>carryStatus(a),beforeCommit:a=>syncExposure(a),full:()=>fullResult()});
+ const {byId:itemById,location:itemLocation,move:moveItems}=equipment;
  const wardrobeContents=a=>storage.contents(a.storageV1,wardrobeItems,'wardrobe');
  const clothingText=(a,id)=>root.DungeonClothingStateV1?.text(a,id,root.DungeonCharacterEnvironmentV1?.gear||{})||'';
  const syncExposure=a=>root.DungeonWeatherV1?.exposure(a,root.DungeonWeatherV1.isIndoor(a.scene));
- const moveItems=(a,commands,{visual=false}={})=>{
-  const staged={locations:{...a.storageV1.locations}},equipment={...a.equipmentV1};
-  const trial=storage.apply(staged,wardrobeItems,equipment,commands);if(!trial.ok)return trial;
-  const previous=carryStatus(a),next=carryStatus({...a,storageV1:staged});
-  if(next.used>next.limit&&next.used>previous.used)return fullResult();
-  if(!visual)syncExposure(a);return storage.apply(a.storageV1,wardrobeItems,a.equipmentV1,commands);
- };
  // Carry-only equipment action: no remote access to furniture.
  function wearCarried(a,id,equip){
   const item=itemById(id);if(!item)return {ok:false,reason:'找不到衣物。'};
-  const current=itemLocation(a,id),expected=equip?'carried':storage.equip(item);
-  if(current!==expected)return {ok:false,reason:'衣物不在可操作的位置。'};
-  const commands=[];
-  if(equip){const old=a.equipmentV1[item.slot];if(old&&old!==id)commands.push({id:old,to:'carried'});}
-  commands.push({id,to:equip?storage.equip(item):'carried'});
-  const result=moveItems(a,commands);if(!result.ok)return result;
+  const result=equipment.carryChange(a,id,equip);if(!result.ok)return result;
   const message=equip?'穿戴了'+item.name+'。':'脫下'+item.name+'，收在隨身物品中。';
   clock.advance(a,1,{reason:'carried-equipment:'+id});events.appendTravel(a,'daily',message,'');
   return {ok:true,message,minutes:1};
  }
- const wornNames=a=>wardrobeItems.filter(item=>itemLocation(a,item.id)===storage.equip(item)).map(item=>item.name);
+ const wornNames=a=>equipment.worn(a).map(item=>item.name);
  // Sleep uses registered equipment IDs and their existing home locations.
  const autoDressOnWake=a=>a.flags?.autoDressOnWake!==false;
- const sleepPending=a=>(a.flags?.sleepOutfitV1||[]).map(itemById).filter(item=>item&&itemLocation(a,item.id)!==storage.equip(item));
+ const sleepPending=a=>equipment.pending(a,a.flags?.sleepOutfitV1||[]);
  const sleepBagsPending=a=>(a.flags?.sleepBagsV1||[]).map(id=>bagById(a,id)).filter(b=>b&&['bed','sleep'].includes(b.location));
  const hasSleepPending=a=>sleepPending(a).length>0||sleepBagsPending(a).length>0;
  function restoreSleepOutfit(a){
-  const pending=sleepPending(a),available=pending.filter(item=>itemLocation(a,item.id)===storage.home(item)&&!a.equipmentV1[item.slot]);
+  const available=equipment.restorable(a,a.flags?.sleepOutfitV1||[]);
   if(available.length){const moved=moveItems(a,available.map(item=>({id:item.id,to:storage.equip(item)})));if(!moved.ok)return moved;}
   a.flags.sleepOutfitV1=sleepPending(a).map(item=>item.id);
   const picked=[];for(const bag of sleepBagsPending(a)){const result=moveBag(a,bag.id,'carried');if(result.ok)picked.push(bag.label);}
@@ -68,7 +48,7 @@
   return {ok:true,count:available.length+picked.length,remaining,message:[available.length?'穿回了'+available.map(item=>item.name).join('、')+'。':'',picked.length?'取回了'+picked.join('、')+'。':'',!available.length&&!picked.length?'沒有可立即取回的睡前裝備。':'',remaining?'其餘裝備保留原位，未替換目前衣著。':''].filter(Boolean).join(' ')};
  }
  function prepareSleep(a,{visual=false}={}){
-  const worn=wardrobeItems.filter(item=>itemLocation(a,item.id)===storage.equip(item));
+  const worn=equipment.worn(a);
   const record=[...worn,...sleepPending(a).filter(item=>!worn.some(w=>w.slot===item.slot))];
   if(worn.length){const moved=moveItems(a,worn.map(item=>({id:item.id,to:storage.home(item)})),{visual});if(!moved.ok)return moved;}
   a.flags.sleepOutfitV1=record.map(item=>item.id);
@@ -105,8 +85,14 @@
  ].map(Object.freeze));
  const actions=Object.freeze({bed:[["rest","稍作休息"]],wardrobe:[["dress","換上日常衣物"],["dress-academy","換上軍校制服"],["undress","換回室內衣著"]],desk:[["read","閱讀校方通知"]],window:[["look","望向街道"]],mirror:[["mirror","整理儀容"]],door:[["leave","走出房間"]],return:[["return","返回出租屋"]]});
  function create(){const equipmentV1={head:null,chest:null,main:null,legs:null,feet:null,neck:null,outer:null,offhand:null,hands:null,bag:null,owned:wardrobeItems.map(item=>item.id),starterOutfitV2:true};const a={seed:20261129,scene:"rental-room",worldMinutes:420,seen:[],notes:[],items:[],flags:{furnitureOpen:{lamp:true,window:true,"desk-lamp":true}},travelLog:[],equipmentV1,storageV1:storage.create(wardrobeItems),reportV1:{notice:"desk",completed:null}};ensureLocks(a);life.ensure(a);events.appendTravel(a,"daily","在出租屋醒來。","今天該看看校方寄來的報到通知。",0);return a}
- const outfitWorn=(a,outfit)=>Object.entries(outfit).every(([slot,id])=>a.equipmentV1[slot]===id);
- const ready=a=>["chest","legs","feet"].every(slot=>wardrobeItems.some(item=>item.slot===slot&&item.id===a.equipmentV1[slot]));
+ const outfitWorn=equipment.matches;
+ const ready=a=>equipment.hasSlots(a,["chest","legs","feet"]);
+ const locationGraph=root.DungeonLocationCoreV1.create({
+  scenes:Object.freeze({'rental-room':['城鎮出租屋','住宅區・二樓私人房間'],'rental-corridor':['二樓公共走廊','住宅區・二樓住宿區'],'rental-street':['城鎮街道','住宅區・街道']}),
+  routes:[{from:'rental-room',to:'rental-corridor',id:'door',action:'leave',minutes:3},{from:'rental-corridor',to:'rental-room',id:'return',action:'return',minutes:3},{from:'rental-corridor',to:'rental-street',id:'stairs',action:'downstairs',minutes:3},{from:'rental-street',to:'rental-corridor',id:'return',action:'return',minutes:3}],
+  known:(a,r)=>(a.cityInvestigated?.[a.scene]||[]).includes(r.id),
+  permit:(a,r)=>r.action==='downstairs'?ready(a):r.from==='rental-room'||r.to==='rental-room'?canPass(a,rentalLock):true
+ });
  const containers=Object.freeze({
   "desk-drawer":{name:"上層抽屜",closed:"書桌上層抽屜關著。",open:"上層抽屜已拉開。"},
   "desk-drawer-middle":{name:"中層抽屜",closed:"書桌中層抽屜關著。",open:"中層抽屜已拉開。"},
@@ -305,7 +291,8 @@
   if(key.startsWith("curtain-")){const state={"curtain-open":"open","curtain-half":"half","curtain-close":"closed"}[key];if(state){a.flags.curtainState=state;(a.flags.furnitureOpen??={}).window=state!=="closed";return {ok:true,message:{open:"拉開了窗簾。",half:"將窗簾拉至半開。",closed:"拉上了窗簾。"}[state],minutes:0};}}
   const toggles={"desk-lamp-on":["desk-lamp",true,"點亮了桌上油燈。"],"desk-lamp-off":["desk-lamp",false,"熄滅了桌上油燈。"],"switch-on":["lamp",true,"點亮了吊燈。"],"switch-off":["lamp",false,"熄滅了吊燈。"],"curtain-open":["window",true,"拉開了窗簾。"],"curtain-close":["window",false,"拉上了窗簾。"],"door-open":["door",true,"打開了房門。"],"door-close":["door",false,"關上了房門。"]};
   if(Object.hasOwn(toggles,key)){const [target,on,message]=toggles[key];(a.flags.furnitureOpen??={})[target]=on;return {ok:true,message,minutes:0};}
-  if(key==="downstairs"&&!ready(a))return {ok:false,reason:"前往街道前，請先回房換好外出衣著與鞋子。"};
+  const route=["leave","downstairs","return"].includes(key)?locationGraph.resolve(a,id,key):null;
+  if(["leave","downstairs","return"].includes(key)&&!route?.allowed)return {ok:false,reason:"目前無法通行，請確認衣著與門鎖。"};
   if(key==="read"&&a.flags.noticeRead)return {ok:true,message:"再次閱讀報到通知。",minutes:0};
   let minutes=time.cost("inspect"),message="",thought="",to=a.scene;
   if(key==="sleep"){
@@ -327,9 +314,9 @@
   else if(key==="read"){a.flags.noticeRead=true;message="閱讀校方通知。";thought="九點到十一點得去燈火會報到，別忘了制服和這份通知。";}
   else if(key==="look"){message="你走到窗前，望向外面的街道。"}
   else if(key==="mirror"){message="整理了自己的儀容。"}
-  else if(key==="leave"){const opened=leaveWardrobe(a);closeStorage(a);a.flags.furnitureOpen.door=false;const secured=setLock(a,rentalLock,true);minutes=3;to="rental-corridor";message=(opened?"關上衣櫃後，":"")+"走出私人房間，關上房門"+(secured?"並上鎖":"")+"，來到二樓公共走廊。"}
-  else if(key==="downstairs"){minutes=3;to="rental-street";message="沿樓梯下樓，走到城鎮街道。"}
-  else if(key==="return"){(a.flags.furnitureOpen??={}).door=false;minutes=3;to=a.scene==="rental-street"?"rental-corridor":"rental-room";const wasLocked=locked(a,rentalLock);if(to==="rental-room"&&wasLocked)setLock(a,rentalLock,false);message=to==="rental-corridor"?"回到二樓公共走廊。":wasLocked?"用鑰匙解鎖房門，回到私人房間。":"回到私人房間。"}
+  else if(key==="leave"){const opened=leaveWardrobe(a);closeStorage(a);a.flags.furnitureOpen.door=false;const secured=setLock(a,rentalLock,true);minutes=route.minutes;to=route.to;message=(opened?"關上衣櫃後，":"")+"走出私人房間，關上房門"+(secured?"並上鎖":"")+"，來到二樓公共走廊。"}
+  else if(key==="downstairs"){minutes=route.minutes;to=route.to;message="沿樓梯下樓，走到城鎮街道。"}
+  else if(key==="return"){(a.flags.furnitureOpen??={}).door=false;minutes=route.minutes;to=route.to;const wasLocked=locked(a,rentalLock);if(to==="rental-room"&&wasLocked)setLock(a,rentalLock,false);message=to==="rental-corridor"?"回到二樓公共走廊。":wasLocked?"用鑰匙解鎖房門，回到私人房間。":"回到私人房間。"}
   const before=a.scene;clock.advance(a,minutes,{reason:"city-opening:"+key,fromScene:before,toScene:to});a.scene=to;events.appendTravel(a,"daily",message,thought);return {ok:true,message:thought||message,minutes}
  }
  // Read-only inventory projection, retaining legacy storage and save structures.
@@ -351,5 +338,5 @@
    events.appendTravel(a,'daily',(storing?'將物品存入':'從'+target+'取出')+(storing?target+'：':'：')+moved.join('、')+'。','');
   }});
  }
- return Object.freeze({version:"1.7.0",sleepVisualPreparation,sleepVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
-})(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.7.0',requires:['engine.time','engine.events','character.life-actions','items.containers','scene.object-interaction','scene.action-flow'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);
+ return Object.freeze({version:"1.8.0",locationGraph,sleepVisualPreparation,sleepVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
+})(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.8.0',requires:['engine.time','engine.events','character.life-actions','items.containers','scene.object-interaction','scene.action-flow','character.equipment','world.access','world.locations'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);
