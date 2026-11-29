@@ -788,28 +788,81 @@
         const gradient=svg('linearGradient',{id:gradientId,x1:handle==='right'?'0%':'100%',x2:handle==='right'?'100%':'0%',y1:'0%',y2:'0%'});
         gradient.append(svg('stop',{offset:'0%','stop-color':'#49372a'}),svg('stop',{offset:'26%','stop-color':'#2c211a'}),svg('stop',{offset:'100%','stop-color':'#211915'}));
         const reveal=svg('g');
-        // Cover the knob beyond the quadrilateral first, then paint the opening.
-        reveal.append(svg('ellipse',{...knobShape,fill:'#392a20'}),svg('polygon',{points,fill:'url(#'+gradientId+')'}));
+        const poly = p => p.map(v=>v.join(',')).join(' ');
+        const lerp = (a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+        const tl=vertices.slice(0,2), tr=vertices.slice(2,4), br=vertices.slice(4,6), bl=vertices.slice(6,8);
+        const leftHinge=handle==='right', ht=leftHinge?tl:tr, hb=leftHinge?bl:br;
+        const ft=leftHinge?tr:tl, fb=leftHinge?br:bl;
+        // Frame and shadow stay put; a recessed jamb and threshold give the
+        // doorway depth instead of revealing a single flat black polygon.
+        const insideT=lerp(ht,ft,.09), insideB=lerp(hb,fb,.09);
+        reveal.append(svg('ellipse',{...knobShape,fill:'#392a20'}),
+          svg('polygon',{points,fill:'url(#'+gradientId+')'}),
+          svg('polygon',{points:poly([ht,insideT,insideB,hb]),fill:'#594131'}),
+          svg('polygon',{points:poly([bl,br,lerp(tr,br,.94),lerp(tl,bl,.94)]),fill:'#56402e'}),
+          svg('polyline',{points:poly([ht,insideT,insideB]),fill:'none',stroke:'#261c16','stroke-width':Math.max(.5,Math.abs(ft[0]-ht[0])*.012)}));
         const leaf=svg('g');
-        const cropped=svg('g',{'clip-path':'url(#'+clipId+')'});
-        cropped.append(svg('image',{href:original.getAttribute('href'),x:0,y:0,width:original.getAttribute('width'),height:original.getAttribute('height')}));
-        leaf.append(cropped);
-        group.append(clip,gradient,reveal,leaf);
+        // Reuse the same clipped sprite in narrow vertical strips. This allows
+        // the free edge to change height while the hinge stays exactly fixed.
+        const sourceId=clipId+'-art';
+        const source=svg('g',{id:sourceId,'clip-path':'url(#'+clipId+')'});
+        source.append(svg('image',{href:original.getAttribute('href'),x:0,y:0,width:original.getAttribute('width'),height:original.getAttribute('height')}));
+        const defs=svg('defs');
+        defs.append(source);
+        const strips=[];
+        const low=Math.min(ht[0],ft[0],cx-rx),high=Math.max(ht[0],ft[0],cx+rx);
+        const count=12,step=(high-low)/count, height=Number(original.getAttribute('height'));
+        for(let i=0;i<count;i++){
+          const a=low+i*step,b=low+(i+1)*step;
+          const stripId=clipId+'-strip-'+i;
+          const mask=svg('clipPath',{id:stripId,clipPathUnits:'userSpaceOnUse'});
+          mask.append(svg('rect',{x:a-(i===0?0:.24),y:0,width:b-a+(i===0?0:.24)+.24,height}));
+          defs.append(mask);
+          const outer=svg('g'), inner=svg('g',{'clip-path':'url(#'+stripId+')'});
+          const use=svg('use',{href:'#'+sourceId});
+          use.setAttributeNS('http://www.w3.org/1999/xlink','xlink:href','#'+sourceId);
+          inner.append(use);outer.append(inner);leaf.append(outer);
+          strips.push({outer,a,b});
+        }
+        const edge=svg('polygon',{fill:'#533625',stroke:'#302015','stroke-width':.55});
+        leaf.append(edge);
+        group.append(clip,gradient,defs,reveal,leaf);
         original.after(group);
         if(!hallDoorLayers.has(id))hallDoorLayers.set(id,[]);
-        hallDoorLayers.get(id).push({group,leaf,hinge});
+        hallDoorLayers.get(id).push({group,leaf,hinge,ht,hb,ft,fb,strips,edge});
       }
     }
   }
   function poseHallDoor(id, progress) {
-    for(const {group,leaf,hinge} of hallDoorLayers.get(id)||[]) {
+    for(const {group,leaf,hinge,ht,hb,ft,fb,strips,edge} of hallDoorLayers.get(id)||[]) {
       group.setAttribute('visibility',progress>0?'visible':'hidden');
-      // Match the rental-room door's 0-to-90 degree inward swing and
-      // disappearance at full opening, rather than leaving a compressed strip.
-      const scale=Math.max(0,Math.cos(progress*Math.PI/2));
-      leaf.setAttribute('visibility',progress>=1?'hidden':'visible');
-      leaf.setAttribute('transform','translate('+hinge+' 0) scale('+scale+' 1) translate('+(-hinge)+' 0)');
+      if(progress<=0)returnToClosed(leaf,edge);
+      if(progress<=0)continue;
+      const angle=progress*Math.PI/2, inward=Math.sin(angle);
+      // In an oblique hallway view a fully open door is not necessarily
+      // edge-on. Keep a small visible face inside the room, with depth.
+      const sx=Math.cos(angle)+.24*inward;
+      const dx=ft[0]-hinge, hingeCenter=(ht[1]+hb[1])/2;
+      const projectX=x=>hinge+(x-hinge)*sx;
+      function verticalAt(x){
+        const t=Math.max(0,Math.min(1,(x-hinge)/dx));
+        return {scale:1-.16*inward*t, shift:(hingeCenter*.16+(hb[1]-ht[1])*.025)*inward*t};
+      }
+      for(const {outer,a,b} of strips){
+        const mid=(a+b)/2, v=verticalAt(mid);
+        outer.setAttribute('transform','matrix('+[sx,0,0,v.scale,hinge*(1-sx),v.shift].join(' ')+')');
+      }
+      const v=verticalAt(ft[0]), px=projectX(ft[0]);
+      const top=ft[1]*v.scale+v.shift,bottom=fb[1]*v.scale+v.shift;
+      const thickness=Math.sign(dx)*Math.max(.7,Math.abs(dx)*.027)*inward;
+      edge.setAttribute('points',[[px,top],[px+thickness,top+Math.abs(thickness)*.3],[px+thickness,bottom-Math.abs(thickness)*.3],[px,bottom]].map(p=>p.join(',')).join(' '));
+      edge.setAttribute('opacity',String(inward));
+      leaf.setAttribute('visibility','visible');
     }
+  }
+  function returnToClosed(leaf,edge){
+    leaf.setAttribute('visibility','hidden');
+    edge.setAttribute('opacity','0');
   }
   async function toggleHallDoor(id) {
     if(hallDoorBusy||game.scene!=='rental-corridor'||!corridorTrial)return;
