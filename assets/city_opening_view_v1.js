@@ -148,6 +148,7 @@
 
   function select(id) {
     if(doorTransit||curtainAnimating||observingWindow)return;
+    if(city.isWardrobeInteraction(selected)&&!city.isWardrobeInteraction(id))city.leaveWardrobe(game);
     selected = id;
     get('status').textContent = '';
     render();
@@ -741,6 +742,7 @@
 
     get('dialogTitle').textContent = selected==='report-notice'?'報到須知':selected==='report-office'?'燈火會報到（流程測試）':room ? (labels.get(selected)??(selected==='wardrobe-items'?'衣物管理':city.wardrobeItems.find(item=>'wardrobe-item:'+item.id===selected)?.name??'衣櫃')) : selected==='stairs'?'樓梯':corridor?'返回房間':'返回住宅走廊';
     get('dialogText').textContent = view.text;
+    if(city.isWardrobeInteraction(selected))choices.append(button('離開衣櫃',()=>select(null)));
     for (const [key, label] of view.actions) {
       const choice=button(label, () => {
         if(doorTransit||curtainAnimating)return;
