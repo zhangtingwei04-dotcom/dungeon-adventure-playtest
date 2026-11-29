@@ -229,7 +229,7 @@
         const box=document.createElement('span');box.className='desk-drawer-box';
         const face=document.createElement('span');face.className='desk-drawer-face';face.style.backgroundImage='url("'+catalog.desk+'")';face.style.backgroundPosition='89.298893% '+[49.787234,65.53,82.13][i]+'%';
         drawer.append(cavity,box,face);element.append(drawer);
-        const hit=document.createElement('span');hit.className='desk-drawer-hit';hit.dataset.drawer=id;hit.style.top=[42,56,70.5][i]+'%';hit.title=city.objects.find(o=>o.id===id).name;hit.addEventListener('click',event=>{event.stopPropagation();select(id);});element.append(hit);
+
       }
     }
     if (item.id === 'wardrobe') {
@@ -1249,7 +1249,8 @@
           : result.reason;
         if(result.ok&&key==='read')selected='report-notice';
         if(result.ok&&key==='look'){observingWindow=true;editor.open=false;}
-        if (result.ok && (['leave','return','downstairs'].includes(key)||city.interactionEnds(selected,key))) selected = null;
+        if(result.ok&&city.isDrawer(selected)&&key==='close')selected='desk';
+        else if (result.ok && (['leave','return','downstairs'].includes(key)||city.interactionEnds(selected,key))) selected = null;
         render();
       });
       choice.disabled=doorTransit||curtainAnimating;
@@ -1498,7 +1499,7 @@
         try{
           for(const node of document.elementsFromPoint(x,y)){
             if(node.closest('.desk-lamp-hit'))return 'desk-lamp';
-            if(node.closest('.desk-drawer-hit'))return node.closest('.desk-drawer-hit').dataset.drawer;
+
             const stored=node.closest('[data-stored-item]');
             if(stored&&!stored.hidden)return 'wardrobe-item:'+stored.dataset.storedItem;
             const item=node.closest('button.furniture');
