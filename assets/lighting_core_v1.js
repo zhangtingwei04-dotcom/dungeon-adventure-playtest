@@ -36,9 +36,10 @@ function portalProjection({portal,open=false,bounds}){
  const color=portal?.color??[55,48,43];
  const b=bounds??{x:.91,y:.17,w:.09,h:.72};
  const nearA=[b.x+b.w*.34,b.y+b.h*.924],nearB=[b.x+b.w*.98,b.y+b.h*.968];
- const length=.12+.072*strength;
- const farA=[nearA[0]-length,Math.min(.992,nearA[1]+.030)];
- const farB=[nearB[0]-length*.83,Math.min(.998,nearB[1]+.10)];
+ // Expand the visible floor footprint without moving the door threshold.
+ const length=.175+.105*strength;
+ const farA=[nearA[0]-length,Math.min(.992,nearA[1]+.008)];
+ const farB=[nearB[0]-length*.83,Math.min(.998,nearB[1]+.12)];
  return {strength:open?strength:0,seam:open?0:strength*.28,color,polygon:[nearA,nearB,farB,farA]};
 }
 function paintPortal(ctx,w,h,p,mode){
@@ -106,5 +107,5 @@ function paint(canvas,state){
  }
  paintPortal(ctx,w,h,state.portalProjection,'tint');
 }
-root.DungeonLightingV1=Object.freeze({version:'1.3.2',kinds,transmission,adjacent,roomEmission,doorwayEmission,portalProjection,sample,interpolate,paint});
+root.DungeonLightingV1=Object.freeze({version:'1.3.3',kinds,transmission,adjacent,roomEmission,doorwayEmission,portalProjection,sample,interpolate,paint});
 })(window);
