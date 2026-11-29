@@ -505,9 +505,38 @@
       if(bolt)bolt.setAttribute('transform','translate('+((strikeId%3)-1)*7+' 0)');
     }
   }
+  // The small arched window needs its own pane-space particles rather than
+  // moving a handful of strokes together. Reuse the existing weather frame.
+  let hallPrecipitation=null;
+  function paintHallPrecipitation(ms){
+    if(!hallPrecipitation)return;
+    const {rain,snow,wind,dir}=hallPrecipitation;
+    const t=reduceMotion.matches?0:ms/1000;
+    const wrap=(n,m)=>((n%m)+m)%m;
+    const seed=(i,k)=>((i*73+k*47+i*i*13)%101)/101;
+    const rainPath=get('hallRainParticles'),snowPath=get('hallSnowParticles');
+    const rainCount=rain>0?Math.round(18+rain*25):0;
+    const snowCount=snow>0?Math.round(15+snow*22):0;
+    let lines='',flakes='';
+    for(let i=0;i<rainCount;i++){
+      const speed=105+seed(i,2)*95,dy=9+seed(i,3)*8,dx=dir*wind*dy*.48;
+      const x=785+wrap(seed(i,0)*112+t*speed*dir*wind*.40,112);
+      const y=350+wrap(seed(i,1)*166+t*speed,166);
+      lines+='M'+x.toFixed(1)+' '+y.toFixed(1)+'l'+dx.toFixed(1)+' '+dy.toFixed(1);
+    }
+    for(let i=0;i<snowCount;i++){
+      const speed=(12+seed(i,5)*15)*(1+wind*2.1);
+      const x=785+wrap(seed(i,4)*112+t*dir*wind*25+Math.sin(t*1.5+i)*3,112);
+      const y=350+wrap(seed(i,6)*166+t*speed,166);
+      flakes+='M'+x.toFixed(1)+' '+y.toFixed(1)+'h.1';
+    }
+    rainPath?.setAttribute('d',lines);
+    snowPath?.setAttribute('d',flakes);
+  }
   function drawWeather(ms) {
     if (ms - lastWeatherFrame >= 33) {
       weather.draw(ms, 1);
+      paintHallPrecipitation(ms);
       lastWeatherFrame = ms;
     }
     weatherFrame = requestAnimationFrame(drawWeather);
@@ -624,6 +653,13 @@
     const facingWindow=game.scene==='rental-corridor'&&hall.dataset.facing==='window';
     hall.dataset.glassRain=String(facingWindow&&!document.hidden&&visible.rain>0);
     hall.dataset.glassSnow=String(facingWindow&&!document.hidden&&visible.snow>0);
+    const rainOn=facingWindow&&!document.hidden&&visible.rain>0;
+    const snowOn=facingWindow&&!document.hidden&&visible.snow>0;
+    hallPrecipitation=rainOn||snowOn?{rain:rainOn?visible.rain:0,snow:snowOn?visible.snow:0,wind:visible.wind||0,dir:visible.windDir??-1}:null;
+    const rainLayer=get('hallRainLayer'),snowLayer=get('hallSnowLayer');
+    if(rainLayer){rainLayer.style.display=rainOn?'inline':'none';rainLayer.style.opacity=String(.62+(visible.rain||0)*.28);}
+    if(snowLayer){snowLayer.style.display=snowOn?'inline':'none';snowLayer.style.opacity=String(.70+(visible.snow||0)*.22);}
+    if(hallPrecipitation)paintHallPrecipitation(performance.now());
   }
 
   function renderWeather() {
@@ -666,6 +702,7 @@
       (room || game.scene === 'rental-corridor' || game.scene === 'rental-street');
     const active = room && audioVisible && visible.kind !== 'clear';
     const stormActive=audioVisible&&visible.kind==='storm'&&!reduceMotion.matches;
+    const hallWeatherActive=audioVisible&&!!hallPrecipitation&&!reduceMotion.matches;
     const audioActive = audioVisible && thunderSound && (visible.wind > 0 || visible.kind === 'storm');
     const audioShelter = room ? (city.curtainState(game) === 'closed' ? .42 : .66) :
       game.scene === 'rental-corridor' ? .52 : 1;
@@ -673,9 +710,9 @@
       scene: 'home', particleSize: 3.4, sound: thunderSound,
       audioWeather: visible, audioShelter, audioVisible, onStormFlash:paintStormFlash
     });
-    if ((active || audioActive || stormActive) && !weatherFrame) weatherFrame = requestAnimationFrame(drawWeather);
+    if ((active || audioActive || stormActive || hallWeatherActive) && !weatherFrame) weatherFrame = requestAnimationFrame(drawWeather);
     if(!stormActive)paintStormFlash(0,0);
-    if (!active && !audioActive && !stormActive && weatherFrame) {
+    if (!active && !audioActive && !stormActive && !hallWeatherActive && weatherFrame) {
       cancelAnimationFrame(weatherFrame);
       weatherFrame = 0;
       lastWeatherFrame = 0;
