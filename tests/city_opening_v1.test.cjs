@@ -69,6 +69,23 @@ ck(!flow.step({key:'take'}).ok,'closed transfer cannot repeat');
 const blockedFlow=window.DungeonActionFlowV1.transfer({plan:{steps:[],count:1},free:()=>0,execute:()=>{throw Error('must not run');}});
 ck(blockedFlow.step({key:'take'}).capacityBlocked&&blockedFlow.finish().blocked,'capacity protection');
 
+// Reentrant actions and finalization must never duplicate inventory or travel logs.
+let guarded,executions=0,finalizations=0;
+guarded=window.DungeonActionFlowV1.transfer({plan:{steps:[],count:1},free:()=>1,execute:()=>{
+ executions++;ck(!guarded.step({key:'take'}).ok,'reentrant transfer rejected');
+ return {ok:true,moved:['guarded-item']};
+},onFinish:()=>{finalizations++;ck(guarded.finish().count===1,'reentrant finish returns existing result');}});
+ck(guarded.step({key:'take'}).ok&&executions===1,'only one transfer execution');
+ck(guarded.finish().count===1&&guarded.finish().count===1&&finalizations===1,'only one finalization callback');
+let failedFinishCalls=0;
+const failedFinish=window.DungeonActionFlowV1.transfer({plan:{steps:[],count:1},free:()=>1,execute:()=>({ok:true,moved:['x']}),onFinish:()=>{failedFinishCalls++;throw Error('log failure');}});
+failedFinish.step({key:'take'});try{failedFinish.finish();}catch{}
+ck(failedFinish.finish().count===1&&failedFinishCalls===1&&!failedFinish.step({key:'take'}).ok,'failed completion cannot repeat committed transfer');
+let failedExecutions=0;
+const failedExec=window.DungeonActionFlowV1.transfer({plan:{steps:[],count:1},free:()=>1,execute:()=>{failedExecutions++;throw Error('execution failure');}});
+try{failedExec.step({key:'take'});}catch{}
+ck(!failedExec.step({key:'take'}).ok&&failedExecutions===1&&failedExec.finish().reason.length>0,'failed execution stops stale retries');
+
 // Shared equipment, access and location contracts.
 const access=window.DungeonAccessCoreV1.create({keys:{k:{id:'k',name:'鑰匙'}},locks:{gate:{key:'k'}},initialLocked:()=>true});
 const visitor={};ck(!access.canPass(visitor,'gate')&&!access.setLock(visitor,'gate',false),'locked route rejects missing key');
