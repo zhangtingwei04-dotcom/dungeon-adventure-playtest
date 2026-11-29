@@ -51,6 +51,23 @@ ck(save.valid(d),'batch save valid');
 const e=c.create();for(let i=2;i<=25;i++){const id=c.addBag(e);ck(c.isBagId(id),'valid generated bag ID '+id);}
 ck(c.inventoryEntries(e).filter(v=>v.kind==='bag').length===25,'all bags projected');
 const life=window.DungeonLifeActionsV1,f=c.create();ck(life.snapshot(f).vitality===100,'initial vitality');window.DungeonGameTimeV1.advance(f,120,{reason:'activity'});ck(life.snapshot(f).vitality===90,'activity consumes SP');act(f,'bed','rest');ck(life.snapshot(f).vitality===94,'rest restores SP');f.flags.autoSleepLights=true;f.flags.autoWakeCurtains=true;act(f,'window','curtain-close');act(f,'bed','sleep');ck(life.snapshot(f).vitality===100&&life.snapshot(f).lastSleep===f.worldMinutes,'sleep restores SP');ck(!c.isOpen(f,'lamp')&&!c.isOpen(f,'desk-lamp'),'optional lights');ck(c.curtainState(f)==='open','daylight wake curtains');ck(save.valid(f),'life save valid');
+// Shared life routine contracts independent of residential furniture.
+const lifeApi=window.DungeonLifeActionsV1;
+const order=[],guest={scene:'inn',worldMinutes:0,flags:{}};
+const guestRoutine=lifeApi.createRoutine({clock:{advance:(a,m)=>{order.push('time');a.worldMinutes+=m;}},canAct:a=>a.scene==='inn',prepare:()=>{order.push('prepare');return {ok:true};},wake:()=>order.push('wake'),pending:()=>true,restore:()=>{order.push('restore');return {ok:true,count:1,message:'已穿回衣物。'};},record:()=>order.push('record')});
+ck(guestRoutine.run(guest,'sleep').ok&&guest.worldMinutes===480&&order.join(',')==='prepare,time,wake,restore,record','shared sleep order');
+guest.flags.autoDressOnWake=false;order.length=0;
+ck(guestRoutine.run(guest,'sleep').ok&&order.join(',')==='prepare,time,wake,record','explicit opt out respected');
+ck(!guestRoutine.run({...guest,scene:'street'},'sleep').ok,'adapter rejects unavailable sleep');
+ck(!guestRoutine.run(guest,'unknown').ok,'unknown life action rejected');
+const refused=lifeApi.createRoutine({clock:{advance:()=>{throw Error('must not advance');}},prepare:()=>({ok:false,reason:'blocked'})});
+ck(!refused.run(guest,'sleep').ok,'failed preparation never advances time');
+let nested;const lockedRoutine=lifeApi.createRoutine({clock:{advance:()=>{}},prepare:()=>{nested=lockedRoutine.run(guest,'sleep');return {ok:true};}});
+ck(lockedRoutine.run(guest,'sleep').ok&&!nested.ok,'nested routine blocked');
+const noDress=lifeApi.createRoutine({clock:{advance:()=>{throw Error('must not advance');}},restore:()=>({ok:true,count:0,message:'無衣物'})});
+ck(noDress.run(guest,'dress').minutes===0,'empty restoration costs no time');
+ck(lifeApi.settings.autoDressOnWake===true&&lifeApi.preference({flags:{autoDressOnWake:false}},'autoDressOnWake')===false,'shared automation setting');
+
 // Independent service contracts: no rental-room IDs are needed by the container or flow.
 const shared=window.DungeonContainerCoreV1.create({items:()=>[{id:'x'},{id:'y'}],home:(a,i)=>a.homes[i.id],carried:(a,i)=>a.pocket.includes(i.id),capacity:()=>2,accepts:()=>true});
 const demo={homes:{x:'locker',y:'locker'},pocket:['y']};
