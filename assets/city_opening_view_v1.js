@@ -954,6 +954,11 @@
       if (!next.sound) furnitureAudio?.stopAll();
       if (next.sound && previous?.sound && next.scene === 'rental-room') {
         const stayedInRoom = previous.scene === 'rental-room';
+        if (stayedInRoom && next.curtainAnimating) {
+          const from = city.curtainState(previous);
+          const to = city.curtainState(next);
+          if (from !== to) void furnitureAudio?.playCurtain(from === 'half' || to === 'half');
+        }
         for (const item of audibleFurniture) {
           const opened = !!next.flags.furnitureOpen[item];
           if (stayedInRoom ? opened !== !!previous.flags.furnitureOpen[item] : item === 'door' && opened) {
