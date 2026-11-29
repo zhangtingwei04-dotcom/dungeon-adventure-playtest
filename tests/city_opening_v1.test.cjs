@@ -50,4 +50,29 @@ ck(c.carryStatus(d).free===0,'full pockets');const x=c.quickClaimPlan(d,'bed');c
 ck(save.valid(d),'batch save valid');
 const e=c.create();for(let i=2;i<=25;i++){const id=c.addBag(e);ck(c.isBagId(id),'valid generated bag ID '+id);}
 ck(c.inventoryEntries(e).filter(v=>v.kind==='bag').length===25,'all bags projected');
-const life=window.DungeonLifeActionsV1,f=c.create();ck(life.snapshot(f).vitality===100,'initial vitality');window.DungeonGameTimeV1.advance(f,120,{reason:'activity'});ck(life.snapshot(f).vitality===90,'activity consumes SP');act(f,'bed','rest');ck(life.snapshot(f).vitality===94,'rest restores SP');f.flags.autoSleepLights=true;f.flags.autoWakeCurtains=true;act(f,'window','curtain-close');act(f,'bed','sleep');ck(life.snapshot(f).vitality===100&&life.snapshot(f).lastSleep===f.worldMinutes,'sleep restores SP');ck(!c.isOpen(f,'lamp')&&!c.isOpen(f,'desk-lamp'),'optional lights');ck(c.curtainState(f)==='open','daylight wake curtains');ck(save.valid(f),'life save valid');console.log('City residential regression: '+n+' assertions passed');
+const life=window.DungeonLifeActionsV1,f=c.create();ck(life.snapshot(f).vitality===100,'initial vitality');window.DungeonGameTimeV1.advance(f,120,{reason:'activity'});ck(life.snapshot(f).vitality===90,'activity consumes SP');act(f,'bed','rest');ck(life.snapshot(f).vitality===94,'rest restores SP');f.flags.autoSleepLights=true;f.flags.autoWakeCurtains=true;act(f,'window','curtain-close');act(f,'bed','sleep');ck(life.snapshot(f).vitality===100&&life.snapshot(f).lastSleep===f.worldMinutes,'sleep restores SP');ck(!c.isOpen(f,'lamp')&&!c.isOpen(f,'desk-lamp'),'optional lights');ck(c.curtainState(f)==='open','daylight wake curtains');ck(save.valid(f),'life save valid');
+// Independent service contracts: no rental-room IDs are needed by the container or flow.
+const shared=window.DungeonContainerCoreV1.create({items:()=>[{id:'x'},{id:'y'}],home:(a,i)=>a.homes[i.id],carried:(a,i)=>a.pocket.includes(i.id),capacity:()=>2,accepts:()=>true});
+const demo={homes:{x:'locker',y:'locker'},pocket:['y']};
+ck(shared.contents(demo,'locker').length===1&&shared.space(demo,'locker').free===1,'generic container projection');
+ck(shared.storable(demo,'locker')[0].id==='y','generic storable projection');
+const interact=window.DungeonObjectInteractionV1,view=interact.view({actions:[['open','開'],['open','重複'],['leave','離開']]},{filter:k=>k!=='leave'});
+ck(view.actions.length===1&&interact.allows(view,'open')&&!interact.allows(view,'leave'),'deduplicated authorized interactions');
+const btn=window.DungeonActionButtonsV1.transferButtons({store:{count:0},take:{count:2}});
+ck(btn.length===2&&btn[0].disabled&&!btn[1].disabled,'fixed shortcut visibility');
+ck(window.DungeonActionButtonsV1.transferButtons({store:{count:1},take:{count:1},busy:true}).every(b=>b.disabled),'locked shortcuts');
+const panel=window.DungeonActionButtonsV1.panelActions([['a','A'],['b','B'],['back','返回']],{skip:([k])=>k==='b',isExit:([k])=>k==='back'});
+ck(panel.visible.length===1&&panel.exit[0]==='back','single exit policy');
+let finished=0;const flow=window.DungeonActionFlowV1.transfer({plan:{steps:[],count:1},free:()=>1,execute:()=>({ok:true,moved:['x']}),onFinish:()=>finished++});
+ck(flow.step({key:'take'}).ok&&flow.finish().count===1&&flow.finish().count===1&&finished===1,'idempotent transfer finalization');
+ck(!flow.step({key:'take'}).ok,'closed transfer cannot repeat');
+const blockedFlow=window.DungeonActionFlowV1.transfer({plan:{steps:[],count:1},free:()=>0,execute:()=>{throw Error('must not run');}});
+ck(blockedFlow.step({key:'take'}).capacityBlocked&&blockedFlow.finish().blocked,'capacity protection');
+(async()=>{const order=[];const animation=window.DungeonAnimationFlowV1;
+ ck(await animation.sequence([1,2],{run:async x=>order.push(x),finish:()=>order.push(3)})&&order.join(',')==='1,2,3','ordered animation and cleanup');
+ let cleanup=0;try{await animation.sequence([1],{run:()=>{throw Error('test');},finish:()=>cleanup++});}catch{}
+ ck(cleanup===1,'animation cleanup after exception');
+ ck(await animation.sequence([1],{valid:()=>false,run:()=>{throw Error('must not run');},finish:()=>cleanup++})===false&&cleanup===2,'cancelled animation cleanup');
+ console.log('City residential regression: '+n+' assertions passed');
+})().catch(error=>{console.error(error);process.exitCode=1;});
+
