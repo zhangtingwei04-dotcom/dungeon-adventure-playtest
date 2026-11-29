@@ -842,22 +842,29 @@
           const lightGroup=svg('g',{transform:'translate('+x+' '+y+')','pointer-events':'none','aria-hidden':'true'});
           const gid=clipId+'-spill';
           const bottomA=bl,bottomB=br;
-          // A bounded floor footprint projects toward the centre of the hall.
+          // Project across the floor toward the hallway centre. Perspective
+          // differs between the distant stairs-view door and the near window view.
           const side=x<836?1:-1;
-          const reach=Math.min(205,Math.max(50,Math.abs(br[0]-bl[0])*1.25));
-          const farA=[bottomA[0]+side*reach,Math.min(939-y,bottomA[1]+reach*.24)];
-          const farB=[bottomB[0]+side*reach,Math.min(939-y,bottomB[1]+reach*.39)];
+          const reach=Math.min(310,Math.max(150,Math.abs(br[0]-bl[0])*1.85));
+          const near=[(bottomA[0]+bottomB[0])/2,(bottomA[1]+bottomB[1])/2];
+          const spread=facing==='stairs'?1.30:1.12;
+          const half=[(bottomB[0]-bottomA[0])*spread/2,(bottomB[1]-bottomA[1])*spread/2];
+          const dy=facing==='stairs'?reach*.48:-reach*.07;
+          const far=[near[0]+side*reach,Math.min(939-y-Math.abs(half[1]),near[1]+dy)];
+          const farA=[far[0]-half[0],far[1]-half[1]];
+          const farB=[far[0]+half[0],far[1]+half[1]];
           const poly=p=>p.map(q=>q.join(',')).join(' ');
-          const grad=svg('linearGradient',{id:gid,x1:side===1?'0%':'100%',x2:side===1?'100%':'0%',y1:'0%',y2:'0%'});
+          const grad=svg('linearGradient',{id:gid,gradientUnits:'userSpaceOnUse',x1:near[0],y1:near[1],x2:far[0],y2:far[1]});
           const nearStop=svg('stop',{offset:'0%','stop-opacity':'.9'});
+          const midStop=svg('stop',{offset:'48%','stop-opacity':'.48'});
           const farStop=svg('stop',{offset:'100%','stop-opacity':'0'});
-          grad.append(nearStop,farStop);
+          grad.append(nearStop,midStop,farStop);
           const spill=svg('polygon',{points:poly([bottomA,bottomB,farB,farA]),fill:'url(#'+gid+')',opacity:0});
           const seam=svg('line',{x1:bottomA[0],y1:bottomA[1],x2:bottomB[0],y2:bottomB[1],'stroke-width':Math.max(1,Math.abs(br[0]-bl[0])*.025),opacity:0});
           lightGroup.append(grad,spill,seam);
           // Draw spill behind the moving door, but over the hallway background.
           original.after(lightGroup);
-          emission={spill,seam,nearStop,farStop,interior:reveal.lastElementChild};
+          emission={spill,seam,nearStop,midStop,farStop,interior:reveal.lastElementChild};
         }
         if(!hallDoorLayers.has(id))hallDoorLayers.set(id,[]);
         hallDoorLayers.get(id).push({group,leaf,hinge,ht,hb,ft,fb,strips,edge,facing,emission,progress:0});
@@ -867,13 +874,13 @@
   function paintHallDoorLight(layer){
     if(!layer.emission||!hallRoomLight||!hallReceiverLight)return;
     const p=lighting.doorwayEmission({source:hallRoomLight,receiver:hallReceiverLight,opening:layer.progress});
-    const {spill,seam,nearStop,farStop,interior}=layer.emission;
+    const {spill,seam,nearStop,midStop,farStop,interior}=layer.emission;
     const rgb='rgb('+p.color.map(Math.round).join(',')+')';
     const cavity=p.color.map(c=>Math.round(c*p.interior*.78));
     interior.setAttribute('fill','rgb('+cavity.join(',')+')');
     seam.setAttribute('stroke',rgb);
     seam.setAttribute('opacity',String(p.seam));
-    nearStop.setAttribute('stop-color',rgb);farStop.setAttribute('stop-color',rgb);
+    nearStop.setAttribute('stop-color',rgb);midStop.setAttribute('stop-color',rgb);farStop.setAttribute('stop-color',rgb);
     spill.setAttribute('opacity',String(p.spill));
   }
   function updateHallDoorLight(exteriorLight,receiver){
