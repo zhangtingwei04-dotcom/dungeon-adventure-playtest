@@ -35,7 +35,10 @@ function portalProjection({portal,open=false,bounds}){
  const strength=clamp((portal?.natural??0)+(portal?.artificial??0));
  const color=portal?.color??[55,48,43];
  const b=bounds??{x:.91,y:.17,w:.09,h:.72};
- const nearA=[b.x+b.w*.34,b.y+b.h*.924],nearB=[b.x+b.w*.98,b.y+b.h*.968];
+ // Match the complete visible threshold (door-opening clip and sill).
+ // Include the jamb-side corner and outer floor-side corner, not only
+ // the recessed inner sill line.
+ const nearA=[b.x+b.w*.25,b.y+b.h*.93],nearB=[b.x+b.w*.98,b.y+b.h*.98];
  // Open the fan on the visible floor, not beyond the bottom of the screen.
  // Keep the threshold fixed; widen the far side toward the room centre.
  const length=.23+.135*strength;
@@ -53,6 +56,10 @@ function paintPortal(ctx,w,h,p,mode){
  const rgb=p.color.map(Math.round).join(',');
  const alpha=p.strength*(mode==='cut'?.94:.33);
  g.addColorStop(0,'rgba('+ (mode==='cut'?'0,0,0':rgb)+','+alpha+')');
+ // Hold the source brightness across the entire threshold.
+ const gx=(far[0]-near[0])*w,gy=(far[1]-near[1])*h;
+ const edgeProjection=Math.abs((b[0]-a[0])*w*gx+(b[1]-a[1])*h*gy)/(2*Math.max(1,gx*gx+gy*gy));
+ g.addColorStop(Math.min(.35,edgeProjection+.025),'rgba('+(mode==='cut'?'0,0,0':rgb)+','+alpha+')');
  g.addColorStop(.55,'rgba('+(mode==='cut'?'0,0,0':rgb)+','+alpha*.69+')');
  g.addColorStop(1,'rgba('+(mode==='cut'?'0,0,0':rgb)+',0)');
  // Feather both sides of the fan with nested footprints. No additional
@@ -61,7 +68,8 @@ function paintPortal(ctx,w,h,p,mode){
  ctx.save();ctx.fillStyle=g;
  for(const [inset,weight] of [[0,.22],[.07,.27],[.15,.32],[.24,.39]]){
   ctx.globalAlpha=weight;
-  trace([lerp(a,b,inset*.35),lerp(b,a,inset*.35),lerp(c,d,inset),lerp(d,c,inset)]);
+  // All layers start at both threshold corners; feather only the far fan.
+  trace([a,b,lerp(c,d,inset),lerp(d,c,inset)]);
   ctx.fill();
  }
  ctx.restore();
@@ -109,5 +117,5 @@ function paint(canvas,state){
  }
  paintPortal(ctx,w,h,state.portalProjection,'tint');
 }
-root.DungeonLightingV1=Object.freeze({version:'1.3.4',kinds,transmission,adjacent,roomEmission,doorwayEmission,portalProjection,sample,interpolate,paint});
+root.DungeonLightingV1=Object.freeze({version:'1.3.5',kinds,transmission,adjacent,roomEmission,doorwayEmission,portalProjection,sample,interpolate,paint});
 })(window);
