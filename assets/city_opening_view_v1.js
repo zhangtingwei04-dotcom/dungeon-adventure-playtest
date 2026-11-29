@@ -846,7 +846,7 @@
           // view-specific perspective. Soft edges preserve the wood texture.
           const side=x<836?1:-1;
           const near=[(bottomA[0]+bottomB[0])/2,(bottomA[1]+bottomB[1])/2];
-          const reach=facing==='stairs'?205:475;
+          const reach=facing==='stairs'?245:475;
           const spread=facing==='stairs'?1.65:2.05;
           const half=[(bottomB[0]-bottomA[0])*spread/2,(bottomB[1]-bottomA[1])*spread/2];
           // The near window-facing doorway opens toward the foreground.
@@ -860,8 +860,8 @@
           const farB=facing==='window'?[near[0]+reach*1.12,far[1]-135]:[far[0]+half[0],far[1]+half[1]];
           const poly=p=>p.map(q=>q.join(',')).join(' ');
           const grad=svg('linearGradient',{id:gid,gradientUnits:'userSpaceOnUse',x1:near[0],y1:near[1],x2:far[0],y2:far[1]});
-          const nearStop=svg('stop',{offset:'0%','stop-opacity':facing==='window'?'.98':'.82'});
-          const midStop=svg('stop',{offset:'42%','stop-opacity':facing==='window'?'.70':'.35'});
+          const nearStop=svg('stop',{offset:'0%','stop-opacity':facing==='window'?'.98':'.90'});
+          const midStop=svg('stop',{offset:'42%','stop-opacity':facing==='window'?'.70':'.39'});
           const farStop=svg('stop',{offset:'100%','stop-opacity':'0'});
           grad.append(nearStop,midStop,farStop);
           const blurId=gid+'-soft';
@@ -914,10 +914,14 @@
     if(!layer.emission||!hallRoomLight||!hallReceiverLight)return;
     const p=lighting.doorwayEmission({source:hallRoomLight,receiver:hallReceiverLight,opening:layer.progress});
     const {spill,seam,nearStop,midStop,farStop,reflection,cavityStops,bounce,bounceStops}=layer.emission;
-    const rgb='rgb('+p.color.map(Math.round).join(',')+')';
-    const cavityFactors=layer.facing==='window'?[.34,.88,.71]:[.26,.58,.40];
+    // A restrained warm bounce from timber in the stair-facing view.
+    // Keep the sampled daylight/weather colour and lamp state authoritative.
+    const tint=layer.facing==='stairs'?[1.08,1.025,.90]:[1,1,1];
+    const colorRGB=p.color.map((c,i)=>Math.min(255,Math.round(c*tint[i])));
+    const rgb='rgb('+colorRGB.join(',')+')';
+    const cavityFactors=layer.facing==='window'?[.34,.88,.71]:[.29,.64,.44];
     for(const [i,factor] of cavityFactors.entries()){
-      const cavity=p.color.map(c=>Math.round(c*p.interior*factor));
+      const cavity=colorRGB.map(c=>Math.round(c*p.interior*factor));
       const color='rgb('+cavity.join(',')+')';
       cavityStops[i].setAttribute('stop-color',color);
       cavityStops[i].style.stopColor=color;
@@ -927,7 +931,7 @@
     nearStop.setAttribute('stop-color',rgb);midStop.setAttribute('stop-color',rgb);farStop.setAttribute('stop-color',rgb);
     spill.setAttribute('opacity',String(Math.min(.90,p.spill*(layer.facing==='window'?1.48:.9))));
     reflection.setAttribute('stroke',rgb);
-    reflection.setAttribute('opacity',String(p.spill*(layer.facing==='window'?.47:.24)));
+    reflection.setAttribute('opacity',String(p.spill*(layer.facing==='window'?.47:.30)));
     if(bounce){
       for(const stop of bounceStops)stop.setAttribute('stop-color',rgb);
       bounce.setAttribute('opacity',String(Math.min(.54,p.spill*.76)));
