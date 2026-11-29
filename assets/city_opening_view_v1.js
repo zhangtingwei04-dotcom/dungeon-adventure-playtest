@@ -502,6 +502,7 @@
     door.style.setProperty('--door-light-strength',String(portal.strength*.48));
     const hall=get('corridor');
     hall.dataset.lamp=portal.lampOn?'on':'off';
+    hall.dataset.facing=parentPreview?.corridorFacing==='stairs'?'stairs':'window';
     hall.style.setProperty('--corridor-brightness',String(.28+portal.strength*.86));
     hall.style.setProperty('--corridor-window-shade',String(Math.min(.9,1-portal.natural/.48)));
     get('corridorLightingStatus').textContent=(portal.lampOn?'走廊壁燈亮著':'走廊壁燈熄滅')+'・'+(portal.natural>.12?'有自然光':'自然光微弱');
