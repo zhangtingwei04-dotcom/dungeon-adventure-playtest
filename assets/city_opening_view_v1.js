@@ -675,8 +675,13 @@
   // All curtain commands use the same transition and lock, including window close-up.
   async function changeCurtain(key){
     if(curtainAnimating||doorTransit||game.scene!=='rental-room')return;
+    const from = city.curtainState(game);
     const result=city.act(game,'window',key);
     if(!result.ok){get('status').textContent=result.reason;return;}
+    const to = city.curtainState(game);
+    if (furniturePreview && !sceneOnly && from !== to) {
+      void furnitureAudio?.playCurtain(from === 'half' || to === 'half');
+    }
     curtainAnimating=true;
     selected='window';
     const activeGame=game;

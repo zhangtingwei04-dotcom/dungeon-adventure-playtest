@@ -12,6 +12,26 @@
   const active = new Map();
   let context;
 
+  function curtainSamples(short) {
+    const rate = 24000;
+    const duration = short ? .38 : .64;
+    const samples = new Float32Array(Math.round(rate * duration));
+    let state = short ? 20261130 : 20261129;
+    let low = 0;
+    let middle = 0;
+    for (let i = 0; i < samples.length; i++) {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      const noise = state / 2147483648 - 1;
+      low += .045 * (noise - low);
+      middle += .31 * (noise - middle);
+      const t = i / (samples.length - 1);
+      const envelope = Math.sin(Math.PI * t) ** 1.4;
+      const folds = .70 + .18 * Math.sin(2 * Math.PI * (2.1 * t + t * t));
+      samples[i] = .31 * (middle - low) * envelope * folds;
+    }
+    return { samples, rate };
+  }
+
   function getBuffer(id) {
     if (!buffers.has(id)) {
       const filename = files[id];
@@ -21,7 +41,8 @@
           return response.arrayBuffer();
         })
         .then(bytes => context.decodeAudioData(bytes)) : Promise.resolve().then(() => {
-        const clip = root.DungeonFurnitureSoundsV4.synth(id + '-v4');
+        const clip = id.startsWith('curtain-')
+          ? curtainSamples(id === 'curtain-short') : root.DungeonFurnitureSoundsV4.synth(id + '-v4');
         const buffer = context.createBuffer(1, clip.samples.length, clip.rate);
         buffer.copyToChannel(clip.samples, 0);
         return buffer;
@@ -58,14 +79,14 @@
     }
   }
 
-  async function play(item, opened) {
+  async function playClip(item, id) {
     if (document.hidden) return;
     stop(item);
     const token = Symbol();
     pending.set(item, token);
     try {
       if (!await unlock() || pending.get(item) !== token || document.hidden) return;
-      const buffer = await getBuffer(item + (opened ? '-open' : '-close'));
+      const buffer = await getBuffer(id);
       if (pending.get(item) !== token || document.hidden) return;
       const source = context.createBufferSource();
       const gain = context.createGain();
@@ -87,9 +108,17 @@
     }
   }
 
+  function play(item, opened) {
+    return playClip(item, item + (opened ? '-open' : '-close'));
+  }
+
+  function playCurtain(short) {
+    return playClip('curtain', short ? 'curtain-short' : 'curtain-long');
+  }
+
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopAll();
   });
   root.addEventListener('pagehide', stopAll);
-  root.DungeonRoomFurnitureAudioPreview = Object.freeze({ unlock, play, stopAll });
+  root.DungeonRoomFurnitureAudioPreview = Object.freeze({ unlock, play, playCurtain, stopAll });
 })(window);
