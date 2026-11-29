@@ -7588,7 +7588,7 @@ function renderCityObjectPanel(out){
  const titleRow=document.createElement('div');titleRow.className='city-object-title-row';
  const title=document.createElement('strong');title.className='city-object-card-name';title.textContent=card.name;titleRow.append(title);
  if(['desk','wardrobe','chest','bed'].includes(id)&&cityCore.quickClaimPlan(s,id).count){
-  const quick=document.createElement('button');quick.type='button';quick.className='city-object-quick-claim';quick.textContent='✦ 一鍵領取';quick.disabled=cityBusy;
+  const quick=document.createElement('button');quick.type='button';quick.className='city-object-quick-claim';quick.textContent='一鍵領取';quick.disabled=cityBusy;
   quick.setAttribute('aria-label','一鍵領取'+card.name+'內可攜帶的物品');
   quick.onclick=()=>guardedAction(()=>void cityStorageQuickClaim(id,quick));titleRow.append(quick);
  }
