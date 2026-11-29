@@ -4714,7 +4714,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <!-- Heavy battle visuals load on first encounter or explicit combat test. -->
 <script src="./assets/encounter_motion_v1.js?v=4-body-scale"></script>
 <script src="./assets/battle_playtest_v1.js?v=encounter-motion-v1"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=26-locks"></script><script src="./assets/interior_furniture_v1.js?v=21"></script><script src="./assets/city_campaign_save_v1.js?v=2-locks"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=5"></script><script src="./assets/city_transitions_v1.js?v=6"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=27-drawer"></script><script src="./assets/interior_furniture_v1.js?v=21"></script><script src="./assets/city_campaign_save_v1.js?v=2-locks"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=5"></script><script src="./assets/city_transitions_v1.js?v=6"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -7255,7 +7255,7 @@ function cityTurnCorridor(){if(cityBusy||s.scene!=='rental-corridor')return;city
 function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:previewLightMinute()};}
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=145';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=147';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(s,cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -7277,6 +7277,7 @@ function cityClearSelection(){
  const selected=cityRoomSelection();
  if(!selected)return;
  if(cityCore.isWardrobeInteraction(selected.objectId))cityCore.leaveWardrobe(s);
+ if(selected.objectId==='desk-drawer'&&cityCore.isOpen(s,'desk-drawer'))cityCore.act(s,'desk-drawer','close');
  cityObserving=false;sceneActionView=null;render();
 }
 function cityObject(id,feedback=''){
@@ -7285,6 +7286,7 @@ function cityObject(id,feedback=''){
  if(room){
   const prev=cityRoomSelection();
   if(prev&&cityCore.isWardrobeInteraction(prev.objectId)&&!cityCore.isWardrobeInteraction(id))cityCore.leaveWardrobe(s);
+  if(prev?.objectId==='desk-drawer'&&id!=='desk-drawer'&&cityCore.isOpen(s,'desk-drawer'))cityCore.act(s,'desk-drawer','close');
   if(id!=='window')cityObserving=false;
   activeSideTab='locations';
   sceneActionView={actor:s,scene:s.scene,objectId:id,feedback};
@@ -7363,6 +7365,7 @@ function cityAction(id,key){
  if((s.scene==='rental-room'&&id==='door'&&key==='leave')||(s.scene==='rental-corridor'&&id==='return'&&key==='return')){void cityDoor(id,key);return;}
  if(id==='window'&&key.startsWith('curtain-')){void cityCurtain(id,key);return;}
  cityUnlockAudio();
+ if(key==='drawer-view'){cityObject('desk-drawer');return;}
  if(key==='storage-list'){cityObject('wardrobe-items');return;}
  if(key==='storage-back'){cityObject('wardrobe');return;}
  if(key.startsWith('item:')){cityObject('wardrobe-item:'+key.slice(5));return;}
@@ -7385,7 +7388,7 @@ function cityAction(id,key){
  if(key==='look'){cityWindowMenu();return;}
  if(s.scene!==before)return;
  if(before==='rental-room'){
-  if((id==='wardrobe'||id==='chest')&&key==='close'){cityClearSelection();return;}
+  if((id==='wardrobe'||id==='chest'||id==='desk-drawer')&&key==='close'){cityClearSelection();return;}
   if(id==='report-notice'&&key==='notice-take'){cityObject('desk',result.message);return;}
   cityObject(id,result.message);return;
  }
@@ -7400,7 +7403,7 @@ function cityCards(list,append){
  const objects=discovered.filter(o=>!['return','stairs'].includes(o.id));
  if(!objects.length){sideInfoText(list,'可通行的道路已列在下方。');return;}
  const catalog=window.DungeonInteriorInvestigationIconsV1;
- appendInvestigationCards(list,objects.map(o=>{const node=document.createElement('button');const icon=catalog[o.id]||(s.scene==='rental-corridor'?catalog.door:null);if(icon){const img=document.createElement('img');img.src=icon;node.appendChild(img);}return {name:o.name,node,imageSrc:icon,entry:{fn:()=>cityObject(o.id)},status:'已發現',action:'調查'};}),append);
+ appendInvestigationCards(list,objects.map(o=>{const node=document.createElement('button');const icon=catalog[o.id]||(o.id==='desk-drawer'?catalog.desk:null)||(s.scene==='rental-corridor'?catalog.door:null);if(icon){const img=document.createElement('img');img.src=icon;node.appendChild(img);}return {name:o.name,node,imageSrc:icon,entry:{fn:()=>cityObject(o.id)},status:'已發現',action:'調查'};}),append);
 }
 function renderSceneActionDock(host){
  const actions=splitSceneActions(entries()).scene;
@@ -7414,7 +7417,7 @@ function renderSceneActionDock(host){
  for(const item of actions.filter(a=>a.scope==='event'))add(item.title,item.fn,'event');
  for(const item of actions.filter(a=>a.scope!=='event'&&!a.routeTo))add(item.title,item.fn,item.fn===searchNearbyRoute?'explore':'primary');
  add(sceneActionView&&!cityRoomSelection()?'返回資訊':'調查／其他行動',()=>{
-  if(cityRoomSelection()){if(cityCore.isWardrobeInteraction(cityRoomSelection().objectId))cityCore.leaveWardrobe(s);cityObserving=false;sceneActionView={actor:s,scene:s.scene};render();return;}
+  if(cityRoomSelection()){if(cityCore.isWardrobeInteraction(cityRoomSelection().objectId))cityCore.leaveWardrobe(s);if(cityRoomSelection().objectId==='desk-drawer'&&cityCore.isOpen(s,'desk-drawer'))cityCore.act(s,'desk-drawer','close');cityObserving=false;sceneActionView={actor:s,scene:s.scene};render();return;}
   sceneActionView=sceneActionView?null:{actor:s,scene:s.scene};
   renderPlaceDrawer();
   if(sceneActionView&&CITY_NATIVE){if(s.scene!=='rental-room')cityDiscover();return;}
@@ -7475,6 +7478,7 @@ function cityObjectCardData(actor,id,view){
   window:{name:'採光窗',status:({open:'窗簾拉開',half:'窗簾半開',closed:'窗簾關閉'})[cityCore.curtainState(actor)],description:view.text,image:art.window},
   lamp:{name:'室內吊燈',status:open?'點亮中':'已熄滅',description:'提供室內照明。',image:art.lamp},
   'desk-lamp':{name:'桌上油燈',status:open?'點亮中':'已熄滅',description:'照亮書桌。',image:icons['desk-lamp']},
+  'desk-drawer':{name:'書桌上層抽屜',status:open?'已拉開':'關閉',description:open?'可用於存放文書與私人用品。':'書桌右側的上層抽屜。',image:art.desk},
   desk:{name:'木製書桌',status:({desk:'通知在桌上',carried:'通知已攜帶',delivered:'通知已交付'})[actor.reportV1.notice],description:view.text,image:art.desk},
   bed:{name:'木製單人床',status:'',description:view.text,image:art.bed},
   mirror:{name:'立式鏡子',status:'',description:view.text,image:icons.mirror},
