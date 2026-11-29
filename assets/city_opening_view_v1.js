@@ -764,9 +764,9 @@
       'door-01': {leaf:[12,44,55,27,55,337,12,301],handle:'right',knob:[46,194,9,10]}
     },
     stairs: {
-      'door-01': {leaf:[31,92,199,159,199,855,31,902],handle:'right',knob:[191,532,18,19]},
+      'door-01': {leaf:[38,95,190,155,190,838,38,902],handle:'right',knob:[191,532,18,19]},
       'door-02': {leaf:[8,35,44,51,44,318,8,348],handle:'right',knob:[37,197,6,8]},
-      'door-03': {leaf:[58,166,215,89,215,928,58,862],handle:'left',knob:[70,560,17,19]},
+      'door-03': {leaf:[49,170,207,93,207,928,49,848],handle:'left',knob:[70,560,17,19]},
       'door-04': {leaf:[29,61,91,40,91,466,29,424],handle:'left',knob:[40.6,259.5,9,12]},
       'door-05': {leaf:[12,39,38,26,38,302,12,275],handle:'left',knob:[17,179,6,8]}
     }
@@ -906,15 +906,15 @@
           // Cut the emitted seam to the inner threshold, rather than drawing
           // a bright full-width stroke across the wooden frame or floor.
           const nearStairDoor=facing==='stairs'&&(id==='door-01'||id==='door-03');
-          const inset=nearStairDoor?.10:.045;
+          const inset=nearStairDoor?.025:.025;
           const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
           const seamA=lerp(bottomA,bottomB,inset);
           const seamB=lerp(bottomA,bottomB,1-inset);
           const seamId=gid+'-seam';
           const seamGrad=svg('linearGradient',{id:seamId,gradientUnits:'userSpaceOnUse',x1:seamA[0],y1:seamA[1],x2:seamB[0],y2:seamB[1]});
-          const seamStops=[0,.18,.82,1].map((v,i)=>svg('stop',{offset:v,'stop-opacity':i===0||i===3?0:1}));
+          const seamStops=[0,.18,.82,1].map((v,i)=>svg('stop',{offset:v,'stop-opacity':i===0||i===3?.65:1}));
           seamGrad.append(...seamStops);
-          const seam=svg('line',{x1:seamA[0],y1:seamA[1],x2:seamB[0],y2:seamB[1],'stroke-width':nearStairDoor?1.25:Math.min(1.8,Math.max(.55,Math.abs(br[0]-bl[0])*.012)),'stroke-linecap':'round',stroke:'url(#'+seamId+')',opacity:0});
+          const seam=svg('line',{x1:seamA[0],y1:seamA[1],x2:seamB[0],y2:seamB[1],'stroke-width':Math.max(1,Math.abs(br[0]-bl[0])*.025),'stroke-linecap':'round',stroke:'url(#'+seamId+')',opacity:0});
           const lightDefs=svg('defs');
           lightDefs.append(grad,blur,floorClip,cavityGrad,seamGrad);
           lightGroup.append(lightDefs,floorGroup,reflection,seam);
@@ -950,7 +950,7 @@
       cavityStops[i].style.stopColor=color;
     }
     for(const stop of seamStops)stop.setAttribute('stop-color',rgb);
-    seam.setAttribute('opacity',String(p.seam*(nearStairDoor?.24:.48)));
+    seam.setAttribute('opacity',String(p.seam));
     nearStop.setAttribute('stop-color',rgb);midStop.setAttribute('stop-color',rgb);farStop.setAttribute('stop-color',rgb);
     spill.setAttribute('opacity',String(Math.min(.90,p.spill*(layer.facing==='window'?1.48:.9))));
     reflection.setAttribute('stroke',rgb);
