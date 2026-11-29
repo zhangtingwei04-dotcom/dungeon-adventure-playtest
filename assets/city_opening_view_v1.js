@@ -554,7 +554,9 @@
     renderDoorAmbient(portal);
     get('street').style.filter = 'brightness('+Math.max(.14,light.outsideBrightness)+') saturate('+light.outsideSaturation+')';
     const windowShade = furniture.get('window').querySelector('.window-exterior-shade');
-    windowShade.style.opacity=String(Math.max(0,Math.min(.78,(1-(light.outsideBrightness-.1)/.98)*.78)));
+    // Weather tone and canvas already provide cloud/fog attenuation; this layer is time-of-day only.
+    const clearLight=exterior.ambient(previewMinute??game.worldMinutes,'clear');
+    windowShade.style.opacity=String(Math.max(0,Math.min(.72,(1-(clearLight.outsideBrightness-.1)/.98)*.72)));
     const windowObject = furniture.get('window');
     windowObject.dataset.weather = visible.kind;
     const wetGlass = windowObject.querySelector('.window-wet-glass');
