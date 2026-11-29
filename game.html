@@ -4318,7 +4318,7 @@ html.stage-locked #app #battleSurface .battle-actions button{font-size:17px;min-
 #app:has(#dialogVeil:not(.hidden)) .discovery-summary{visibility:hidden}
 @media(prefers-reduced-motion:reduce){#app #travelFeed,#app #placeDrawer{transition:none}#app.route-attention .location-reference-card{animation:none}}
 </style>
-<style>#sceneStage #citySceneRenderer{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:2;pointer-events:none;background:#151e19}#app[data-city-native=true] #sceneStage #view,#app[data-city-native=true] #sceneStage #dayTint,#app[data-city-native=true] #sceneStage #shade,#app[data-city-native=true] #sceneStage #weatherOverlay{visibility:hidden}#app[data-city-native=true] #sceneStage #sceneDialogue{z-index:12!important}</style><style>#app[data-city-native=true] .protagonist-card{display:block}#app[data-city-native=true] .protagonist-profile{width:100%;min-width:0}</style><style>.city-object-panel{display:grid;gap:6px}.city-object-panel .choice{width:100%;text-align:left;min-height:30px;padding:6px 9px;white-space:normal}.city-object-description,.city-object-feedback{white-space:pre-line;font-size:12px;line-height:1.5;margin:3px 0}.city-object-feedback{color:#d9c396;border-left:2px solid #a58b5c;padding-left:6px}</style></head>
+<style>#sceneStage #citySceneRenderer{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:2;pointer-events:none;background:#151e19}#app[data-city-native=true] #sceneStage #view,#app[data-city-native=true] #sceneStage #dayTint,#app[data-city-native=true] #sceneStage #shade,#app[data-city-native=true] #sceneStage #weatherOverlay{visibility:hidden}#app[data-city-native=true] #sceneStage #sceneDialogue{z-index:12!important}</style><style>#app[data-city-native=true] .protagonist-card{display:block}#app[data-city-native=true] .protagonist-profile{width:100%;min-width:0}</style><style>.city-corridor-turn{display:block;width:100%;min-height:30px;margin:5px 0;text-align:center}.city-object-panel{display:grid;gap:6px}.city-object-panel .choice{width:100%;text-align:left;min-height:30px;padding:6px 9px;white-space:normal}.city-object-description,.city-object-feedback{white-space:pre-line;font-size:12px;line-height:1.5;margin:3px 0}.city-object-feedback{color:#d9c396;border-left:2px solid #a58b5c;padding-left:6px}</style></head>
 <body>
 <div id="app"><div id="worldFrame" aria-hidden="true">
  <svg class="worldFrameArt" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" preserveAspectRatio="none">
@@ -7186,7 +7186,8 @@ function runSceneAction(fn){
   if(text)inspectInScene(text,[{label:'繼續',fn:()=>{}}]);
  });
 }
-let cityCorridorFacing='window';
+let cityCorridorFacing='stairs';
+function cityTurnCorridor(){if(cityBusy||s.scene!=='rental-corridor')return;cityCorridorFacing=cityCorridorFacing==='stairs'?'window':'stairs';render();}
 function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:previewLightMinute()};}
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
@@ -7261,7 +7262,7 @@ async function cityDoor(id,key){
    await renderer.passage(()=>{
     result=cityCore.act(s,id,key);
     if(!result.ok)return;
-    if(leaving){visual(s);renderer.setRentalDoor(1);}
+    if(leaving){cityCorridorFacing='stairs';visual(s);renderer.setRentalDoor(1);}
     else{renderer.setRentalDoor(0);visual(snapshot(true));}
    });
    if(result?.ok){
@@ -7272,7 +7273,7 @@ async function cityDoor(id,key){
   }
  }catch(error){console.warn('City transition',error);result={ok:false,reason:'未能完成移動，請再試一次。'};}
  finally{cityLock(false);closeSceneDialogue();}
- if(result?.ok&&s.scene!==before){cityObserving=false;sceneActionView=null;s.visits[s.scene]=(s.visits[s.scene]||0)+1;}
+ if(result?.ok&&s.scene!==before){if(s.scene==='rental-corridor')cityCorridorFacing='stairs';cityObserving=false;sceneActionView=null;s.visits[s.scene]=(s.visits[s.scene]||0)+1;}
  render();if(!result?.ok)inspectInScene(result?.reason||'未能完成移動。',[{label:'返回',fn:()=>{}}]);
 }
 function cityWindowMenu(message='從窗前望向街道。'){
@@ -7303,6 +7304,7 @@ function cityAction(id,key){
  const before=s.scene,result=cityCore.act(s,id,key);
  if(!result.ok){if(before==='rental-room')cityObject(id,result.reason);else inspectInScene(result.reason,[{label:'返回',fn:()=>cityObject(id)}]);return;}
  if(s.scene!==before){
+  if(s.scene==='rental-corridor')cityCorridorFacing='stairs';
   cityObserving=false;sceneActionView=null;s.visits[s.scene]=(s.visits[s.scene]||0)+1;
   const movement=before==='rental-corridor'&&s.scene==='rental-street'?'downstairs':before==='rental-street'&&s.scene==='rental-corridor'?'upstairs':null;
   if(movement&&s.sound)cityFrame?.contentWindow?.DungeonCitySceneRendererV1?.playMovement?.(movement);
@@ -7349,7 +7351,7 @@ function renderSceneActionDock(host){
   if(sceneActionView&&CITY_NATIVE){if(s.scene!=='rental-room')cityDiscover();return;}
   if(sceneActionView)openSceneDialogue([{kind:'narration',text:openingExitOnly()?'天色漸暗，現在得先確認離開的道路。':'你環顧四周，看看有沒有值得留意的地方。'}],'investigation-entry');
  },'investigation');
- if(CITY_NATIVE&&s.scene==='rental-corridor')add(cityCorridorFacing==='window'?'轉向樓梯':'轉向窗戶',()=>{cityCorridorFacing=cityCorridorFacing==='window'?'stairs':'window';render();},'primary');
+
  if(CITY_NATIVE)for(const route of cityInvest.routes(s,cityCore)){add('前往'+names[route.to][0]+' · '+route.minutes+'分鐘',()=>{if(!route.allowed){inspectInScene('請先換上外出衣物及鞋子。',[{label:'知道了',fn:()=>{}}]);return;}cityAction(route.id,route.action);},'route');}
  for(const item of actions.filter(a=>a.routeTo))add(item.title,item.fn,'route');
  if(s.scene==='wreck'&&!s.flags.inBattle&&new URLSearchParams(location.search).get('combat-trial')==='1')add('測試多怪物戰鬥 · V2',openOpeningCombatTrial,'investigation');
@@ -7524,6 +7526,12 @@ function renderPlaceDrawer(){
  hero.appendChild(intro);summary.appendChild(hero);
  const description=document.createElement('p');description.className='location-summary-description';
  description.textContent=locationMeta.description;summary.appendChild(description);
+ if(CITY_NATIVE&&previewId==='rental-corridor'){
+  const facing=document.createElement('p');facing.className='location-summary-description';
+  facing.textContent='目前面向：'+(cityCorridorFacing==='stairs'?'樓梯':'採光窗');summary.appendChild(facing);
+  const turn=document.createElement('button');turn.type='button';turn.className='choice city-corridor-turn';
+  turn.textContent=cityCorridorFacing==='stairs'?'轉向採光窗':'轉向樓梯';turn.disabled=cityBusy;turn.onclick=()=>guardedAction(cityTurnCorridor);summary.appendChild(turn);
+ }
  if(currentWeather){
   const engine=window.DungeonWeatherV1,indoor=INDOOR_SCENES.has(previewId);
   // Each destination reads its own surface history.
