@@ -7185,7 +7185,7 @@ let cityCorridorFacing='window';
 function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:({dawn:420,day:720,dusk:1080,night:0})[previewPeriod]};}
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=100';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=101';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(s,cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 function cityDiscover(){
