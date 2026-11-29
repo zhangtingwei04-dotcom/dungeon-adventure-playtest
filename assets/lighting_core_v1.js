@@ -19,8 +19,8 @@ function adjacent({exterior,naturalReach=.48,lamps=[]}){
 // Other rooms can supply their own source lists without changing the renderer.
 function roomEmission({exterior,curtain='open',lamp=false,deskLamp=false}){
  return adjacent({exterior,naturalReach:.62*(transmission[curtain]??1),lamps:[
-  {on:lamp,strength:.62,color:[255,204,133]},
-  {on:deskLamp,strength:.23,color:[255,190,108]}
+  {on:lamp,strength:.77,color:[255,204,133]},
+  {on:deskLamp,strength:.26,color:[255,190,108]}
  ]});
 }
 function doorwayEmission({source,receiver,opening=0}){
@@ -29,7 +29,7 @@ function doorwayEmission({source,receiver,opening=0}){
  const contrast=clamp(intensity-ambient*.65);
  const p=clamp(opening);
  return {color:source?.color??[0,0,0],interior:intensity,
-  seam:contrast*(1-p)*.65,spill:contrast*p*.55};
+  seam:contrast*(1-p)*.75,spill:contrast*p*.72};
 }
 function portalProjection({portal,open=false,bounds}){
  const strength=clamp((portal?.natural??0)+(portal?.artificial??0));
@@ -67,11 +67,11 @@ function sample({exterior,curtain='open',lamp=false,deskLamp=false,windowX=.475,
  const t=transmission[curtain]??1;
  const daylight=clamp((exterior.outsideBrightness-.10)/.98);
  const natural=clamp((.055+daylight*.88)*t);
- const base=clamp(.69-natural*.46-(lamp?.10:0),.17,.72);
+ const base=clamp(.69-natural*.46-(lamp?.13:0),.17,.72);
  const sources=[
   {id:'window',kind:kinds.natural,x:windowX,y:.47,rx:.40,ry:.67,strength:natural*.77,color:exterior.color},
-  {id:'ceiling',kind:kinds.artificial,x:lampX,y:lampY+.19,rx:.62,ry:.83,strength:lamp?.85:0,color:[255,204,133]},
-  {id:'desk',kind:kinds.artificial,x:deskX,y:deskY,rx:.205,ry:.34,strength:deskLamp?.85:0,color:[255,190,108]},
+  {id:'ceiling',kind:kinds.artificial,x:lampX,y:lampY+.19,rx:.62,ry:.83,strength:lamp?.98:0,color:[255,204,133]},
+  {id:'desk',kind:kinds.artificial,x:deskX,y:deskY,rx:.205,ry:.34,strength:deskLamp?.95:0,color:[255,190,108]},
   {id:'adjacent-door',kind:kinds.artificial,x:doorX,y:doorY,rx:.12,ry:.36,strength:doorOpen&&portal?clamp((portal.natural??0)+(portal.artificial??0))*.95:0,color:portal?.color??[55,48,43]}
  ];
  return {base,natural,transmission:t,beam:clamp(daylight*t*.18),beamWidth:curtain==='closed'?.12:curtain==='half'?.52:1,beamColor:exterior.color,sources,portalProjection:portalProjection({portal,open:doorOpen,bounds:doorBounds??undefined})};
@@ -105,5 +105,5 @@ function paint(canvas,state){
  }
  paintPortal(ctx,w,h,state.portalProjection,'tint');
 }
-root.DungeonLightingV1=Object.freeze({version:'1.3.0',kinds,transmission,adjacent,roomEmission,doorwayEmission,portalProjection,sample,interpolate,paint});
+root.DungeonLightingV1=Object.freeze({version:'1.3.1',kinds,transmission,adjacent,roomEmission,doorwayEmission,portalProjection,sample,interpolate,paint});
 })(window);
