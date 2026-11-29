@@ -86,6 +86,23 @@ const failedExec=window.DungeonActionFlowV1.transfer({plan:{steps:[],count:1},fr
 try{failedExec.step({key:'take'});}catch{}
 ck(!failedExec.step({key:'take'}).ok&&failedExecutions===1&&failedExec.finish().reason.length>0,'failed execution stops stale retries');
 
+// Item catalog contracts: immutable types, unique IDs and legacy projections.
+const catalog=c.itemCatalog;
+ck(catalog.list().length===14,'all residential item types registered');
+ck(catalog.list('clothing').length===6&&catalog.list('supply').length===5,'type filters');
+ck(catalog.get('missing')===null&&catalog.project('missing')===null,'unknown type not invented');
+ck(Object.isFrozen(catalog.get('travel-bag'))&&Object.isFrozen(catalog.list()),'immutable catalog');
+ck(catalog.get('travel-bag').capacity===c.carryLimits.travelBag&&c.bedBag(c.create()).capacity===catalog.get('travel-bag').capacity,'bag default from catalog');
+ck(catalog.project('academy_report_notice',{location:'desk'}).protected,'protected quest item projection');
+ck(catalog.project('notebook',{id:'fake',name:'fake',kind:'weapon'}).id==='notebook'&&catalog.project('notebook',{kind:'weapon'}).kind==='supply','type identity cannot be overwritten');
+const catalogActor=c.create(),originalCatalogState=JSON.stringify(catalogActor);
+ck(c.inventoryEntries(catalogActor).every(v=>catalog.get(v.id))&&JSON.stringify(catalogActor)===originalCatalogState,'legacy inventory projection read only');
+let duplicateRejected=false;try{window.DungeonItemCatalogV1.create([{id:'x',name:'X',category:'relic'},{id:'x',name:'Y',category:'supply'}]);}catch{duplicateRejected=true;}
+ck(duplicateRejected,'duplicate item type rejected');
+const futureCatalog=window.DungeonItemCatalogV1.create([{id:'r',name:'遺物',category:'relic'},{id:'w',name:'武器',category:'weapon'}]);
+ck(futureCatalog.list('relic').length===1&&futureCatalog.list('weapon').length===1,'future categories supported without adding gameplay');
+ck(window.DungeonEngineV1.diagnostics().modules.some(m=>m.id==='items.catalog'&&m.state==='ready'),'catalog registered');
+
 // Shared equipment, access and location contracts.
 const access=window.DungeonAccessCoreV1.create({keys:{k:{id:'k',name:'鑰匙'}},locks:{gate:{key:'k'}},initialLocked:()=>true});
 const visitor={};ck(!access.canPass(visitor,'gate')&&!access.setLock(visitor,'gate',false),'locked route rejects missing key');
