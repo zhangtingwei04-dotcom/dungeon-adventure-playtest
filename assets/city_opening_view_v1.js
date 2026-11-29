@@ -1494,10 +1494,14 @@
         return window.DungeonCityTransitionsV1.passage(get('scene'),surface,game.scene==='rental-room'?'98% 72%':game.scene==='rental-corridor'?(facing==='stairs'?'64% 58%':'12% 70%'):'50% 60%',swap);},
       hitTest(x,y){
         if(game.scene!=='rental-room'||observingWindow)return null;
-        const scene=get('scene'),prior=scene.style.pointerEvents;
+        const scene=get('scene'),prior=scene.style.pointerEvents,bagPrior=bedsideBag.style.pointerEvents;
         scene.style.pointerEvents='auto';
+        // The bag is visual-only outside hit testing; route its visible sprite to the shared storage panel.
+        const bagPresent=city.suppliesAt(game,'bed').some(item=>item.id==='travel-bag')&&bedsideBag.style.display!=='none';
+        if(bagPresent)bedsideBag.style.pointerEvents='auto';
         try{
           for(const node of document.elementsFromPoint(x,y)){
+            if(bagPresent&&node.closest('[data-item="bedside-bag"]')===bedsideBag)return 'travel-bag';
             if(node.closest('.desk-lamp-hit'))return 'desk-lamp';
 
             const stored=node.closest('[data-stored-item]');
@@ -1506,7 +1510,7 @@
             if(item&&labels.has(item.dataset.item))return item.dataset.item;
           }
           return null;
-        }finally{scene.style.pointerEvents=prior;}
+        }finally{scene.style.pointerEvents=prior;bedsideBag.style.pointerEvents=bagPrior;}
       },
       thumbnail});
   }
