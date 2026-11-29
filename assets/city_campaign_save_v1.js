@@ -6,6 +6,8 @@
   if(!map(a)||!['rental-room','rental-corridor','rental-street'].includes(a.scene)||!Number.isSafeInteger(a.worldMinutes)||a.worldMinutes<0||
    !map(a.flags)||!map(a.flags.furnitureOpen)||!map(a.equipmentV1)||!map(a.storageV1?.locations)||!map(a.reportV1)||
    !['desk','carried','delivered'].includes(a.reportV1.notice)||!Array.isArray(a.items)||!Array.isArray(a.travelLog)||!Array.isArray(a.notes)||!Array.isArray(a.seen))return false;
+  if(a.keyringV1!==undefined&&(!Array.isArray(a.keyringV1)||a.keyringV1.some(k=>typeof k!=='string')||new Set(a.keyringV1).size!==a.keyringV1.length))return false;
+  if(a.locksV1!==undefined&&(!map(a.locksV1)||Object.values(a.locksV1).some(v=>typeof v!=='boolean')||(a.locksV1.rental_room_door===true&&a.flags.furnitureOpen.door===true)))return false;
   const expected={academy_uniform:['chest','hanger-1'],starter_tunic:['chest','hanger-2'],academy_trousers:['legs','hanger-3'],starter_trousers:['legs','hanger-4'],academy_boots:['feet','shelf-1'],starter_boots:['feet','shelf-2']};
   const loc=a.storageV1.locations;
   if(Object.keys(loc).length!==6||!Array.isArray(a.equipmentV1.owned)||a.equipmentV1.owned.length!==6||new Set(a.equipmentV1.owned).size!==6)return false;
@@ -22,7 +24,7 @@
   if((done!==null)!==(a.reportV1.notice==='delivered'))return false;
   return true;
  }
- function parse(raw){try{const d=JSON.parse(raw);return d?.format==='dungeon-city-campaign-v1'&&valid(d.state)?d.state:null;}catch{return null;}}
+ function parse(raw){try{const d=JSON.parse(raw);return d?.format==='dungeon-city-campaign-v1'&&valid(d.state)?(root.DungeonCityOpeningV1?.ensureLocks(d.state)||d.state):null;}catch{return null;}}
  function load(storage){try{const raw=storage.getItem(key);if(raw===null)return {status:'empty',state:null};const state=parse(raw);return state?{status:'ok',state}:{status:'invalid',state:null};}catch{return {status:'unavailable',state:null};}}
  function write(storage,state,{replace=false}={}){
   if(!valid(state))return false;
