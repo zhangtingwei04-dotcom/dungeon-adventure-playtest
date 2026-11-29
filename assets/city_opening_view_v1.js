@@ -820,23 +820,30 @@
         group.append(clip,defs,reveal,leaf);
         original.after(group);
         if(!hallDoorLayers.has(id))hallDoorLayers.set(id,[]);
-        hallDoorLayers.get(id).push({group,leaf,hinge,ht,hb,ft,fb,strips,edge});
+        hallDoorLayers.get(id).push({group,leaf,hinge,ht,hb,ft,fb,strips,edge,facing});
       }
     }
   }
   function poseHallDoor(id, progress) {
-    for(const {group,leaf,hinge,ht,hb,ft,fb,strips,edge} of hallDoorLayers.get(id)||[]) {
+    for(const {group,leaf,hinge,ht,hb,ft,fb,strips,edge,facing} of hallDoorLayers.get(id)||[]) {
       group.setAttribute('visibility',progress>0?'visible':'hidden');
       if(progress<=0)returnToClosed(leaf,edge);
       if(progress<=0)continue;
       const angle=progress*Math.PI/2, inward=Math.sin(angle);
-      // In an oblique hallway view a fully open door is not necessarily
-      // edge-on. Keep a small visible face inside the room, with depth.
-      const sx=Math.max(0,Math.cos(angle));
+      // Window-facing doors initially swing toward the visible side:
+      // their free edge projects slightly larger before receding behind
+      // the jamb. The hinge stays fixed and the leaf vanishes at full open.
+      const approaching=facing==='window';
+      const cos=Math.max(0,Math.cos(angle));
+      const sx=approaching?cos*(1+.70*inward):cos;
       const dx=ft[0]-hinge, hingeCenter=(ht[1]+hb[1])/2;
       const projectX=x=>hinge+(x-hinge)*sx;
       function verticalAt(x){
         const t=Math.max(0,Math.min(1,(x-hinge)/dx));
+        if(approaching){
+          const grow=.16*inward*cos*t;
+          return {scale:1+grow,shift:-hingeCenter*grow};
+        }
         return {scale:1-.16*inward*t, shift:(hingeCenter*.16+(hb[1]-ht[1])*.025)*inward*t};
       }
       for(const {outer,a,b} of strips){
