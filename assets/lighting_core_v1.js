@@ -15,6 +15,22 @@ function adjacent({exterior,naturalReach=.48,lamps=[]}){
  return {strength:clamp(.035+total),natural,artificial,color};
 }
 // A doorway transfers light only if the adjacent space actually has a source.
+// Room emission is sampled from actual sources, independently of the viewer.
+// Other rooms can supply their own source lists without changing the renderer.
+function roomEmission({exterior,curtain='open',lamp=false,deskLamp=false}){
+ return adjacent({exterior,naturalReach:.62*(transmission[curtain]??1),lamps:[
+  {on:lamp,strength:.62,color:[255,204,133]},
+  {on:deskLamp,strength:.23,color:[255,190,108]}
+ ]});
+}
+function doorwayEmission({source,receiver,opening=0}){
+ const intensity=clamp((source?.natural??0)+(source?.artificial??0));
+ const ambient=clamp((receiver?.natural??0)+(receiver?.artificial??0));
+ const contrast=clamp(intensity-ambient*.65);
+ const p=clamp(opening);
+ return {color:source?.color??[0,0,0],interior:intensity,
+  seam:contrast*(1-p)*.65,spill:contrast*p*.55};
+}
 function portalProjection({portal,open=false,bounds}){
  const strength=clamp((portal?.natural??0)+(portal?.artificial??0));
  const color=portal?.color??[55,48,43];
@@ -89,5 +105,5 @@ function paint(canvas,state){
  }
  paintPortal(ctx,w,h,state.portalProjection,'tint');
 }
-root.DungeonLightingV1=Object.freeze({version:'1.2.0',kinds,transmission,adjacent,portalProjection,sample,interpolate,paint});
+root.DungeonLightingV1=Object.freeze({version:'1.3.0',kinds,transmission,adjacent,roomEmission,doorwayEmission,portalProjection,sample,interpolate,paint});
 })(window);
