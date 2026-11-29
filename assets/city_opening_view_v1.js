@@ -326,7 +326,7 @@
       shade.setAttribute('preserveAspectRatio','none');
       shade.setAttribute('aria-hidden','true');
       shade.innerHTML='<path d="M108 45H226V139H96L97 101Z M246 45H352L367 139H246Z M96 148H156V228H96Z M161 148H226V228H161Z M246 148H368V228H246Z M96 234H156V304H96Z M161 234H226V304H161Z M246 234H368V304H246Z M75 155V228H52L55 193Z M52 234H76V304H64L52 274Z M383 153L405 191L414 228H383Z M383 234H414L402 304H383Z" fill="#101a2c"/>';
-      element.append(shade);
+      element.insertBefore(shade,glassWeather);
       const curtains = document.createElement('span');
       curtains.className = 'curtain-cover';
       curtains.setAttribute('aria-hidden', 'true');
@@ -565,7 +565,7 @@
     const hour=((minute%1440+1440)%1440)/60;
     const lampOn=corridorPreview.value==='on'||(corridorPreview.value==='auto'&&(hour>=18||hour<6));
     const naturalReach=.64;
-    const daylight=lighting.windowDaylight(light,{reach:naturalReach,bounce:.26});
+    const daylight=lighting.windowDaylight(light,{reach:naturalReach,bounce:.46});
     const result=lighting.adjacent({exterior:light,naturalReach,lamps:[{on:lampOn,strength:.66,color:[244,185,112]}]});
     return {...result,lampOn,daylight};
   }
@@ -588,7 +588,9 @@
     hall.dataset.facing=corridorTrial?corridorFacing:parentPreview?.corridorFacing==='stairs'?'stairs':'window';
     // Use actual SVG channel transfer rather than CSS brightness on nested
     // SVG images. Keep room emission and lit fixtures outside ambient darkness.
-    const ambient=Math.min(1.12,.18+portal.strength*.96);
+    // Keep the window and lamp contributions independent, even with the lamp on.
+    const day=portal.daylight?.level??0;
+    const ambient=Math.min(1.12,.2136+.6144*day+(portal.lampOn?.58*(1-.62*day):0));
     const lampBrightness=portal.lampOn?1:Math.max(.18,ambient*.85);
     hall.dataset.ambientBrightness=ambient.toFixed(3);
     hall.dataset.fixtureBrightness=lampBrightness.toFixed(3);
@@ -597,6 +599,7 @@
     hall.style.setProperty('--hall-day-bounce',String(daylight?.bounce??0));
     const dayColor=daylight?.color??[235,225,202];
     for(const stop of hall.querySelectorAll('.hall-daylight-color'))stop.setAttribute('stop-color','rgb('+dayColor.join(',')+')');
+    for(const group of hall.querySelectorAll('.hall-natural-light'))group.setAttribute('opacity',String(daylight?.bounce??0));
     for(const [id,value] of [['hall-ambient-filter',ambient],['hall-fixture-filter',lampBrightness]]){
       for(const channel of hall.querySelectorAll('#'+id+' feComponentTransfer > *')){
         channel.setAttribute('slope',value.toFixed(3));
@@ -646,6 +649,10 @@
   function renderCorridorWindow(visible, light, minute) {
     const hall=get('corridor'),look=exterior.windowAppearance(light,visible,minute);
     hall.style.setProperty('--hall-exterior-brightness',look.brightness.toFixed(3));
+    const paneShade=get('hallExteriorDarkness');
+    if(paneShade){paneShade.setAttribute('opacity',look.shade.toFixed(3));paneShade.setAttribute('fill','rgb('+look.shadeColor.join(',')+')');}
+    const paneTint=get('hallExteriorTint');
+    if(paneTint){paneTint.setAttribute('fill',look.glassTint);paneTint.setAttribute('opacity',String(.10*Math.max(0,(light.outsideBrightness-.1)/.98)));}
     hall.style.setProperty('--hall-glass-color',look.glassTint);
     hall.style.setProperty('--hall-glass-shade',look.glassOpacity.toFixed(3));
     hall.style.setProperty('--hall-glass-fog',look.fog.toFixed(3));
@@ -677,15 +684,10 @@
     renderCorridorWindow(visible, light, previewMinute ?? game.worldMinutes % 1440);
     get('street').style.filter = 'brightness('+Math.max(.14,light.outsideBrightness)+') saturate('+light.outsideSaturation+')';
     const windowShade = furniture.get('window').querySelector('.window-exterior-shade');
-    // Weather tone and canvas already provide cloud/fog attenuation; this layer is time-of-day only.
-    const clearLight=exterior.ambient(previewMinute??game.worldMinutes,'clear');
-    const roomLook=exterior.windowAppearance(clearLight,visible,previewMinute??game.worldMinutes);
+    // Pane darkness is sampled from outdoor light only; indoor lamps cannot illuminate the exterior.
+    const roomLook=exterior.windowAppearance(light,visible,previewMinute??game.worldMinutes);
     windowShade.style.opacity=String(roomLook.shade);
-    const minute=previewMinute??game.worldMinutes;
-    const t=((minute%1440)+1440)%1440;
-    const dayTint=t>=300&&t<420||t>=960&&t<1140;
-    const shadeColor=clearLight.color.map(c=>Math.round(c*(dayTint?.48:.27)));
-    windowShade.querySelector('path').setAttribute('fill','rgb('+shadeColor.join(',')+')');
+    windowShade.querySelector('path').setAttribute('fill','rgb('+roomLook.shadeColor.join(',')+')');
     furniture.get('window').style.setProperty('--window-glass-opacity',String(roomLook.glassOpacity));
     const windowObject = furniture.get('window');
     windowObject.dataset.weather = visible.kind;
