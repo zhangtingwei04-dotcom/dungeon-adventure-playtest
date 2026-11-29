@@ -4787,7 +4787,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <!-- Heavy battle visuals load on first encounter or explicit combat test. -->
 <script src="./assets/encounter_motion_v1.js?v=4-body-scale"></script>
 <script src="./assets/battle_playtest_v1.js?v=encounter-motion-v1"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=3-shared-routines"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=53-shared-routines"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=7-life-core"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=6-location"></script><script src="./assets/city_transitions_v1.js?v=sleep-bags-1"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=3-shared-routines"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=53-shared-routines"></script><script src="./assets/interior_furniture_v1.js?v=23-chair"></script><script src="./assets/city_campaign_save_v1.js?v=7-life-core"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=6-location"></script><script src="./assets/city_transitions_v1.js?v=2-shared-travel"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -7390,7 +7390,7 @@ function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind
 let citySleepVisualOverride=null;
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=176';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=177';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -7440,6 +7440,7 @@ function cityVisual(state,message){
 }
 function cityLock(locked){cityBusy=locked;$('app').inert=locked;}
 const cityTransitions=window.DungeonCityTransitionsV1.create({core:cityCore,wait:cityWait,show:cityVisual,commit:(actor,id,key)=>cityCore.act(actor,id,key),valid:actor=>actor===s});
+const cityTravel=window.DungeonCityTransitionsV1.createTravel({commit:(actor,id,key)=>cityCore.act(actor,id,key),valid:actor=>actor===s,onVisualError:error=>console.warn('City transition visual',error)});
 async function cityDoor(id,key){
  if(cityBusy)return;const before=s.scene;let result;
  if(!cityCore.inspect(s,id)?.actions.some(x=>x[0]===key)){inspectInScene('房門已上鎖，需要對應的鑰匙。',[{label:'返回',fn:()=>{}}]);return;}
@@ -7456,23 +7457,30 @@ async function cityDoor(id,key){
    const visual=(state)=>renderer.update(state,false,{sound:!!s.sound,preview:cityEnvironmentPreview(),silentDoor:true});
    const snapshot=open=>{const a=JSON.parse(JSON.stringify(s));a.flags.furnitureOpen.door=open;return a;};
    const timing=window.DungeonCityTransitionsV1;
-   if(leaving){
-    if(!cityCore.isOpen(s,'door')){renderer.playDoor(true);visual(snapshot(true));await cityWait(timing.timing.door);}
-   }else{renderer.playDoor(true);await renderer.animateRentalDoor(true);}
-   await cityWait(timing.passageTiming.pause);
-   if(actor!==s)throw Error('Actor changed');
-   renderer.playMovement('wood');
-   await renderer.passage(()=>{
-    result=cityCore.act(s,id,key);
-    if(!result.ok)return;
-    if(leaving){cityCorridorFacing='stairs';visual(s);renderer.setRentalDoor(1);}
-    else{renderer.setRentalDoor(0);visual(snapshot(true));}
+   result=await cityTravel.run(actor,id,key,{
+    before:async()=>{
+     if(leaving){
+      if(!cityCore.isOpen(actor,'door')){renderer.playDoor(true);visual(snapshot(true));await cityWait(timing.timing.door);}
+     }else{renderer.playDoor(true);await renderer.animateRentalDoor(true);}
+     await cityWait(timing.passageTiming.pause);
+    },
+    cover:async swap=>{
+     renderer.playMovement('wood');
+     await renderer.passage(()=>{
+      const moved=swap();
+      if(!moved?.ok||actor!==s)return;
+      if(leaving){cityCorridorFacing='stairs';visual(actor);renderer.setRentalDoor(1);}
+      else{renderer.setRentalDoor(0);visual(snapshot(true));}
+     });
+    },
+    after:async()=>{
+     await cityWait(timing.passageTiming.settle);if(actor!==s)return;
+     renderer.playDoor(false);
+     if(leaving)await renderer.animateRentalDoor(false);
+     else{visual(snapshot(false));await cityWait(timing.timing.door);}
+    },
+    repair:()=>{renderer.setRentalDoor(0);visual(actor);}
    });
-   if(result?.ok){
-    await cityWait(timing.passageTiming.settle);renderer.playDoor(false);
-    if(leaving)await renderer.animateRentalDoor(false);
-    else{visual(snapshot(false));await cityWait(timing.timing.door);}
-   }else{renderer.setRentalDoor(0);visual(s);}
   }
   if(result?.ok&&s.scene==='rental-corridor'&&cityCore.locked(s,'rental_room_door')&&s.sound){void window.DungeonUIAudioV1?.play('lock');await cityWait(180);}
  }catch(error){console.warn('City transition',error);result={ok:false,reason:'未能完成移動，請再試一次。'};}
