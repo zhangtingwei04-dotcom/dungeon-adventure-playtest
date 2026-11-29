@@ -1489,6 +1489,28 @@
       externalPassage=!!options.silentDoor;
       try{render();}finally{externalPassage=false;}lastVisualKey=key;visualRevision++;return true;
     },unlockAudio(){weather.unlockAudio();void furnitureAudio?.unlock();},
+      async sleepItemMotion(id,kind,mode){
+        if(game.scene!=='rental-room'||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+        const taking=mode==='take';let node=null,ghost=null;
+        if(kind==='item'){
+          node=Array.from(furniture.get('wardrobe')?.querySelectorAll('[data-stored-item]')||[]).find(piece=>piece.dataset.storedItem===id)?.querySelector('img');
+        }else if(kind==='bag'){
+          if(city.bedBag(game)?.id===id)node=bedsideBagArt;
+          else{
+            // A second bag shares the art but never displaces the occupied bedside sprite.
+            const prior=bedsideBag.style.display;bedsideBag.style.display='block';
+            const bounds=bedsideBag.getBoundingClientRect(),scene=get('scene'),base=scene.getBoundingClientRect();bedsideBag.style.display=prior;
+            ghost=bedsideBagArt.cloneNode();Object.assign(ghost.style,{position:'absolute',left:(bounds.left-base.left+8)+'px',top:(bounds.top-base.top+4)+'px',width:bounds.width+'px',height:'auto',zIndex:'91',pointerEvents:'none'});
+            scene.append(ghost);node=ghost;
+          }
+        }
+        try{
+          if(!node?.animate)return;
+          const approach={opacity:0,transform:'translate(9px, 16px) scale(.84)'},placed={opacity:1,transform:'translate(0,0) scale(1)'};
+          const motion=node.animate(taking?[placed,approach]:[approach,placed],{duration:360,easing:'ease-in-out',fill:'both'});
+          await motion.finished.catch(()=>{});motion.cancel();
+        }finally{ghost?.remove();}
+      },
       playMovement(kind){if(thunderSound)void movementAudio?.playMovement(kind);},
       playDoor(open){if(thunderSound)void furnitureAudio?.play('door',open);},
       setRentalDoor(progress){prepareHallDoors();poseHallDoor(rentalHallDoorId,progress);},
