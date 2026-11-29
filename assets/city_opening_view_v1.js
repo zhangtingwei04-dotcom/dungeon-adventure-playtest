@@ -595,10 +595,18 @@
     const status = get('windowWeatherStatus');
     if (status.textContent !== label) status.textContent = label;
 
-    const active = room && !portrait.matches && !document.hidden && visible.kind !== 'clear';
-    weather.set(visible, !active, reduceMotion.matches, { scene: 'home', particleSize: 3.4, sound: thunderSound });
-    if (active && !weatherFrame) weatherFrame = requestAnimationFrame(drawWeather);
-    if (!active && weatherFrame) {
+    const audioVisible = !portrait.matches && !document.hidden &&
+      (room || game.scene === 'rental-corridor' || game.scene === 'rental-street');
+    const active = room && audioVisible && visible.kind !== 'clear';
+    const audioActive = audioVisible && thunderSound && (visible.wind > 0 || visible.kind === 'storm');
+    const audioShelter = room ? (city.curtainState(game) === 'closed' ? .42 : .66) :
+      game.scene === 'rental-corridor' ? .52 : 1;
+    weather.set(visible, !active, reduceMotion.matches, {
+      scene: 'home', particleSize: 3.4, sound: thunderSound,
+      audioWeather: visible, audioShelter, audioVisible
+    });
+    if ((active || audioActive) && !weatherFrame) weatherFrame = requestAnimationFrame(drawWeather);
+    if (!active && !audioActive && weatherFrame) {
       cancelAnimationFrame(weatherFrame);
       weatherFrame = 0;
       lastWeatherFrame = 0;
