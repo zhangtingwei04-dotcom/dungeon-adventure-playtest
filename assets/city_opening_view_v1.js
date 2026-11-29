@@ -661,9 +661,7 @@
         }
         show('走出房間……');
         await wait(80);
-        actWithFurnitureAudio('door','door-close');
-        show('隨手關上房門……');
-        await wait(doorDuration + 20);
+
       }catch(error){
         console.warn('Door animation interrupted; completing travel.',error);
       }
@@ -671,6 +669,11 @@
       if(game.scene==='rental-room'){
         const wardrobeWasOpen=city.isOpen(game,'wardrobe');
         result=city.act(game,'door','leave');
+        if (result.ok) {
+          show('隨手關上房門……');
+          void furnitureAudio?.play('door', false);
+          await wait(window.DungeonCityTransitionsV1.timing.fade);
+        }
         if(result.ok&&wardrobeWasOpen&&!city.isOpen(game,'wardrobe'))void furnitureAudio?.play('wardrobe',false);
       }
       if(result?.ok)selected=null;
@@ -714,12 +717,17 @@
     }
   }
 
+  let lastSceneView = null;
   function render() {
     if(!sceneOnly)weather.exposure(game,weather.isIndoor(game.scene));
     saveCampaign();
     const room = game.scene === 'rental-room';
     if(!room||(!curtainAnimating&&city.curtainState(game)==='closed'))observingWindow=false;
     get('scene').dataset.scene = game.scene;
+    const viewKey = observingWindow ? 'window-view' : game.scene;
+    const transitions = window.DungeonCityTransitionsV1;
+    if (transitions.sceneFadeAllowed(lastSceneView, viewKey)) transitions.fadeScene(get('scene'));
+    lastSceneView = viewKey;
     get('room').dataset.observing=String(observingWindow);
     get('room').dataset.lamp = city.isOpen(game, 'lamp') ? 'on' : 'off';
     get('room').dataset.curtains = city.curtainState(game);
@@ -978,6 +986,10 @@
       const previous = lastRoomState;
       lastRoomState = next;
       if (!next.sound) furnitureAudio?.stopAll();
+      if (next.sound && previous?.sound && previous.scene === 'rental-room' &&
+          next.scene === 'rental-corridor' && previous.flags.furnitureOpen.door) {
+        void furnitureAudio?.play('door', false);
+      }
       if (next.sound && previous?.sound && next.scene === 'rental-room') {
         const stayedInRoom = previous.scene === 'rental-room';
         if (stayedInRoom && next.curtainAnimating) {
