@@ -13,8 +13,8 @@
     version: 4, review: 'accepted', loop: false, source: 'original-procedural', externalAssets: false
   });
   const wardrobeClose = Object.freeze({
-    id: 'wardrobe-close-v4', name: '衣櫃關閉 V4', category: '家具', duration: .36,
-    description: '門板短促碰合，隨後是一聲更輕、更低的櫃體回響。',
+    id: 'wardrobe-close-v4', name: '衣櫃關閉 V4', category: '家具', duration: .60,
+    description: '門板先輕擦轉動，再短促碰合，隨後有一聲更輕、更低的櫃體回響。',
     version: 4, review: 'pending', loop: false, source: 'original-procedural', externalAssets: false
   });
   const catalog = Object.freeze([close, open, wardrobeClose]);
@@ -70,11 +70,14 @@
       contact(1.008, .18, rub, .024);
       contact(1.135, .18, wood, .027);
     } else {
-      contact(.073, .08, [[260,150,.8],[530,290,.32]], .014);
-      contact(.108, 1, [[105,95,.38],[440,185,.55],[820,360,.42],
+      contact(.051, .036, [[265,175,.7],[555,360,.48]], .038);
+      contact(.119, .047, [[310,135,.72],[645,335,.53]], .042);
+      contact(.189, .049, [[285,145,.61],[590,310,.41]], .035);
+      contact(.249, .066, [[260,150,.8],[530,290,.32]], .021);
+      contact(.310, 1, [[105,95,.38],[440,185,.55],[820,360,.42],
         [2210,920,.90],[2650,1120,.82],[4200,1400,.42]], .012);
-      contact(.122, .34, [[220,125,.59],[595,220,.91],[1170,390,.48]], .019);
-      contact(.175, .095, [[105,83,.84],[225,124,.34],[720,270,.27]], .027);
+      contact(.324, .34, [[220,125,.59],[595,220,.91],[1170,390,.48]], .019);
+      contact(.377, .083, [[105,83,.84],[225,124,.34],[720,270,.27]], .036);
     }
 
     let peak = 0;
