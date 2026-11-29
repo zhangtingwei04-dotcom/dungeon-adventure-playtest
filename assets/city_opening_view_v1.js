@@ -784,23 +784,14 @@
         const [cx,cy,rx,ry]=knob;
         const knobShape={cx,cy,rx,ry};
         clip.append(svg('polygon',{points}),svg('ellipse',knobShape));
-        const gradientId=clipId+'-portal';
-        const gradient=svg('linearGradient',{id:gradientId,x1:handle==='right'?'0%':'100%',x2:handle==='right'?'100%':'0%',y1:'0%',y2:'0%'});
-        gradient.append(svg('stop',{offset:'0%','stop-color':'#49372a'}),svg('stop',{offset:'26%','stop-color':'#2c211a'}),svg('stop',{offset:'100%','stop-color':'#211915'}));
         const reveal=svg('g');
-        const poly = p => p.map(v=>v.join(',')).join(' ');
-        const lerp = (a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
         const tl=vertices.slice(0,2), tr=vertices.slice(2,4), br=vertices.slice(4,6), bl=vertices.slice(6,8);
         const leftHinge=handle==='right', ht=leftHinge?tl:tr, hb=leftHinge?bl:br;
         const ft=leftHinge?tr:tl, fb=leftHinge?br:bl;
-        // Frame and shadow stay put; a recessed jamb and threshold give the
-        // doorway depth instead of revealing a single flat black polygon.
-        const insideT=lerp(ht,ft,.09), insideB=lerp(hb,fb,.09);
-        reveal.append(svg('ellipse',{...knobShape,fill:'#392a20'}),
-          svg('polygon',{points,fill:'url(#'+gradientId+')'}),
-          svg('polygon',{points:poly([ht,insideT,insideB,hb]),fill:'#594131'}),
-          svg('polygon',{points:poly([bl,br,lerp(tr,br,.94),lerp(tl,bl,.94)]),fill:'#56402e'}),
-          svg('polyline',{points:poly([ht,insideT,insideB]),fill:'none',stroke:'#261c16','stroke-width':Math.max(.5,Math.abs(ft[0]-ht[0])*.012)}));
+        // Unbuilt rooms are intentionally unlit. The original frame is
+        // untouched; only the revealed opening is black.
+        reveal.append(svg('ellipse',{...knobShape,fill:'#000'}),
+          svg('polygon',{points,fill:'#000'}));
         const leaf=svg('g');
         // Reuse the same clipped sprite in narrow vertical strips. This allows
         // the free edge to change height while the hinge stays exactly fixed.
@@ -826,7 +817,7 @@
         }
         const edge=svg('polygon',{fill:'#533625',stroke:'#302015','stroke-width':.55});
         leaf.append(edge);
-        group.append(clip,gradient,defs,reveal,leaf);
+        group.append(clip,defs,reveal,leaf);
         original.after(group);
         if(!hallDoorLayers.has(id))hallDoorLayers.set(id,[]);
         hallDoorLayers.get(id).push({group,leaf,hinge,ht,hb,ft,fb,strips,edge});
