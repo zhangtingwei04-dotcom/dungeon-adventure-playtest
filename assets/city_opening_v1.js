@@ -106,19 +106,27 @@
   {id:'ink',name:'備用墨水瓶',container:'desk-drawer'},
   {id:'personal-letter',name:'私人信件',container:'desk-drawer-middle'},
   {id:'coin-pouch',name:'空錢袋',container:'desk-drawer-middle'},
-  {id:'travel-bag',name:'旅行袋',container:'bed',kind:'bag'},
+  {id:'travel-bag',name:'旅行袋',container:'bed',kind:'bag',capacity:24},
   {id:'cloth',name:'備用布巾',container:'chest'}
  ].map(Object.freeze));
+ // Immutable item type catalog; existing item locations and saved IDs remain unchanged.
+ const itemCatalog=root.DungeonItemCatalogV1.create([
+  ...wardrobeItems.map(v=>({...v,category:'clothing'})),
+  ...roomSupplies.map(v=>({...v,category:v.kind==='bag'?'bag':'supply'})),
+  {id:noticeId,name:'校方通知',category:'quest',protected:true},
+  ...Object.values(keyDefs).map(v=>({...v,category:'key',protected:true}))
+ ]);
+ const bagType=itemCatalog.get('travel-bag');
  // Initial city slot limits; no weight rules or changes to legacy forest inventory.
- const carryLimits=Object.freeze({pockets:6,travelBag:24});
+ const carryLimits=Object.freeze({pockets:6,travelBag:bagType.capacity});
  // The original bag retains its legacy marker; additional instances use unique stable IDs.
  const isBagId=id=>typeof id==='string'&&/^travel-bag(?:-(?:[2-9]|[1-9][0-9]+))?$/.test(id);
- function bags(a){return [{id:'travel-bag',name:'旅行袋',label:'初始旅行袋',capacity:24,location:(a.items||[]).includes('旅行袋')?'carried':a.flags?.sleepBagOverflowV1?'sleep':'bed'},...Object.entries(a.flags?.extraBagsV1||{}).map(([id,b])=>({id,name:b.name,label:b.label,capacity:b.capacity,location:b.location}))];}
+ function bags(a){return [{id:'travel-bag',name:bagType.name,label:'初始旅行袋',capacity:bagType.capacity,location:(a.items||[]).includes('旅行袋')?'carried':a.flags?.sleepBagOverflowV1?'sleep':'bed'},...Object.entries(a.flags?.extraBagsV1||{}).map(([id,b])=>({id,name:b.name,label:b.label,capacity:b.capacity,location:b.location}))];}
  const bagById=(a,id)=>bags(a).find(b=>b.id===id);
  const bedBag=a=>bags(a).find(b=>b.location==='bed')||null;
  const carriedBags=a=>bags(a).filter(b=>b.location==='carried');
  const bagAccessible=(a,id)=>{const b=bagById(a,id);return !!b&&(b.location==='carried'||['bed','sleep'].includes(b.location)&&a.scene==='rental-room');};
- function addBag(a,{name='旅行袋',label,capacity=24}={}){
+ function addBag(a,{name=bagType.name,label,capacity=bagType.capacity}={}){
   if(!Number.isSafeInteger(capacity)||capacity<1||capacity>1000||typeof name!=='string'||!name.trim())return null;
   const all=a.flags.extraBagsV1??={};let n=2;while(all['travel-bag-'+n])n++;
   const id='travel-bag-'+n;all[id]={name,label:label||name+' '+n,capacity,location:'carried'};return id;
@@ -257,7 +265,8 @@
   }
   if(key.startsWith('supply-take:')||key.startsWith('supply-store:')){
    const take=key.startsWith('supply-take:');
-   const supply=roomSupplies.find(v=>v.id===key.split(':')[1]);
+   const definition=itemCatalog.get(key.split(':')[1]);
+   const supply=definition&&['supply','bag'].includes(definition.category)?roomSupplies.find(v=>v.id===definition.id):null;
    if(isBagId(id)&&!bagAccessible(a,id))return {ok:false,reason:'旅行袋不在可操作的位置。'};
    if(!supply||(a.scene!=='rental-room'&&!(isBagId(id)&&bagAccessible(a,id)))||(id==='bed'?supply.kind!=='bag':!isBagId(id)&&!isOpen(a,id)))return {ok:false,reason:'請先打開收納處。'};
    if(take&&!suppliesAt(a,id).includes(supply)||!take&&(!a.items.includes(supply.name)||(id==='bed'?supply.kind!=='bag':!accepts(id,supply))))return {ok:false,reason:'物品不在可操作的位置。'};
@@ -322,11 +331,11 @@
  // Read-only inventory projection, retaining legacy storage and save structures.
  function inventoryEntries(a){
   return [
-   ...roomSupplies.filter(v=>v.kind!=='bag').map(v=>({id:v.id,name:v.name,kind:v.kind||'supply',location:a.items.includes(v.name)?'pocket':supplyHome(a,v),protected:!!v.protected})),
+   ...itemCatalog.list('supply').map(v=>itemCatalog.project(v.id,{location:a.items.includes(v.name)?'pocket':supplyHome(a,v)})),
    ...bags(a).map(b=>({id:b.id,name:b.name,label:b.label,kind:'bag',location:b.location==='carried'?'carried-container':b.location,protected:true,capacity:b.capacity,used:containerSpace(a,b.id).used})),
-   ...wardrobeItems.map(v=>({id:v.id,name:v.name,kind:'clothing',location:itemLocation(a,v.id)==='carried'?'pocket':itemLocation(a,v.id),protected:itemLocation(a,v.id)===storage.equip(v)})),
-   {id:noticeId,name:'校方通知',kind:'quest',location:a.reportV1.notice==='carried'?'pocket':a.reportV1.notice,protected:true},
-   ...keys(a).map(v=>({...v,kind:'key',location:'keyring',protected:true}))
+   ...itemCatalog.list('clothing').map(v=>itemCatalog.project(v.id,{location:itemLocation(a,v.id)==='carried'?'pocket':itemLocation(a,v.id),protected:itemLocation(a,v.id)===storage.equip(v)})),
+   itemCatalog.project(noticeId,{location:a.reportV1.notice==='carried'?'pocket':a.reportV1.notice}),
+   ...keys(a).map(v=>itemCatalog.project(v.id,{location:'keyring'}))
   ];
  }
  // One shared executor for both animated furniture and carried bag transfers.
@@ -338,5 +347,5 @@
    events.appendTravel(a,'daily',(storing?'將物品存入':'從'+target+'取出')+(storing?target+'：':'：')+moved.join('、')+'。','');
   }});
  }
- return Object.freeze({version:"1.8.0",locationGraph,sleepVisualPreparation,sleepVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
-})(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.8.0',requires:['engine.time','engine.events','character.life-actions','items.containers','scene.object-interaction','scene.action-flow','character.equipment','world.access','world.locations'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);
+ return Object.freeze({version:"1.9.0",itemCatalog,locationGraph,sleepVisualPreparation,sleepVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
+})(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.9.0',requires:['items.catalog','engine.time','engine.events','character.life-actions','items.containers','scene.object-interaction','scene.action-flow','character.equipment','world.access','world.locations'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);
