@@ -2,11 +2,17 @@
 (function(root){'use strict';
  let ctx=null,buffers={},last=-Infinity;
  function synth(kind='click',rate=22050){
-  const duration=kind==='select'?.11:.075,pcm=new Float32Array(Math.ceil(rate*duration));let seed=9271;
-  for(let i=0;i<pcm.length;i++){const t=i/rate;seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-   const noise=seed/4294967296*2-1,f=kind==='select'?690:470;
-   const env=Math.min(1,t/.004)*Math.exp(-t/(kind==='select'?.026:.017))*Math.min(1,(duration-t)/.012);
-   pcm[i]=env*(.23*Math.sin(2*Math.PI*(f*t-600*t*t))+.065*Math.sin(2*Math.PI*f*2.02*t)+.045*noise*Math.exp(-t/.008));
+  // A dry wooden tap: irregular impact noise and quickly damped, inharmonic body resonances.
+  const duration=kind==='select'?.095:.078,pcm=new Float32Array(Math.ceil(rate*duration));
+  let seed=kind==='select'?82917:9271,low=0,slow=0;
+  const modes=kind==='select'?[[255,.105,.024],[427,.065,.014],[783,.032,.008]]:[[205,.12,.022],[361,.075,.012],[649,.035,.007]];
+  for(let i=0;i<pcm.length;i++){
+   const t=i/rate;seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+   const noise=seed/4294967296*2-1;low+=.24*(noise-low);slow+=.055*(low-slow);
+   const attack=Math.min(1,t/.0015),end=Math.max(0,Math.min(1,(duration-t)/.012));
+   const impact=.25*(low-slow)*Math.exp(-t/.006)+.07*slow*Math.exp(-t/.014);
+   let body=0;for(const [f,a,d] of modes)body+=a*Math.sin(2*Math.PI*f*t)*Math.exp(-t/d);
+   pcm[i]=attack*end*(impact+body);
   }return pcm;
  }
  function unlock(){
