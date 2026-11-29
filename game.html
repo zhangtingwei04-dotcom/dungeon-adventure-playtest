@@ -7181,16 +7181,17 @@ function runSceneAction(fn){
   if(text)inspectInScene(text,[{label:'繼續',fn:()=>{}}]);
  });
 }
-function cityEnvironmentPreview(){return {kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:({dawn:420,day:720,dusk:1080,night:0})[previewPeriod]};}
+let cityCorridorFacing='window';
+function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:({dawn:420,day:720,dusk:1080,night:0})[previewPeriod]};}
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=99';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=100';cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(s,cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 function cityDiscover(){
  const found=cityInvest.discover(s,cityCore,window.DungeonGameTimeV1,window.DungeonEventsV1);
  sceneActionView={actor:s,scene:s.scene};render();
- if(found.length)openSceneDialogue([{kind:'narration',text:s.scene==='rental-room'?'你環顧房間，家具和昨晚收拾好的衣物都在原處。':s.scene==='rental-corridor'?'木造走廊連接著幾扇房門，近處的樓梯通往樓下。':'你留意到附近的住宅入口與燈火會事務所。'}],'investigation-entry');
+ if(found.length)openSceneDialogue([{kind:'narration',text:s.scene==='rental-room'?'你環顧房間，家具和昨晚收拾好的衣物都在原處。':s.scene==='rental-corridor'?'長廊兩側排列著房門，一端是採光窗，另一端是下樓的樓梯。':'你留意到附近的住宅入口與燈火會事務所。'}],'investigation-entry');
 }
 function cityLeaveWardrobe(){if(cityCore.leaveWardrobe(s))render();}
 function cityObject(id,feedback=''){
@@ -7282,6 +7283,7 @@ function renderSceneActionDock(host){
   if(sceneActionView&&CITY_NATIVE){cityDiscover();return;}
   if(sceneActionView)openSceneDialogue([{kind:'narration',text:openingExitOnly()?'天色漸暗，現在得先確認離開的道路。':'你環顧四周，看看有沒有值得留意的地方。'}],'investigation-entry');
  },'investigation');
+ if(CITY_NATIVE&&s.scene==='rental-corridor')add(cityCorridorFacing==='window'?'轉向樓梯':'轉向窗戶',()=>{cityCorridorFacing=cityCorridorFacing==='window'?'stairs':'window';render();},'primary');
  if(CITY_NATIVE)for(const route of cityInvest.routes(s,cityCore)){add('前往'+names[route.to][0]+' · '+route.minutes+'分鐘',()=>{if(!route.allowed){inspectInScene('請先換上外出衣物及鞋子。',[{label:'知道了',fn:()=>{}}]);return;}cityAction(route.id,route.action);},'route');}
  for(const item of actions.filter(a=>a.routeTo))add(item.title,item.fn,'route');
  if(s.scene==='wreck'&&!s.flags.inBattle&&new URLSearchParams(location.search).get('combat-trial')==='1')add('測試多怪物戰鬥 · V2',openOpeningCombatTrial,'investigation');
