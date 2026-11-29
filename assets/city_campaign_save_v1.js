@@ -10,15 +10,24 @@
   if(a.locksV1!==undefined&&(!map(a.locksV1)||Object.values(a.locksV1).some(v=>typeof v!=='boolean')||(a.locksV1.rental_room_door===true&&a.flags.furnitureOpen.door===true)))return false;
   // Verify registered supplies without rejecting legacy saves that have no location overrides.
   const core=root.DungeonCityOpeningV1,defs=core?.roomSupplies||[];
+  const extra=a.flags.extraBagsV1;
+  if(extra!==undefined){
+   if(!map(extra))return false;
+   for(const [id,b] of Object.entries(extra)){
+    if(!core?.isBagId(id)||id==='travel-bag'||!map(b)||typeof b.name!=='string'||!b.name.trim()||typeof b.label!=='string'||!b.label.trim()||!Number.isSafeInteger(b.capacity)||b.capacity<1||b.capacity>1000||!['bed','carried'].includes(b.location))return false;
+   }
+   if(core.bags(a).filter(b=>b.location==='bed').length>1)return false;
+  }
   const homes=a.flags.supplyHomesV1;
   if(homes!==undefined){
    if(!map(homes))return false;
    for(const [id,home] of Object.entries(homes)){
     const def=defs.find(v=>v.id===id);
-    if(!def||def.kind==='bag'||![def.container,'chest','travel-bag'].includes(home))return false;
+    if(!def||def.kind==='bag'||!([def.container,'chest','travel-bag'].includes(home)||!!extra&&Object.hasOwn(extra,home)))return false;
    }
   }
   if(a.items.some(v=>typeof v!=='string'))return false;
+  if(core?.bags(a).some(b=>core.containerSpace(a,b.id).used>b.capacity))return false;
   for(const def of defs)if(a.items.filter(v=>v===def.name).length>1)return false;
   const expected={academy_uniform:['chest','hanger-1'],starter_tunic:['chest','hanger-2'],academy_trousers:['legs','hanger-3'],starter_trousers:['legs','hanger-4'],academy_boots:['feet','shelf-1'],starter_boots:['feet','shelf-2']};
   const loc=a.storageV1.locations;
