@@ -572,9 +572,9 @@
     const hall = get('corridor');
     const twilight = (minute >= 300 && minute < 430) || (minute >= 1040 && minute < 1140);
     const deepNight = minute < 300 || minute >= 1140;
-    const shade = deepNight ? .94 : Math.min(.84, Math.max(0, (1 - light.outsideBrightness) * .82));
+    const shade = deepNight ? .68 : Math.min(.84, Math.max(0, (1 - light.outsideBrightness) * .82));
     const mist = Math.min(.48, (visible.fog || 0) * 1.1 + (visible.snow || 0) * .12) * (1 - shade * .64);
-    hall.style.setProperty('--hall-glass-color', twilight ? '#875444' : '#18223d');
+    hall.style.setProperty('--hall-glass-color', twilight ? '#875444' : deepNight ? '#283956' : '#18223d');
     hall.style.setProperty('--hall-glass-shade', shade.toFixed(3));
     hall.style.setProperty('--hall-glass-fog', mist.toFixed(3));
     hall.style.setProperty('--hall-glass-rain', String(.22 + (visible.rain || 0) * .35));
