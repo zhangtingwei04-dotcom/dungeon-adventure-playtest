@@ -44,14 +44,20 @@ function createRunoff({canvas,width=1280,height=720,polygon,paths,requestFrame=f
    const [sx,sy]=area.source,[dx,dy]=area.drain,reach=Math.min(1,spread*1.15),xs=area.outline.map(p=>p[0]),ys=area.outline.map(p=>p[1]);
    const rx=(Math.max(...xs)-Math.min(...xs))*.47,ry=(Math.max(...ys)-Math.min(...ys))*.43;
    const cx=(Math.max(...xs)+Math.min(...xs))/2,cy=(Math.max(...ys)+Math.min(...ys))/2;
+   // Main water sheet: direct filled footprint, as in the visibly working V227.
+   // Do not rely solely on transformed radial gradients for the visible water.
+   const boundary=area.outline.map(([x,y],i)=>{const wave=1+.012*Math.sin(i*2.37+t*2.2);return [sx+(x-sx)*spread*wave,sy+(y-sy)*spread*wave];});
+   g.beginPath();
+   boundary.forEach(([x,y],i)=>{const prev=boundary[(i+boundary.length-1)%boundary.length],next=boundary[(i+1)%boundary.length];if(!i)g.moveTo((prev[0]+x)/2,(prev[1]+y)/2);g.quadraticCurveTo(x,y,(x+next[0])/2,(y+next[1])/2);});
+   g.closePath();g.fillStyle='rgba(119,155,166,'+(.53*wet)+')';g.fill();
    // Visible blue-gray wet field, growing out from the curtain.
-   patch(sx+(cx-sx)*spread,sy+(cy-sy)*spread,rx*spread,ry*spread,.43*wet,'112,146,153');
+   patch(sx+(cx-sx)*spread,sy+(cy-sy)*spread,rx*spread,ry*spread,.18*wet,'112,146,153');
    patch(sx,sy+5,Math.max(2,(area.ripple||24)*1.75*spread),Math.max(1,14*spread),.33*wet,'115,153,164');
    // Overlapping shallow wet areas, separated softly along the stone floor.
    activePaths.forEach((p,i)=>{
     const w=p[6];
     for(let k=0;k<3;k++){const f=(.18+k*.28)*reach,q=point(p,f),size=(.70+.22*k)*spread;
-     patch(q[0],q[1],Math.max(1,w*1.32*size),Math.max(1,w*.46*size),.19*wet,'112,145,157',-.12);
+     patch(q[0],q[1],Math.max(1,w*1.32*size),Math.max(1,w*.46*size),.09*wet,'112,145,157',-.12);
     }
     // Wide moving surface waves, legible even at phone-scale scene resolution.
     // Curved cross-flow crests travel downhill while the underlying stone remains visible.
@@ -92,9 +98,9 @@ function createRunoff({canvas,width=1280,height=720,polygon,paths,requestFrame=f
   draw();if(target||level||wet)schedule();else{last=null;extent=0;canvas.hidden=true;}
  }
  function schedule(){if(frame===null)frame=requestFrame(step);}
- function start(nextPaths=paths,nextArea=null){if(!Array.isArray(nextPaths)||!nextPaths.length)return false;if(nextArea&&(!Array.isArray(nextArea.outline)||nextArea.outline.length<3||![nextArea.source,nextArea.drain,...nextArea.outline].every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))))return false;activePaths=nextPaths;area=nextArea;phase=0;extent=0;target=1;canvas.hidden=false;if(reducedMotion()){level=wet=extent=1;phase=2;draw();}else schedule();return true;}
+ function start(nextPaths=paths,nextArea=null){if(!Array.isArray(nextPaths)||!nextPaths.length)return false;if(nextArea&&(!Array.isArray(nextArea.outline)||nextArea.outline.length<3||![nextArea.source,nextArea.drain,...nextArea.outline].every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))))return false;activePaths=nextPaths;area=nextArea;phase=0;extent=.58;wet=.72;level=.55;target=1;canvas.hidden=false;if(reducedMotion()){level=wet=extent=1;phase=2;draw();}else{draw();schedule();}return true;}
  function stop({immediate=false}={}){target=0;if(immediate||reducedMotion()){if(frame!==null)cancelFrame(frame);frame=null;last=null;phase=0;level=wet=extent=0;clear();canvas.hidden=true;}else if(level>0||wet>0)schedule();else{clear();canvas.hidden=true;}}
  return Object.freeze({start,stop,snapshot:()=>({target,level,wet,extent,active:!!(target||level||wet)})});
 }
-root.DungeonWaterFlowV1=Object.freeze({version:'1.6.0',create,createRunoff});
+root.DungeonWaterFlowV1=Object.freeze({version:'1.7.0',create,createRunoff});
 })(typeof window!=='undefined'?window:globalThis);
