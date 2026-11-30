@@ -6,7 +6,7 @@
 </style></head><body>
 <header><h1>公共盥洗間｜正式場景調整</h1><a href="game.html">返回遊戲</a></header>
 <main class="layout"><div class="stage"><div class="scene" id="scene" aria-label="正式盥洗間畫面"></div></div>
-<aside class="panel"><small id="source">讀取正式美術中…</small><label for="object">調整物件</label><select id="object" disabled></select><small id="size"></small><div class="toggles"><label><input type="checkbox" id="show-outline">選取框</label><label><input type="checkbox" id="visible" checked>顯示此物件</label></div><div class="fields" id="fields"></div><div id="extension-field" hidden><label for="extension">向牆內延伸（px）</label><div class="step"><button id="extension-minus" aria-label="減少延伸">−</button><input id="extension" type="number" min="0" max="40" step="1"><button id="extension-plus" aria-label="增加延伸">+</button></div><small>固定近側石柱，只延伸後段洗手台。</small></div><div class="actions"><button id="reset-one" disabled>還原此件</button><button id="reset-all" disabled>還原正式數據</button><button id="export" disabled>匯出設定</button><button id="copy" disabled>複製設定</button></div><p id="status" role="status">載入中</p><textarea id="json" hidden readonly aria-label="家具配置 JSON"></textarea><small>預設直接讀取正式遊戲美術。調整僅在此頁暫存，不改動正式遊戲與存檔。複製設定後貼回對話即可套用。</small></aside></main>
+<aside class="panel"><small id="source">讀取正式美術中…</small><label for="object">調整物件</label><select id="object" disabled></select><small id="size"></small><div class="toggles"><label><input type="checkbox" id="show-outline">選取框</label><label><input type="checkbox" id="visible" checked>顯示此物件</label><label><input type="checkbox" id="bench-towel" checked>長椅毛巾</label></div><div class="fields" id="fields"></div><div id="extension-field" hidden><label for="extension">向牆內延伸（px）</label><div class="step"><button id="extension-minus" aria-label="減少延伸">−</button><input id="extension" type="number" min="0" max="40" step="1"><button id="extension-plus" aria-label="增加延伸">+</button></div><small>固定近側石柱，只延伸後段洗手台。</small></div><div class="actions"><button id="reset-one" disabled>還原此件</button><button id="reset-all" disabled>還原正式數據</button><button id="export" disabled>匯出設定</button><button id="copy" disabled>複製設定</button></div><p id="status" role="status">載入中</p><textarea id="json" hidden readonly aria-label="家具配置 JSON"></textarea><small>預設直接讀取正式遊戲美術。調整僅在此頁暫存，不改動正式遊戲與存檔。複製設定後貼回對話即可套用。</small></aside></main>
 <script>
 (async()=>{
 'use strict';
@@ -40,6 +40,7 @@ try{
 function currentWidth(id){const o=objects[id],v=state[id];return o.w+(v.depthExtension??0)-(o.defaults.depthExtension??0);}
 function transform(id){const o=objects[id],v=state[id],b=o.defaults,w=currentWidth(id),sx=v.scale*v.width/10000,sy=v.scale/100,cx=b.x+w/2,cy=b.y+o.h/2;return 'translate('+(v.x+w*sx/2)+' '+(v.y+o.h*sy/2)+') rotate('+v.angle+') scale('+sx+' '+sy+') translate('+(-cx)+' '+(-cy)+')';}
 function render(){
+ const towel=svg.querySelector('#bench-with-towel'),bare=svg.querySelector('#bench-no-towel');if(towel&&bare){towel.setAttribute('display',$('bench-towel').checked?'inline':'none');bare.setAttribute('display',$('bench-towel').checked?'none':'inline');}
  for(const [id,o] of Object.entries(objects)){if(o.defaults.depthExtension!==undefined){const p=Number(o.source.getAttribute('data-depth-pivot')),w=Number(o.source.getAttribute('data-base-width')),r=1+state[id].depthExtension/(w-p);o.source.querySelector('#washbasin-far-stretch').setAttribute('transform','matrix('+r+' 0 0 1 '+p*(1-r)+' 0)');}const t=transform(id);o.group.setAttribute('transform',t);o.group.style.display=hidden.has(id)?'none':'';if(o.glow){o.glow.setAttribute('transform',t);o.glow.style.display=hidden.has(id)?'none':'';}}
  const ordered=Object.keys(objects).sort((a,b)=>state[a].depth-state[b].depth||objects[a].index-objects[b].index);
  for(const id of ordered)svg.insertBefore(objects[id].group,outline);
@@ -60,10 +61,10 @@ function changeExtension(n){if(picker.value!=='washbasin'||!Number.isFinite(n))r
 $('extension').onchange=()=>changeExtension($('extension').valueAsNumber);$('extension-minus').onclick=()=>changeExtension(state.washbasin.depthExtension-1);$('extension-plus').onclick=()=>changeExtension(state.washbasin.depthExtension+1);
 function exportText(){return JSON.stringify({format:'dungeon-washroom-layout-v1',layoutRevision:14,source:'assets/interiors/washroom/art-trial-v1.svg',canvas:{width:1280,height:720},overrides:state},null,2);}
 function exportNow(){const j=$('json');j.hidden=false;j.value=exportText();return j.value;}
-picker.disabled=false;picker.value='cabinet';picker.onchange=refresh;$('show-outline').onchange=render;
+picker.disabled=false;picker.value='cabinet';picker.onchange=refresh;$('show-outline').onchange=render;$('bench-towel').onchange=render;
 $('visible').onchange=()=>{if($('visible').checked)hidden.delete(picker.value);else hidden.add(picker.value);render();};
 $('reset-one').onclick=()=>{state[picker.value]={...objects[picker.value].defaults};hidden.delete(picker.value);refresh();status.textContent='已還原此件正式數據。';};
-$('reset-all').onclick=()=>{for(const id of Object.keys(objects))state[id]={...objects[id].defaults};hidden.clear();$('show-outline').checked=false;refresh();status.textContent='已還原全部正式數據。';};
+$('reset-all').onclick=()=>{for(const id of Object.keys(objects))state[id]={...objects[id].defaults};hidden.clear();$('show-outline').checked=false;$('bench-towel').checked=true;refresh();status.textContent='已還原全部正式數據。';};
 $('export').onclick=()=>{exportNow();status.textContent='已匯出設定，可貼回對話。';};
 $('copy').onclick=async()=>{const text=exportNow();try{await navigator.clipboard.writeText(text);status.textContent='已複製設定。';}catch{$('json').focus();$('json').select();status.textContent='請長按文字手動複製。';}};
 for(const id of ['reset-one','reset-all','export','copy'])$(id).disabled=false;
