@@ -7433,7 +7433,7 @@ function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind
 let citySleepVisualOverride=null;
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=232'+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=233'+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -7802,20 +7802,49 @@ async function cityWashAtBasin(id,key){
 }
 async function cityWashInStall(id,key,stall=3,test=false){
  if(cityBusy||s.scene!=='rental-washroom'||id!=='wash-area'||key!=='wash-body')return;
- const actor=s;if(!Number.isInteger(stall)||stall<1||stall>3||(!test&&!cityCore.inspect(actor,id)?.actions.some(([k])=>k===key)))return;
- let effects=null,result=null,overlay=null,animated=false;
- cityUnlockAudio();cityLock(true);
+ const actor=s;if(!Number.isInteger(stall)||stall<1||stall>3)return;
+ if(!test&&!cityCore.inspect(actor,id)?.actions.some(([k])=>k===key)){cityActionDialogue(cityCore.washroomAccess(actor).notice);return;}
+ let effects=null,result=null,overlay=null,curtainOpened=false,waterStarted=false,stage='準備';
+ const visualErrors=[];
+ const valid=()=>actor===s&&actor.scene==='rental-washroom';
+ // Presentation failures must never skip an otherwise valid gameplay action.
+ const visual=async(label,fn)=>{try{return await fn();}catch(error){visualErrors.push(label);console.warn('Shower visual: '+label,error);return false;}};
+ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ const caption=text=>{if(!overlay){overlay=document.createElement('div');overlay.setAttribute('role','status');Object.assign(overlay.style,{position:'absolute',left:'50%',bottom:'8%',transform:'translateX(-50%)',zIndex:'11',padding:'6px 13px',border:'1px solid #a48b55',borderRadius:'5px',color:'#eadcc4',background:'#18251fee',pointerEvents:'none'});$('sceneStage').append(overlay);}overlay.textContent=text;};
+ cityLock(true);
  try{
   effects=cityFrame?.contentWindow?.DungeonWashroomEffectsV1;
-  effects?.prepareBath?.({sound:!!actor.sound,stall});
-  effects?.setBathSupplies?.(true);
-  try{animated=!!(await effects?.stallStep?.(true));if(animated)await effects.stallStep(false);}catch(error){console.warn('Stall presentation',error);}
-  if(actor!==s||actor.scene!=='rental-washroom')return;
-  if(animated){overlay=document.createElement('div');overlay.setAttribute('role','status');overlay.textContent='正在盥洗……';Object.assign(overlay.style,{position:'absolute',left:'50%',bottom:'8%',transform:'translateX(-50%)',zIndex:'11',padding:'6px 13px',border:'1px solid #a48b55',borderRadius:'5px',color:'#eadcc4',background:'#18251fee',pointerEvents:'none'});$('sceneStage').append(overlay);const runoffStarted=effects?.startBath?.();if(!runoffStarted)console.warn('Shower floor runoff unavailable',effects?.runoffStatus?.());await new Promise(resolve=>setTimeout(resolve,test?8000:5000));effects?.endBath?.();await cityWait(1900);}
-  if(actor!==s||actor.scene!=='rental-washroom')return;
-  result=test?{ok:!!animated,message:'第'+stall+'間流水測試完成。',reason:'隔間素材尚未載入。'}:cityCore.act(actor,id,key);if(result.ok){if(!test){save();syncCityScene();}if(animated){overlay?.remove();await effects.stallStep(true);await effects.stallStep(false);}}
- }catch(error){console.warn('Stall action',error);}
- finally{try{effects?.stop?.(true);effects?.setBathSupplies?.(false);effects?.resetStall?.();}catch{}overlay?.remove();cityLock(false);if(actor===s&&actor.scene==='rental-washroom'){render();cityActionDialogue(result?.ok?(test?result.message:result.message+' 目前清潔度：'+window.DungeonLifeActionsV1.snapshot(actor).cleanliness+'/100。'):result?.reason||'盥洗行動中斷。');}}
+  stage='拿取用品';caption('準備盥洗用品……');
+  await visual('解鎖音效',()=>cityUnlockAudio());
+  await visual('準備隔間',()=>effects?.prepareBath?.({sound:!!actor.sound,stall}));
+  await visual('取用物品',()=>effects?.setBathSupplies?.(true));
+  if(!valid())return;
+  stage='遮簾';
+  curtainOpened=!!(await visual('拉開遮簾',()=>effects?.stallStep?.(true)));
+  if(curtainOpened)await visual('關閉遮簾',()=>effects?.stallStep?.(false));
+  if(!valid())return;
+  stage='淋浴';caption('正在盥洗……');
+  waterStarted=!!(await visual('啟動淋浴',()=>effects?.startBath?.()));
+  if(!waterStarted)console.warn('Shower floor runoff unavailable',effects?.runoffStatus?.());
+  await pause(test?8000:5000);
+  await visual('關水',()=>effects?.endBath?.());
+  if(waterStarted)await cityWait(1900);
+  if(!valid())return;
+  stage='結算';
+  if(test)result={ok:waterStarted,message:'第'+stall+'間流水測試完成。',reason:'流水演出未能啟動，請重新載入場景。'+(visualErrors.length?'（'+visualErrors.join('、')+'）':'')};
+  else {
+   result=cityCore.act(actor,id,key);
+   if(result.ok){const saved=save();if(!saved)result.message+=' 存檔未成功，請確認儲存狀態。';await visual('更新用品畫面',()=>syncCityScene());}
+  }
+  if(result?.ok&&curtainOpened){caption('整理盥洗用品……');await visual('離開隔間',()=>effects?.stallStep?.(true));await visual('歸位遮簾',()=>effects?.stallStep?.(false));}
+ }catch(error){console.warn('Shower action: '+stage,error);if(!result)result={ok:false,reason:'盥洗未能完成（'+stage+'）。請重新載入後再試。'};}
+ finally{
+  await visual('停止流水',()=>effects?.stop?.(true));
+  await visual('歸還用品',()=>effects?.setBathSupplies?.(false));
+  await visual('重置遮簾',()=>effects?.resetStall?.());
+  overlay?.remove();cityLock(false);
+  if(valid()){render();cityActionDialogue(result?.ok?(test?result.message:result.message+' 目前清潔度：'+window.DungeonLifeActionsV1.snapshot(actor).cleanliness+'/100。'):result?.reason||'盥洗行動已取消。');}
+ }
 }
 function cityAction(id,key,entryConfirmed=false){
  if(cityBusy)return;
