@@ -4508,16 +4508,15 @@ html.stage-locked #app[data-city-native=true] #placeDrawerList .city-mirror-refl
 #app[data-city-native=true] #placeDrawerList .city-washroom-hours>div{display:flex;justify-content:space-between;gap:7px;padding:3px 0;font-variant-numeric:tabular-nums}
 #app[data-city-native=true] #placeDrawerList .city-washroom-hours small{display:block;color:#bfcbb8;padding-top:4px}
 </style>
-<style id="city-mirror-integrated-v3">
-/* One wooden looking-glass, with the original live paper doll inside.
+<style id="city-mirror-original-art-v4">
+/* Use the original carved mirror asset as the glass and frame.
    Only the mirror dossier changes; no character sprite or scene art edits. */
 #app[data-city-native=true] #placeDrawerList .city-object-panel[data-object-id="mirror"]{gap:6px;padding:3px 1px 5px}
 #app[data-city-native=true] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-mirror-panel{grid-template-columns:116px minmax(0,1fr);gap:13px;align-items:center;padding:0 2px}
-#app[data-city-native=true] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-mirror-reflection{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:0;width:116px;height:165px;padding:13px 10px 9px;border:7px solid #73502d;border-radius:49% 49% 5px 5px / 19% 19% 5px 5px;background:linear-gradient(145deg,#adbbb1 0%,#66867e 35%,#365650 65%,#78948a 100%);box-shadow:0 0 0 1px #342218,inset 0 0 0 1px #d3b27b,inset 0 0 0 3px #4e3927,inset 0 4px 9px #102c2c66,0 3px 6px #041b18a0}
-#app[data-city-native=true] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-mirror-reflection::before{content:"";position:absolute;z-index:0;inset:4px;border-radius:inherit;background:linear-gradient(135deg,transparent 15%,#e2eee52b 16%,#e2eee52b 23%,transparent 24%,transparent 32%,#e2eee512 33%,#e2eee512 36%,transparent 37%);pointer-events:none}
-#app[data-city-native=true] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-mirror-reflection::after{content:"";position:absolute;top:-8px;left:50%;width:22px;height:11px;transform:translateX(-50%);background:linear-gradient(#b28954,#775032);border:1px solid #4e3421;border-radius:50% 50% 15% 15%;box-shadow:inset 0 1px #e1be87;pointer-events:none}
-html.stage-locked #app[data-city-native=true] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-mirror-reflection .equip-guide{position:relative;z-index:1;flex:1;height:100%;max-height:128px;min-height:0;padding:0;border:0;background:transparent;overflow:visible}
-html.stage-locked #app[data-city-native=true] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-mirror-reflection .paperdoll-stage{height:100%;max-height:128px;transform:none}
+#app[data-city-native=true] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-mirror-reflection{position:relative;isolation:isolate;display:block;box-sizing:border-box;min-width:0;width:100px;height:168px;margin:0 auto;padding:0;border:0;border-radius:0;background:url("./assets/interiors/furniture/mirror-wall-fit-v2.svg") center / 100% 100% no-repeat;box-shadow:none;overflow:hidden;filter:drop-shadow(0 2px 3px #041b18a0)}
+#app[data-city-native=true] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-mirror-reflection::before,#app[data-city-native=true] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-mirror-reflection::after{content:none}
+html.stage-locked #app[data-city-native=true] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-mirror-reflection .equip-guide{position:absolute;z-index:1;left:18%;top:15%;width:59%;height:73%;max-height:none;min-height:0;padding:0;border:0;background:transparent;overflow:hidden}
+html.stage-locked #app[data-city-native=true] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-mirror-reflection .paperdoll-stage{height:92%;max-height:112px;transform:none}
 #app[data-city-native=true] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-mirror-details strong{font-size:18px}
 #app[data-city-native=true] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-mirror-details p{margin:3px 0 8px;font-size:15px;color:#c6d1be}
 #app[data-city-native=true] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-mirror-stats{gap:5px}
