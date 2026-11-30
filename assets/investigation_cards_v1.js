@@ -91,6 +91,7 @@ function appendInvestigationCards(parent,items,append){
   else art=sceneObjectThumbnail(item.node);
   if(!art)art=investigationSceneCrop(item.node);
   if(item.status==='已拿走')button.classList.add('scene-object-taken');
+  if(item.liveObjectId&&art.tagName==='IMG')art.dataset.cityLiveObject=item.liveObjectId;
   thumb.appendChild(art);button.appendChild(thumb);
   const title=document.createElement('span');title.className='scene-object-name';title.textContent=name;
   const status=document.createElement('span');status.className='scene-object-status';status.textContent=item.status;
