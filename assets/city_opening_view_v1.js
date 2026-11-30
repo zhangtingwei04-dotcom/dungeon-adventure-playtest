@@ -1475,7 +1475,43 @@
       for(const item of items)for(const image of item.querySelectorAll('img,canvas'))draw(image);
       draw(get('roomLighting'));return mark();
     }
-    window.DungeonCitySceneRendererV1=Object.freeze({update(state,observe=false,options={}){
+    // Object previews are derived from the actual current scene, not the original sprite catalog.
+    const objectPreviewSource=document.createElement('canvas');objectPreviewSource.width=960;objectPreviewSource.height=540;
+    const objectPreviewCache=new Map();let objectPreviewKey='',objectPreviewAt=0;
+    const washroomCrop={ 'washroom-cabinet':[223,270,192,246],washbasin:[32,355,252,260],'washroom-mirror':[39,151,201,254],'wash-area':[838,33,412,542] };
+    const washroomLegacyCrop={'washroom-cabinet':[110,180,174,205],washbasin:[320,237,212,211],'washroom-mirror':[340,100,170,152],'wash-area':[590,228,238,225]};
+    function objectThumbnail(id){
+      const scene=get('scene'),bounds=scene.getBoundingClientRect();
+      if(!bounds.width||!bounds.height)return null;
+      const key=game.scene+':'+visualRevision,now=performance.now();
+      if(key!==objectPreviewKey||now-objectPreviewAt>=1000){
+        if(!thumbnail(objectPreviewSource))return null;
+        objectPreviewKey=key;objectPreviewAt=now;objectPreviewCache.clear();
+      }
+      if(objectPreviewCache.has(id))return objectPreviewCache.get(id);
+      let rect=null;
+      if(game.scene==='rental-washroom'){
+        const legacy=!get('washroom').src.includes('art-trial-v1.svg'),box=(legacy?washroomLegacyCrop:washroomCrop)[id];
+        if(box){const [x,y,w,h]=box;const unit=legacy?960:1280;rect=[x/unit*960,y/(unit*9/16)*540,w/unit*960,h/(unit*9/16)*540];}
+      }else{
+        let node=null;
+        if(game.scene==='rental-room'){
+          const aliases={'desk-drawers':'desk','desk-notice':'desk','wardrobe-items':'wardrobe'};
+          const key=aliases[id]||id;
+          node=city.isBagId(id)?bedsideBag:id==='desk-lamp'?get('room').querySelector('.desk-lamp-hit'):furniture.get(key);
+        }else if(game.scene==='rental-corridor'){
+          const group=get('corridor').querySelector('[data-hall-view="'+get('corridor').dataset.facing+'"]');
+          node=group&&Array.from(group.querySelectorAll('[data-door-id]')).find(v=>v.dataset.doorId===id);
+        }
+        if(node){const r=node.getBoundingClientRect();if(r.width&&r.height)rect=[(r.left-bounds.left)/bounds.width*960,(r.top-bounds.top)/bounds.height*540,r.width/bounds.width*960,r.height/bounds.height*540];}
+      }
+      if(!rect)return null;
+      let [x,y,w,h]=rect;const pad=4;x=Math.max(0,x-pad);y=Math.max(0,y-pad);w=Math.min(960-x,w+pad*2);h=Math.min(540-y,h+pad*2);if(w<1||h<1)return null;
+      const cv=document.createElement('canvas');const scale=Math.min(1,240/Math.max(w,h));cv.width=Math.max(1,Math.round(w*scale));cv.height=Math.max(1,Math.round(h*scale));
+      cv.getContext('2d').drawImage(objectPreviewSource,x,y,w,h,0,0,cv.width,cv.height);
+      try{const src=cv.toDataURL('image/png');objectPreviewCache.set(id,src);return src;}catch{return null;}
+    }
+    window.DungeonCitySceneRendererV1=Object.freeze({objectThumbnail,update(state,observe=false,options={}){
       const next=window.DungeonCityTransitionsV1.visualState(state,observe,options),key=JSON.stringify(next);
       if(key===lastVisualKey)return false;
       const previous = lastRoomState;
