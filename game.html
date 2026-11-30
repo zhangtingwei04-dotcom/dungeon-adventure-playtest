@@ -4476,7 +4476,39 @@ html.stage-locked #app[data-city-native=true] #placeActionPanel #placePrimaryAct
 .city-sleep-gear-caption{position:absolute;z-index:145;bottom:7%;left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:4px;border:1px solid #b19b6c;background:#11251ee8;color:#eadbb7;font-size:clamp(13px,1.7vw,17px);white-space:nowrap;pointer-events:none}
 .city-sleep-caption strong{font-size:clamp(16px,2.2vw,22px);letter-spacing:.08em;font-weight:500}
 .city-sleep-caption span{font-size:clamp(13px,1.65vw,17px);font-variant-numeric:tabular-nums;color:#c6b28a}
-</style></head>
+</style><style id="city-object-dossier-v2">
+/* Scoped to the three selected dossiers. Preserve the main stage and action dock. */
+#app[data-city-native=true] #placeDrawerList .city-object-panel:is([data-object-id="door"],[data-object-id="mirror"],[data-object-id="washroom"]){gap:5px;padding:0 1px 5px}
+#app[data-city-native=true] #placeDrawerList .city-object-panel:is([data-object-id="door"],[data-object-id="mirror"],[data-object-id="washroom"]) .city-object-card-head{align-items:flex-start;gap:9px;padding:0 0 5px}
+#app[data-city-native=true] #placeDrawerList .city-object-panel:is([data-object-id="door"],[data-object-id="mirror"],[data-object-id="washroom"]) .city-object-art{width:64px;height:65px;flex:0 0 64px;padding:2px}
+#app[data-city-native=true] #placeDrawerList .city-object-panel:is([data-object-id="door"],[data-object-id="mirror"],[data-object-id="washroom"]) .city-object-card-name{font-size:18px!important;line-height:1.2}
+#app[data-city-native=true] #placeDrawerList .city-object-panel:is([data-object-id="door"],[data-object-id="mirror"],[data-object-id="washroom"]) .city-object-description{font-size:15px!important;line-height:1.3!important}
+#app[data-city-native=true] #placeDrawerList .city-object-panel:is([data-object-id="door"],[data-object-id="mirror"],[data-object-id="washroom"]) .city-object-state{font-size:14px!important;line-height:1.25}
+#app[data-city-native=true] #placeDrawerList .city-object-panel:is([data-object-id="door"],[data-object-id="mirror"],[data-object-id="washroom"]) button.city-action-return{min-height:34px!important}
+#app[data-city-native=true] #placeDrawerList .city-object-panel[data-object-id="door"] .city-object-actions-heading,#app[data-city-native=true] #placeDrawerList .city-object-panel[data-object-id="washroom"] .city-object-actions-heading{display:none}
+#app[data-city-native=true] #placeDrawerList .city-object-panel:is([data-object-id="door"],[data-object-id="washroom"]) .city-object-actions{gap:4px}
+#app[data-city-native=true] #placeDrawerList .city-object-panel:is([data-object-id="door"],[data-object-id="washroom"]) .city-object-actions button.city-action-row{min-height:43px!important}
+#app[data-city-native=true] #placeDrawerList .city-mirror-panel{grid-template-columns:104px minmax(0,1fr);gap:10px;align-items:center;padding:0}
+#app[data-city-native=true] #placeDrawerList .city-mirror-reflection{padding:7px 3px 9px}
+html.stage-locked #app[data-city-native=true] #placeDrawerList .city-mirror-reflection .equip-guide{height:112px;min-height:0;padding:0;overflow:visible}
+html.stage-locked #app[data-city-native=true] #placeDrawerList .city-mirror-reflection .paperdoll-stage{height:100%;max-height:112px;transform:none}
+#app[data-city-native=true] #placeDrawerList .city-mirror-details{font-size:14px;line-height:1.3}
+#app[data-city-native=true] #placeDrawerList .city-mirror-details strong{font-size:16px}
+#app[data-city-native=true] #placeDrawerList .city-mirror-details p{margin:2px 0 4px;font-size:14px}
+#app[data-city-native=true] #placeDrawerList .city-mirror-stats{display:grid;gap:3px}
+#app[data-city-native=true] #placeDrawerList .city-mirror-stats>div{display:flex;justify-content:space-between;gap:6px;color:#dce5d4;font-size:14px}
+#app[data-city-native=true] #placeDrawerList .city-mirror-stats b{font-variant-numeric:tabular-nums;font-weight:600;color:#f1dfba}
+#app[data-city-native=true] #placeDrawerList .city-washroom-stock{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#app[data-city-native=true] #placeDrawerList .city-washroom-stock>div{display:grid;gap:2px;padding:4px 5px;border:1px solid #a48c5e65;border-radius:5px;background:#132f28;text-align:center;font-size:13px;color:#c7d5c3}
+#app[data-city-native=true] #placeDrawerList .city-washroom-stock b{font-size:15px;color:#dce9c5;font-weight:600}
+#app[data-city-native=true] #placeDrawerList .city-washroom-stock [data-available="false"] b{color:#f1c18a}
+#app[data-city-native=true] #placeDrawerList .city-washroom-next{font-size:14px;color:#efdbad}
+#app[data-city-native=true] #placeDrawerList .city-washroom-hours{border-top:1px solid #a48c5e65;padding:5px 2px;font-size:14px;color:#dce3d0}
+#app[data-city-native=true] #placeDrawerList .city-washroom-hours summary{color:#e9d4a7;cursor:pointer;padding:3px 0;touch-action:manipulation}
+#app[data-city-native=true] #placeDrawerList .city-washroom-hours>div{display:flex;justify-content:space-between;gap:7px;padding:3px 0;font-variant-numeric:tabular-nums}
+#app[data-city-native=true] #placeDrawerList .city-washroom-hours small{display:block;color:#bfcbb8;padding-top:4px}
+</style>
+</head>
 <body>
 <div id="app"><div id="worldFrame" aria-hidden="true">
  <svg class="worldFrameArt" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" preserveAspectRatio="none">
@@ -7987,6 +8019,7 @@ function renderWreckInvestigation(list,actions,targets,append){
 // Read-only presentation of real scene object state; never advances world time.
 function cityObjectCardData(actor,id,view){
  const art=window.DungeonInteriorFurnitureV1,icons=window.DungeonInteriorInvestigationIconsV1;
+ if(actor.scene==='rental-corridor'&&id==='washroom'){const access=cityCore.washroomAccess(actor,1);return {name:'公共盥洗間',status:access.currentText,description:access.reason,image:icons[id]||icons.door,washroom:access};}
  if(actor.scene!=='rental-room'){return {name:cityInvest.objects(cityCore,actor.scene).find(o=>o.id===id)?.name||(id==='report-notice'?'報到須知':'物件資訊'),description:view.text,image:icons[id]||(actor.scene==='rental-corridor'&&id!=='stairs'?icons.door:null)};}
  const open=cityCore.isOpen(actor,id),bag=cityCore.bagById(actor,id),bedside=cityCore.bedBag(actor);
  if(bag){const cap=cityCore.containerSpace(actor,id);return {name:bag.label,status:'袋內 '+cap.used+'/'+cap.limit+' 格',description:bag.location==='sleep'?'睡前暫放於床邊。':'目前放在床邊。',image:'assets/interiors/furniture/travel-bag-v1.svg?v=2-original'};}
@@ -8007,7 +8040,7 @@ function cityObjectCardData(actor,id,view){
   desk:{name:'木製書桌',status:cityCore.seatedAtDesk(actor)?'坐在書桌前':({desk:'通知在桌上',carried:'通知已攜帶',delivered:'通知已交付'})[actor.reportV1.notice],description:view.text,image:art.desk},
   bed:{name:'木製單人床',status:bedside?bedside.label+' '+cityCore.containerSpace(actor,bedside.id).used+'/'+bedside.capacity+' 格':'床邊無旅行袋',description:view.text+(cityCore.hasSleepPending(actor)?'\n有 '+(cityCore.sleepPending(actor).length+cityCore.sleepBagsPending(actor).length)+' 件睡前裝備尚未取回。':''),image:art.bed},
   'travel-bag':{name:'旅行袋',status:'袋內 '+cityCore.containerSpace(actor,'travel-bag').used+'/'+cityCore.containerSpace(actor,'travel-bag').limit+' 格',description:actor.items.includes('旅行袋')?'目前隨身攜帶。':'目前放在床邊。',image:'assets/interiors/furniture/travel-bag-v1.svg?v=2-original'},
-  mirror:{name:'立式鏡子',status:'',description:view.text,image:icons.mirror},
+  mirror:{name:'立式鏡子',status:'',description:'查看目前的衣著與身體狀態。',image:icons.mirror},
   'wardrobe-items':{name:'衣物管理',status:cityCore.wardrobeContents(actor).length+' 件存於衣櫃',description:view.text,image:art['wardrobe-open']}
  };
  if(id.startsWith('wardrobe-item:')){
@@ -8026,8 +8059,8 @@ function renderCityMirrorReflection(list){
  const summary=document.createElement('div');summary.className='city-mirror-details';
  const title=document.createElement('strong');title.textContent='鏡中身影';summary.append(title);
  const clothing=document.createElement('p');clothing.textContent=cityCore.wornNames(actor).join('、')||'室內衣著';summary.append(clothing);
- const condition=document.createElement('p');condition.textContent='活力 '+life.vitality+'/100 · 清潔 '+life.cleanliness+'/100';summary.append(condition);
- const hp=document.createElement('p');hp.textContent='生命 '+actor.hp+'/'+actor.maxHp;summary.append(hp);
+ const stats=document.createElement('div');stats.className='city-mirror-stats';
+ for(const [label,value] of [['活力',life.vitality+'/100'],['清潔',life.cleanliness+'/100'],['生命',actor.hp+'/'+actor.maxHp]]){const row=document.createElement('div'),name=document.createElement('span'),number=document.createElement('b');name.textContent=label;number.textContent=value;row.append(name,number);stats.append(row);}summary.append(stats);
  if(['academy_uniform','academy_trousers','academy_boots'].some(id=>Object.values(actor.equipmentV1).includes(id))){const note=document.createElement('small');note.textContent='軍校制服專用外觀素材尚未完成；衣著名稱以實際裝備為準。';summary.append(note);}
  panel.append(frame,summary);list.append(panel);
  // Canvases need a connected stage; render only while this mirror remains open.
@@ -8039,7 +8072,7 @@ function renderCityObjectPanel(out){
  if(!view||(cityCore.isBagId(id)&&!['bed','sleep'].includes(cityCore.bagById(s,id)?.location))){sceneActionView=null;return;}
  const name=(s.scene!=='rental-room'?cityInvest.objects(cityCore,s.scene):cityCore.objects).find(o=>o.id===id)?.name||(cityCore.isBagId(id)?cityCore.bagById(s,id)?.label:id==='bag-place-select'?'選擇旅行袋':id==='wardrobe-items'?'衣物管理':id==='report-notice'?'報到通知':id==='desk-drawers'?'抽屜':id==='desk-notice'?'校方通知':id==='desk-journal'?'個人日記':id==='journal-write'?'撰寫日記':id==='journal-read'?'閱讀日記':cityCore.wardrobeItems.find(i=>'wardrobe-item:'+i.id===id)?.name)||'物件資訊';
  $('sidePanelTitle').textContent=name;$('placeDrawerSummary').textContent='物件互動';$('placeDrawerPanel').setAttribute('aria-label',name);
- const list=document.createElement('section');list.className='city-object-panel scene-action-list';
+ const list=document.createElement('section');list.className='city-object-panel scene-action-list';list.dataset.objectId=id;
  const card=cityObjectCardData(s,id,view),head=document.createElement('div');head.className='city-object-card-head';
  const currentImage=cityLiveObjectImage(id,card.image);
  if(currentImage||(!id.startsWith('wardrobe-item:')&&!['desk-journal','journal-write','journal-read','bag-place-select'].includes(id))){
@@ -8068,6 +8101,13 @@ function renderCityObjectPanel(out){
  if(metaRow.childElementCount)info.append(metaRow);
  if(card.description){const description=document.createElement('p');description.className='city-object-description';description.textContent=card.description;info.append(description);}
  head.append(info);list.append(head);
+ if(card.washroom){
+  const access=card.washroom,stock=access.stock,block=document.createElement('div');block.className='city-washroom-stock';
+  const items=[['毛巾',stock.towel+' 條',stock.towel>0],['清潔瓶',stock.bottle?'有':'缺少',!!stock.bottle],['肥皂',stock.soap?'有':'缺少',!!stock.soap]];
+  for(const [label,value,ok] of items){const cell=document.createElement('div');cell.dataset.available=String(ok);const name=document.createElement('span'),state=document.createElement('b');name.textContent=label;state.textContent=value;cell.append(name,state);block.append(cell);}
+  list.append(block);
+  if(!access.timeAllowed){const next=document.createElement('div');next.className='city-washroom-next';next.textContent='下次開放：'+access.nextText;list.append(next);}
+ }
  if(id==='mirror')renderCityMirrorReflection(list);
  if(selected.feedback&&selected.feedback!==view.text){const feedback=document.createElement('p');feedback.className='city-object-feedback';feedback.textContent=selected.feedback;feedback.setAttribute('role','status');list.append(feedback);}
  const section=document.createElement('div');section.className='city-object-actions';
@@ -8091,7 +8131,15 @@ function renderCityObjectPanel(out){
  if(cityObserving&&id==='window')exit={label:'離開窗前',action:()=>{cityObserving=false;cityObject('window');}};
  if(!exit)exit=cityCore.isDrawer(id)?{label:'返回抽屜',action:()=>cityObject('desk-drawers')}:['journal-write','journal-read'].includes(id)?{label:'返回日記',action:()=>cityObject('desk-journal')}:['desk-drawers','desk-notice','desk-journal'].includes(id)?{label:'返回書桌',action:()=>cityObject('desk')}:{label:'返回',action:cityClearSelection};
  if(!cityCore.isBagId(id)&&section.childElementCount===1)section.remove();
- add(exit.label,exit.action,'back');out.append(list);
+ add(exit.label,exit.action,'back');
+ if(card.washroom){
+  const details=document.createElement('details');details.className='city-washroom-hours';
+  const summary=document.createElement('summary');summary.textContent='開放時段與用品補充';details.append(summary);
+  const clock=n=>String(Math.floor((n%1440)/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+  for(const slot of cityCore.washroomHours){const row=document.createElement('div'),time=document.createElement('span'),label=document.createElement('span');time.textContent=clock(slot.start)+'–'+clock(slot.end);label.textContent=slot.label;row.append(time,label);details.append(row);}
+  const refill=document.createElement('small');refill.textContent='公共用品每日 05:00 補充。';details.append(refill);list.append(details);
+ }
+ out.append(list);
 }
 function renderSceneActionView(out){
  const title='調查／其他行動';
@@ -8144,7 +8192,9 @@ function renderPlaceDrawer(){
  const combat=!!s.flags.inBattle;
  $('placeDrawer').dataset.combat=String(combat);
  const shownTab=combat?'combat':sceneActionView?'investigation':activeSideTab;
- const sameContext=out.dataset.renderedTab===shownTab&&out.dataset.renderedScene===s.scene;
+ const shownObject=cityObjectSelection()?.objectId||'';
+ const sameContext=out.dataset.renderedTab===shownTab&&out.dataset.renderedScene===s.scene&&(out.dataset.renderedObject||'')===shownObject;
+ out.dataset.renderedObject=shownObject;
  const priorScroll=sameContext?out.scrollTop:0;
  const previewId=s.scene;
  const retainedPreview=out.querySelector('.side-scene-preview');
