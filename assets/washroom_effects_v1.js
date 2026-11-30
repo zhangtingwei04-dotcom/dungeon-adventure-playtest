@@ -10,9 +10,15 @@
  const floorCanvas=doc.createElement('canvas');floorCanvas.width=1280;floorCanvas.height=720;floorCanvas.hidden=true;floorCanvas.setAttribute('aria-hidden','true');Object.assign(floorCanvas.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'3'});art.after(floorCanvas);
  const reduced=()=>root.matchMedia('(prefers-reduced-motion: reduce)').matches;
  const visible=()=>scene.dataset.scene==='rental-washroom'&&!doc.hidden;
+ const stalls=[
+  {x:848,y:177,w:64,h:290,rail:37,paths:[[878,466,830,485,698,530,32],[895,470,853,512,730,553,25],[859,465,811,480,682,519,19],[880,470,879,511,966,548,18]]},
+  {x:942,y:123,w:90,h:383,rail:46,paths:[[976,505,976,530,995,554,40],[1004,508,1039,541,1010,555,30],[951,502,889,532,750,568,24],[984,511,920,566,806,610,24]]},
+  {x:1073,y:44,w:165,h:519,rail:62,paths:[[1188,573,1120,607,996,555,49],[1152,562,1083,583,996,555,39],[1224,580,1148,624,1008,556,33],[1100,549,1060,552,995,554,23],[1202,584,1090,654,872,654,32]]}
+ ];
+ let selectedStall=2;
  const floorRunoff=root.DungeonWaterFlowV1.createRunoff?.({canvas:floorCanvas,reducedMotion:reduced,
-  polygon:[[955,535],[1048,546],[1073,565],[1238,565],[1254,590],[1280,608],[1280,720],[960,720],[797,596],[905,540]],
-  paths:[[1188,573,1120,607,996,555,20],[1152,568,1083,591,996,555,13],[1224,580,1148,624,998,556,15]]});
+  polygon:[[622,478],[800,477],[846,469],[921,492],[941,501],[1048,530],[1073,542],[1251,585],[1280,608],[1280,720],[951,720],[622,478]],
+  paths:stalls[2].paths});
  function setup(){const next=art.getAttribute('src').includes('art-trial-v1.svg')?'trial':'prototype';if(water&&mode===next)return;
   water?.destroy();mode=next;
   const s=5/6;
@@ -36,8 +42,8 @@
  }
 
  // Bath audio is independent of basin visuals; unlock during the original tap.
- function prepareBath({sound=true}={}){stop(true);if(!visible())return false;bathArmed=true;audio?.setProfile?.('bath');audio?.setEnabled(sound);if(sound)void audio?.unlock();return true;}
- function startBath(){if(!bathArmed||!visible())return false;if(art.src.includes('art-trial-v1.svg'))floorRunoff?.start();audio?.click(true);audio?.setCount(1);return true;}
+ function prepareBath({sound=true,stall=3}={}){stop(true);if(!visible()||!Number.isInteger(stall)||stall<1||stall>3)return false;resetStall();selectedStall=stall-1;bathArmed=true;audio?.setProfile?.('bath');audio?.setEnabled(sound);if(sound)void audio?.unlock();return true;}
+ function startBath(){if(!bathArmed||!visible())return false;if(art.src.includes('art-trial-v1.svg'))floorRunoff?.start(stalls[selectedStall].paths);audio?.click(true);audio?.setCount(1);return true;}
  function endBath(){if(!bathArmed)return;bathArmed=false;floorRunoff?.stop();audio?.click(false);audio?.setCount(0);}
 
  // The original artwork depicts closed stalls. Temporarily reveal the nearest stall
@@ -48,43 +54,43 @@
  let stallLayer=null,stallRect=null,stallSource='',stallLoad=null,stallAnimation=null,stallResolve=null,stallEpoch=0;
  function svgNode(name,attrs,parent){const n=doc.createElementNS(ns,name);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(parent)parent.append(n);return n;}
  function prepareStall(){
-  const src=art.src;if(!src.includes('art-trial-v1.svg'))return Promise.resolve(false);
-  if(stallSource===src&&stallLoad)return stallLoad;
-  stallLayer?.remove();stallLayer=null;stallRect=null;stallSource=src;
+  const src=art.src,index=selectedStall,cfg=stalls[index],key=src+'#stall'+index;if(!src.includes('art-trial-v1.svg'))return Promise.resolve(false);
+  if(stallSource===key&&stallLoad)return stallLoad;
+  stallLayer?.remove();stallLayer=null;stallRect=null;stallSource=key;
   stallLoad=root.fetch(src,{credentials:'same-origin'}).then(async response=>{
    if(!response.ok)throw Error('Curtain artwork unavailable');
    const parsed=new DOMParser().parseFromString(await response.text(),'image/svg+xml');
    const read=id=>{const n=parsed.getElementById(id),href=n?.getAttributeNS(xl,'href')||n?.getAttribute('href');if(!href?.startsWith('data:image/webp;base64,'))throw Error('Curtain source missing');return href;};
-   const base=read('base'),cloth=read('curtain-3');
+   const base=read('base'),cloth=read('curtain-'+(index+1));
    const preload=src=>new Promise((resolve,reject)=>{const im=new Image();im.onload=resolve;im.onerror=reject;im.src=src;});
    await Promise.all([preload(base),preload(cloth)]);
-   if(stallSource!==src||art.src!==src)return false;
-   const svg=svgNode('svg',{viewBox:'1073 44 165 519',preserveAspectRatio:'none','aria-hidden':'true'},null);
-   Object.assign(svg.style,{position:'absolute',left:'83.828125%',top:'6.111111%',width:'12.890625%',height:'72.083333%',pointerEvents:'none',zIndex:'2',display:'none',overflow:'hidden'});
+   if(stallSource!==key||art.src!==src||selectedStall!==index)return false;
+   const svg=svgNode('svg',{viewBox:[cfg.x,cfg.y,cfg.w,cfg.h].join(' '),preserveAspectRatio:'none','aria-hidden':'true'},null);
+   Object.assign(svg.style,{position:'absolute',left:cfg.x/1280*100+'%',top:cfg.y/720*100+'%',width:cfg.w/1280*100+'%',height:cfg.h/720*100+'%',pointerEvents:'none',zIndex:'2',display:'none',overflow:'hidden'});
    const defs=svgNode('defs',{},svg),rail=svgNode('clipPath',{id:'washroom-stall-rail-v1'},defs),fabric=svgNode('clipPath',{id:'washroom-stall-fabric-v1'},defs);
-   svgNode('path',{d:'M1073 44H1238V61L1073 132Z'},rail);
-   stallRect=svgNode('rect',{x:1073,y:44,width:165,height:519},fabric);
+   svgNode('path',{d:'M'+cfg.x+' '+cfg.y+'H'+(cfg.x+cfg.w)+'V'+(cfg.y+Math.max(8,cfg.w*.1))+'L'+cfg.x+' '+(cfg.y+cfg.rail+Math.max(8,cfg.w*.1))+'Z'},rail);
+   stallRect=svgNode('rect',{x:cfg.x,y:cfg.y,width:cfg.w,height:cfg.h},fabric);
    function put(href,x,y,w,h,clip){const n=svgNode('image',{x,y,width:w,height:h,preserveAspectRatio:'none'},svg);n.setAttributeNS(xl,'xlink:href',href);if(clip)n.setAttribute('clip-path','url(#'+clip+')');}
-   put(base,0,0,1280,720);put(cloth,1073,44,165,519,'washroom-stall-fabric-v1');put(cloth,1073,44,165,519,'washroom-stall-rail-v1');
+   put(base,0,0,1280,720);put(cloth,cfg.x,cfg.y,cfg.w,cfg.h,'washroom-stall-fabric-v1');put(cloth,cfg.x,cfg.y,cfg.w,cfg.h,'washroom-stall-rail-v1');
    art.after(svg);stallLayer=svg;return true;
   }).catch(()=>false);return stallLoad;
  }
  function resetStall(){stallEpoch++;curtainAudio?.stopStallCurtain();if(stallResolve){stallResolve(false);stallResolve=null;}if(stallAnimation!==null){root.cancelAnimationFrame(stallAnimation);stallAnimation=null;}if(stallLayer)stallLayer.style.display='none';}
  function slideStall(open){
   if(!visible()||!stallLayer||!stallRect)return Promise.resolve(false);
-  const own=stallEpoch,from=Number(stallRect.getAttribute('x')),to=open?1205:1073,duration=reduced()?0:(open?1000:1100);
+  const cfg=stalls[selectedStall],own=stallEpoch,from=Number(stallRect.getAttribute('x')),to=open?cfg.x+cfg.w*.8:cfg.x,duration=reduced()?0:(open?1000:1100);
   stallLayer.style.display='block';
   if(duration&&stallSoundEnabled&&Math.abs(to-from)>1)void curtainAudio?.playStallCurtain(open);
   return new Promise(resolve=>{stallResolve=resolve;const begin=root.performance.now();function frame(now){
    if(own!==stallEpoch||!visible()){curtainAudio?.stopStallCurtain();stallAnimation=null;stallResolve=null;resolve(false);return;}
    const t=duration?Math.min(1,(now-begin)/duration):1,e=t*t*(3-2*t),x=from+(to-from)*e;
-   stallRect.setAttribute('x',String(x));stallRect.setAttribute('width',String(1238-x));
+   stallRect.setAttribute('x',String(x));stallRect.setAttribute('width',String(cfg.x+cfg.w-x));
    if(t<1){stallAnimation=root.requestAnimationFrame(frame);}else{stallAnimation=null;stallResolve=null;resolve(true);}
   }frame(begin);});
  }
  async function stallStep(open){
   const own=stallEpoch;if(!visible()||!await prepareStall()||own!==stallEpoch||!visible())return false;
-  if(stallLayer.style.display==='none'){stallRect.setAttribute('x','1073');stallRect.setAttribute('width','165');}
+  if(stallLayer.style.display==='none'){const cfg=stalls[selectedStall];stallRect.setAttribute('x',String(cfg.x));stallRect.setAttribute('width',String(cfg.w));}
   return slideStall(open);
  }
  art.addEventListener('load',()=>{resetStall();if(visible())void prepareStall();});
