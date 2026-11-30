@@ -18,7 +18,9 @@
   if(minute>=1020&&minute<1380)return {kind:'bath',chance:.78,min:11,max:18};
   return {kind:'bath',chance:.22,min:7,max:14};
  }});
- function washroomState(seed,minute,actual={}){
+ function washroomState(seed,minute,actual={},preview='natural'){
+  const presets={empty:[0,0,false,false,0],wash:[1,0,false,false,.30],bath:[0,1,true,true,.65],departed:[0,0,false,false,.75],dry:[0,0,false,false,0]};
+  if(Object.hasOwn(presets,preview)){const [entry,bath,bag,towel,wet]=presets[preview];return {entry,bath,bag,towel,wet,style:0,simulated:true,preview};}
   const trace=sample(washroom,seed,minute),active=trace.active,elapsed=active?minute-active.from:0;
   const real=Number.isSafeInteger(actual.entry)||Number.isSafeInteger(actual.bath);
   const count=n=>Number.isSafeInteger(n)&&n>0?n:0;
