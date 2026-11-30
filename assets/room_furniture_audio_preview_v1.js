@@ -33,6 +33,31 @@
     return { samples, rate };
   }
 
+  // Original synthesis: folded cloth friction plus subtle curtain-ring chatter.
+  // Keep duration in sync with the washroom presentation adapter.
+  function stallCurtainSamples(open) {
+    const rate=24000,duration=open?1:1.1,samples=new Float32Array(Math.round(rate*duration));
+    let seed=open?73193:91631,low=0,mid=0;
+    const rings=open?[.10,.27,.44,.60,.77]:[.12,.30,.48,.66,.84];
+    for(let i=0;i<samples.length;i++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const noise=seed/2147483648-1;
+      low+=.045*(noise-low);mid+=.25*(noise-mid);
+      const t=i/rate,u=t/duration,env=Math.sin(Math.PI*u)**1.2;
+      const fold=.76+.20*Math.sin(2*Math.PI*(3.2*u+1.4*u*u));
+      let ring=0;
+      for(let j=0;j<rings.length;j++){
+        const age=t-rings[j]*duration;
+        if(age>=0&&age<.095){
+          const attack=Math.min(1,age/.004),decay=Math.exp(-age*49);
+          ring+=attack*decay*(.012*Math.sin(2*Math.PI*(1030+j*87)*age)+.008*Math.sin(2*Math.PI*(1580+j*61)*age)+.021*(noise-mid));
+        }
+      }
+      samples[i]=(.53*(mid-low)+.13*low)*env*fold+ring*env;
+    }
+    return {samples,rate};
+  }
+
   function getBuffer(id) {
     if (!buffers.has(id)) {
       const filename = files[id];
@@ -44,6 +69,8 @@
         .then(bytes => context.decodeAudioData(bytes)) : Promise.resolve().then(() => {
         const clip = id.startsWith('movement-')
           ? root.DungeonMovementAudioV1.synth(id.slice(9))
+          : id.startsWith('stall-curtain-')
+          ? stallCurtainSamples(id==='stall-curtain-open')
           : id.startsWith('curtain-')
           ? curtainSamples(id === 'curtain-short') : root.DungeonFurnitureSoundsV4.synth(id + '-v4');
         const buffer = context.createBuffer(1, clip.samples.length, clip.rate);
@@ -119,6 +146,9 @@
     return playClip('curtain', short ? 'curtain-short' : 'curtain-long');
   }
 
+  function playStallCurtain(open){return playClip('stall-curtain',open?'stall-curtain-open':'stall-curtain-close');}
+  function stopStallCurtain(){stop('stall-curtain');}
+
   function playMovement(kind) {
     return playClip('movement','movement-'+kind);
   }
@@ -127,5 +157,5 @@
     if (document.hidden) gate.invalidate();
   });
   root.addEventListener('pagehide', gate.invalidate);
-  root.DungeonRoomFurnitureAudioPreview = Object.freeze({ unlock, play, playCurtain, playMovement, stopAll, setEnabled:gate.setEnabled });
+  root.DungeonRoomFurnitureAudioPreview = Object.freeze({ unlock, play, playCurtain, playStallCurtain, stopStallCurtain, playMovement, stopAll, setEnabled:gate.setEnabled });
 })(window);

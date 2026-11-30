@@ -7415,7 +7415,7 @@ function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind
 let citySleepVisualOverride=null;
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=210'+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=211'+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -7781,7 +7781,7 @@ async function cityWashInStall(id,key){
  if(cityBusy||s.scene!=='rental-washroom'||id!=='wash-area'||key!=='wash-body')return;
  const actor=s;if(!cityCore.inspect(actor,id)?.actions.some(([k])=>k===key))return;
  let effects=null,result=null,overlay=null,animated=false;
- cityLock(true);
+ cityUnlockAudio();cityLock(true);
  try{
   effects=cityFrame?.contentWindow?.DungeonWashroomEffectsV1;
   try{animated=!!(await effects?.stallStep?.(true));if(animated)await effects.stallStep(false);}catch(error){console.warn('Stall presentation',error);}
