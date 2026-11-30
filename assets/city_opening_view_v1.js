@@ -758,13 +758,13 @@
     if (status.textContent !== label) status.textContent = label;
 
     const audioVisible = !portrait.matches && !document.hidden &&
-      (room || game.scene === 'rental-corridor' || game.scene === 'rental-street' || game.scene === 'rental-washroom');
+      (room || game.scene === 'rental-corridor' || game.scene === 'rental-street' || game.scene === 'rental-washroom' || game.scene === 'rental-washroom-entry');
     const active = room && audioVisible && visible.kind !== 'clear';
     const stormActive=audioVisible&&visible.kind==='storm'&&!reduceMotion.matches;
     const hallWeatherActive=audioVisible&&!!hallPrecipitation&&!reduceMotion.matches;
     const audioActive = audioVisible && thunderSound && (visible.wind > 0 || visible.kind === 'storm');
     const audioShelter = room ? (city.curtainState(game) === 'closed' ? .42 : .66) :
-      game.scene === 'rental-washroom' ? .38 : game.scene === 'rental-corridor' ? .52 : 1;
+      (game.scene === 'rental-washroom'||game.scene==='rental-washroom-entry') ? .38 : game.scene === 'rental-corridor' ? .52 : 1;
     weather.set(visible, !active, reduceMotion.matches, {
       scene: 'home', particleSize: 3.4, sound: thunderSound,
       audioWeather: visible, audioShelter, audioVisible, onStormFlash:paintStormFlash
@@ -1143,6 +1143,7 @@
     const room = game.scene === 'rental-room';
     if(!room||(!curtainAnimating&&city.curtainState(game)==='closed'))observingWindow=false;
     get('scene').dataset.scene = game.scene;
+    const entry=get('entryRoom');if(entry){entry.querySelector('.entry-inside').dataset.lit=String((game.washroomNpcCount??game.flags?.washroomNpcCountV1??0)>0);}
     window.DungeonWashroomEffectsV1?.sync(game.scene,thunderSound,game.worldMinutes,city.washroomStock(game),game.washroomNpcCount??game.flags?.washroomNpcCountV1??0);
     const viewKey = observingWindow ? 'window-view' : game.scene;
     const transitions = window.DungeonCityTransitionsV1;
@@ -1156,12 +1157,12 @@
     if(sceneOnly){if(room)renderFurniture();renderWeather();return;}
     editor.hidden = !room||observingWindow;
     get('clock').textContent = time.format(game.worldMinutes)+'・'+time.parts(game.worldMinutes).periodLabel;
-    const corridor=game.scene==='rental-corridor',washroom=game.scene==='rental-washroom';
-    get('place').textContent = room ? '城鎮出租屋' : corridor?'二樓公共走廊':washroom?'公共盥洗間':'城鎮街道';
-    get('description').textContent = observingWindow?'住宅區・二樓窗前觀景':room ? '住宅區・二樓私人房間' : corridor?'住宅區・二樓住宿區':washroom?'住宅區・二樓共用盥洗間':'住宅區・街道';
+    const corridor=game.scene==='rental-corridor',washroom=game.scene==='rental-washroom',entryRoom=game.scene==='rental-washroom-entry';
+    get('place').textContent = room ? '城鎮出租屋' : corridor?'二樓公共走廊':entryRoom?'公共盥洗間前室':washroom?'公共盥洗間':'城鎮街道';
+    get('description').textContent = observingWindow?'住宅區・二樓窗前觀景':room ? '住宅區・二樓私人房間' : corridor?'住宅區・二樓住宿區':entryRoom?'住宅區・二樓置物區':washroom?'住宅區・二樓共用盥洗間':'住宅區・街道';
     stairsButton.style.display=corridor&&!corridorTrial?'':'none';
     returnButton.hidden=corridor&&corridorTrial;
-    returnButton.textContent=corridor?'返回房間':'返回住宅走廊';
+    returnButton.textContent=corridor?'返回房間':washroom?'返回前室':'返回住宅走廊';
     if (corridor && corridorTrial) get('description').textContent += corridorFacing==='stairs'?' · 面向樓梯':' · 面向採光窗';
     stairsButton.setAttribute('aria-pressed',String(selected==='stairs'));
     get('clothes').textContent = city.wornNames(game).join('、')||'室內衣著';
@@ -1458,6 +1459,7 @@
       const mark=()=>{thumbState.set(canvas,{revision:visualRevision,width,height,at:now});return true;};
       const draw=(node)=>{if(node.tagName==='IMG'&&(!node.complete||!node.naturalWidth))return;const r=node.getBoundingClientRect();if(!r.width||!r.height)return;let opacity=1;for(let el=node;el&&el!==get('scene');el=el.parentElement){const cs=getComputedStyle(el);if(cs.display==='none'||cs.visibility==='hidden'||el.hidden)return;opacity*=Number(cs.opacity);}if(opacity<.01)return;g.save();g.globalAlpha=opacity;try{const filter=getComputedStyle(node).filter;if(filter&&filter!=='none')g.filter=filter;g.drawImage(node,(r.left-bounds.left)*width/bounds.width,(r.top-bounds.top)*height/bounds.height,r.width*width/bounds.width,r.height*height/bounds.height);}finally{g.restore();}};
       if(game.scene==='rental-corridor')return corridorThumbnail(g,width,height)&&mark();
+      if(game.scene==='rental-washroom-entry'){const base=get('entryRoom')?.querySelector('.entry-base');if(!base?.complete||!base.naturalWidth)return false;g.clearRect(0,0,width,height);draw(base);return mark();}
       if(game.scene==='rental-washroom'){const base=get('washroom');if(!base?.complete||!base.naturalWidth)return false;g.clearRect(0,0,width,height);draw(base);for(const node of window.DungeonWashroomEffectsV1?.thumbnailLayers?.()||[])draw(node);return mark();}
       if(game.scene!=='rental-room'){
         const svg=get('street');
@@ -1491,7 +1493,9 @@
       }
       if(objectPreviewCache.has(id))return objectPreviewCache.get(id);
       let rect=null;
-      if(game.scene==='rental-washroom'){
+      if(game.scene==='rental-washroom-entry'){
+        const crops={'entry-slide-door':[.30,.16,.40,.63],'entry-bench':[0,.55,.28,.45],'entry-basin':[.75,.56,.25,.44],'entry-mirror':[.86,.14,.13,.45]};const crop=crops[id];if(crop)rect=[crop[0]*960,crop[1]*540,crop[2]*960,crop[3]*540];
+      }else if(game.scene==='rental-washroom'){
         const legacy=!get('washroom').src.includes('art-trial-v1.svg'),box=(legacy?washroomLegacyCrop:washroomCrop)[id];
         if(box){const [x,y,w,h]=box;const unit=legacy?960:1280;rect=[x/unit*960,y/(unit*9/16)*540,w/unit*960,h/(unit*9/16)*540];}
       }else{
@@ -1569,7 +1573,9 @@
       playDoor(open){if(thunderSound)void furnitureAudio?.play('door',open);},
       setRentalDoor(progress){prepareHallDoors();poseHallDoor(rentalHallDoorId,progress);},
       animateRentalDoor(open){prepareHallDoors();return animateHallDoor(rentalHallDoorId,open);},
-      passage(swap){const surface=game.scene==='rental-room'?get('room'):game.scene==='rental-corridor'?get('corridor'):get('street');
+      setEntryDoor(open,instant=false){const entry=get('entryRoom');if(!entry)return;entry.dataset.instant=String(instant);entry.dataset.open=String(!!open);if(instant){void entry.offsetWidth;entry.dataset.instant='false';}},
+      async animateEntryDoor(open){this.setEntryDoor(open);if(!reduceMotion.matches)await new Promise(resolve=>setTimeout(resolve,920));},
+      passage(swap){const surface=game.scene==='rental-room'?get('room'):game.scene==='rental-corridor'?get('corridor'):game.scene==='rental-washroom-entry'?get('entryRoom'):game.scene==='rental-washroom'?get('washroom'):get('street');
         const facing=parentPreview?.corridorFacing;
         return window.DungeonCityTransitionsV1.passage(get('scene'),surface,game.scene==='rental-room'?'98% 72%':game.scene==='rental-corridor'?(facing==='stairs'?'64% 58%':'12% 70%'):'50% 60%',swap);},
       hitTest(x,y){
@@ -1593,6 +1599,9 @@
           if(px>=126&&px<=211&&py>=235&&py<=390)return 'return';
           if(px>=814&&px<=904&&py>=245&&py<=392)return 'report-office';
           return null;
+        }
+        if(game.scene==='rental-washroom-entry'){
+          const r=get('entryRoom').getBoundingClientRect();if(!r.width||!r.height)return null;const px=(x-r.left)/r.width,py=(y-r.top)/r.height;if(px>=.30&&px<=.70&&py>=.16&&py<=.79)return 'entry-slide-door';if(px<.28&&py>.55)return 'entry-bench';if(px>.75&&py>.56)return 'entry-basin';if(px>.86&&py>.14&&py<.59)return 'entry-mirror';return null;
         }
         if(game.scene==='rental-washroom'){
           const art=get('washroom'),r=art.getBoundingClientRect();
