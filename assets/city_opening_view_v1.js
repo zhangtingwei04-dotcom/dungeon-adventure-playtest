@@ -902,7 +902,7 @@
   };
   // The first left-side room in the approved stair-to-window plan.
   // This is the provisional art-to-scene mapping, not a new room.
-  const rentalHallDoorId='door-05';
+  const rentalHallDoorId='door-05',washroomHallDoorId='door-01';
   let hallRoomLight=null,hallReceiverLight=null,hallOtherRoomLight=null;
   const hallDoorOpen = new Set();
   const hallDoorLayers = new Map();
@@ -918,7 +918,7 @@
     }
     for (const [facing, doors] of Object.entries(hallDoorGeometry)) {
       for (const [id,geometry] of Object.entries(doors)) {
-        if(sceneOnly&&id!==rentalHallDoorId)continue;
+        if(sceneOnly&&id!==rentalHallDoorId&&id!==washroomHallDoorId)continue;
         const reverse=hallDoorGeometry[facing==='window'?'stairs':'window'][id];
         if(!reverse)throw new Error('Missing reverse door: '+id);
         const original=get('corridor').querySelector('[data-hall-view="'+facing+'"] [data-door-id="'+id+'"]');
@@ -1016,7 +1016,7 @@
   }
   function paintHallDoorLight(layer){
     if(!layer.emission||!hallRoomLight||!hallReceiverLight)return;
-    const source=layer.id===rentalHallDoorId?hallRoomLight:hallOtherRoomLight;
+    const source=layer.id===rentalHallDoorId?hallRoomLight:layer.id===washroomHallDoorId&&sceneOnly?{natural:0,artificial:(game.scene==='rental-washroom-entry'||game.scene==='rental-washroom'||(game.entryNpcCount??game.flags?.entryNpcCountV1??0)>0||(game.washroomNpcCount??game.flags?.washroomNpcCountV1??0)>0)?.77:0,color:[255,204,133]}:hallOtherRoomLight;
     if(!source)return;
     const p=lighting.doorwayEmission({source,receiver:hallReceiverLight,opening:layer.progress});
     const {spill,seam,seamStops,nearStairDoor,nearStop,midStop,farStop,reflection,cavityStops,bounce,bounceStops}=layer.emission;
@@ -1592,11 +1592,18 @@
       playDoor(open){if(thunderSound)void furnitureAudio?.play('door',open);},
       setRentalDoor(progress){prepareHallDoors();poseHallDoor(rentalHallDoorId,progress);},
       animateRentalDoor(open){prepareHallDoors();return animateHallDoor(rentalHallDoorId,open);},
+      setWashroomHallDoor(progress){prepareHallDoors();poseHallDoor(washroomHallDoorId,progress);},
+      animateWashroomHallDoor(open){prepareHallDoors();return animateHallDoor(washroomHallDoorId,open);},
       setEntryDoor(open,instant=false){const entry=get('entryRoom');if(!entry)return;entry.dataset.instant=String(instant);entry.dataset.open=String(!!open);if(instant){void entry.offsetWidth;entry.dataset.instant='false';}},
       async animateEntryDoor(open){this.setEntryDoor(open);if(!reduceMotion.matches)await new Promise(resolve=>setTimeout(resolve,920));},
-      passage(swap){const surface=game.scene==='rental-room'?get('room'):game.scene==='rental-corridor'?get('corridor'):game.scene==='rental-washroom-entry'?get('entryRoom'):game.scene==='rental-washroom'?get('washroom'):get('street');
-        const facing=parentPreview?.corridorFacing;
-        return window.DungeonCityTransitionsV1.passage(get('scene'),surface,game.scene==='rental-room'?'98% 72%':game.scene==='rental-corridor'?(facing==='stairs'?'64% 58%':'12% 70%'):'50% 60%',swap);},
+      passage(swap,doorId=null){const surface=game.scene==='rental-room'?get('room'):game.scene==='rental-corridor'?get('corridor'):game.scene==='rental-washroom-entry'?get('entryRoom'):game.scene==='rental-washroom'?get('washroom'):get('street');
+        const facing=parentPreview?.corridorFacing==='stairs'?'stairs':'window';
+        let focus=game.scene==='rental-room'?'98% 72%':game.scene==='rental-corridor'?(facing==='stairs'?'64% 58%':'12% 70%'):'50% 60%';
+        if(game.scene==='rental-corridor'&&doorId){
+          const id=doorId==='washroom'?washroomHallDoorId:rentalHallDoorId,geo=hallDoorGeometry[facing]?.[id],art=surface.querySelector('[data-hall-view="'+facing+'"] [data-door-id="'+id+'"]');
+          if(geo&&art){const x=Number(art.getAttribute('x'))+(geo.leaf[0]+geo.leaf[2]+geo.leaf[4]+geo.leaf[6])/4,y=Number(art.getAttribute('y'))+(geo.leaf[1]+geo.leaf[3]+geo.leaf[5]+geo.leaf[7])/4;focus=Math.max(0,Math.min(100,x/1672*100))+'% '+Math.max(0,Math.min(100,y/941*100))+'%';}
+        }
+        return window.DungeonCityTransitionsV1.passage(get('scene'),surface,focus,swap);},
       hitTest(x,y){
         if(game.scene==='rental-corridor'){
           const hall=get('corridor'),r=hall.getBoundingClientRect(),facing=hall.dataset.facing;
