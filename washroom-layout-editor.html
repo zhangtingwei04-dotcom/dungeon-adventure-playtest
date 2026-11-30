@@ -6,7 +6,7 @@
 </style></head><body>
 <header><h1>公共盥洗間｜正式場景調整</h1><a href="game.html">返回遊戲</a></header>
 <main class="layout"><div class="stage"><div class="scene" id="scene" aria-label="正式盥洗間畫面"></div></div>
-<aside class="panel"><small id="source">讀取正式美術中…</small><label for="object">調整物件</label><select id="object" disabled></select><small id="size"></small><div class="toggles"><label><input type="checkbox" id="show-outline">選取框</label><label><input type="checkbox" id="visible" checked>顯示此物件</label></div><div class="fields" id="fields"></div><div class="actions"><button id="reset-one" disabled>還原此件</button><button id="reset-all" disabled>還原正式數據</button><button id="export" disabled>匯出設定</button><button id="copy" disabled>複製設定</button></div><p id="status" role="status">載入中</p><textarea id="json" hidden readonly aria-label="家具配置 JSON"></textarea><small>預設直接讀取正式遊戲美術。調整僅在此頁暫存，不改動正式遊戲與存檔。複製設定後貼回對話即可套用。</small></aside></main>
+<aside class="panel"><small id="source">讀取正式美術中…</small><label for="object">調整物件</label><select id="object" disabled></select><small id="size"></small><div class="toggles"><label><input type="checkbox" id="show-outline">選取框</label><label><input type="checkbox" id="visible" checked>顯示此物件</label></div><div class="fields" id="fields"></div><div id="extension-field" hidden><label for="extension">向牆內延伸（px）</label><div class="step"><button id="extension-minus" aria-label="減少延伸">−</button><input id="extension" type="number" min="0" max="40" step="1"><button id="extension-plus" aria-label="增加延伸">+</button></div><small>固定近側石柱，只延伸後段洗手台。</small></div><div class="actions"><button id="reset-one" disabled>還原此件</button><button id="reset-all" disabled>還原正式數據</button><button id="export" disabled>匯出設定</button><button id="copy" disabled>複製設定</button></div><p id="status" role="status">載入中</p><textarea id="json" hidden readonly aria-label="家具配置 JSON"></textarea><small>預設直接讀取正式遊戲美術。調整僅在此頁暫存，不改動正式遊戲與存檔。複製設定後貼回對話即可套用。</small></aside></main>
 <script>
 (async()=>{
 'use strict';
@@ -31,23 +31,24 @@ try{
   const related=Array.from(svg.children).filter(n=>n.id===id||n.id===id+'-contact'||(id==='cabinet'&&['cabinet-rear','cabinet-relief'].includes(n.id)));
   const group=make('g',{'data-editor-item':id});svg.insertBefore(group,related[0]);related.forEach(n=>group.append(n));
   const glow=id==='lamp-1'?glowNodes[0]:id==='lamp-2'?glowNodes[1]:null;
-  const defaults={x,y,scale:100,width:100,angle:0,depth:index+1};
-  objects[id]={group,glow,defaults,w,h,index};state[id]={...defaults};picker.add(new Option(names[id],id));
+  const defaults={x,y,scale:100,width:100,angle:0,depth:index+1};if(image.hasAttribute('data-depth-extension'))defaults.depthExtension=Number(image.getAttribute('data-depth-extension'));
+  objects[id]={group,glow,defaults,w,h,index,source:image};state[id]={...defaults};picker.add(new Option(names[id],id));
  }
  outline=make('rect',{fill:'none',stroke:'#ffdf98','stroke-width':2,'stroke-dasharray':'7 5',id:'outline',display:'none'});svg.append(outline);scene.append(svg);
  $('source').textContent='正式美術同步｜1280 × 720｜'+order.length+' 件家具';
 }catch(e){status.textContent=e.message;return;}
-function transform(id){const o=objects[id],v=state[id],b=o.defaults,sx=v.scale*v.width/10000,sy=v.scale/100,cx=b.x+o.w/2,cy=b.y+o.h/2;return 'translate('+(v.x+o.w*sx/2)+' '+(v.y+o.h*sy/2)+') rotate('+v.angle+') scale('+sx+' '+sy+') translate('+(-cx)+' '+(-cy)+')';}
+function currentWidth(id){const o=objects[id],v=state[id];return o.w+(v.depthExtension??0)-(o.defaults.depthExtension??0);}
+function transform(id){const o=objects[id],v=state[id],b=o.defaults,w=currentWidth(id),sx=v.scale*v.width/10000,sy=v.scale/100,cx=b.x+w/2,cy=b.y+o.h/2;return 'translate('+(v.x+w*sx/2)+' '+(v.y+o.h*sy/2)+') rotate('+v.angle+') scale('+sx+' '+sy+') translate('+(-cx)+' '+(-cy)+')';}
 function render(){
- for(const [id,o] of Object.entries(objects)){const t=transform(id);o.group.setAttribute('transform',t);o.group.style.display=hidden.has(id)?'none':'';if(o.glow){o.glow.setAttribute('transform',t);o.glow.style.display=hidden.has(id)?'none':'';}}
+ for(const [id,o] of Object.entries(objects)){if(o.defaults.depthExtension!==undefined){const p=Number(o.source.getAttribute('data-depth-pivot')),w=Number(o.source.getAttribute('data-base-width')),r=1+state[id].depthExtension/(w-p);o.source.querySelector('#washbasin-far-stretch').setAttribute('transform','matrix('+r+' 0 0 1 '+p*(1-r)+' 0)');}const t=transform(id);o.group.setAttribute('transform',t);o.group.style.display=hidden.has(id)?'none':'';if(o.glow){o.glow.setAttribute('transform',t);o.glow.style.display=hidden.has(id)?'none':'';}}
  const ordered=Object.keys(objects).sort((a,b)=>state[a].depth-state[b].depth||objects[a].index-objects[b].index);
  for(const id of ordered)svg.insertBefore(objects[id].group,outline);
  const id=picker.value,o=objects[id],v=state[id];
- outline.setAttribute('x',o.defaults.x);outline.setAttribute('y',o.defaults.y);outline.setAttribute('width',o.w);outline.setAttribute('height',o.h);outline.setAttribute('transform',transform(id));outline.setAttribute('display',$('show-outline').checked&&!hidden.has(id)?'inline':'none');
- $('size').textContent='原始尺寸 '+Number(o.w.toFixed(3))+' × '+Number(o.h.toFixed(3))+' px';
+ outline.setAttribute('x',o.defaults.x);outline.setAttribute('y',o.defaults.y);outline.setAttribute('width',currentWidth(id));outline.setAttribute('height',o.h);outline.setAttribute('transform',transform(id));outline.setAttribute('display',$('show-outline').checked&&!hidden.has(id)?'inline':'none');
+ $('size').textContent='原始尺寸 '+Number(currentWidth(id).toFixed(3))+' × '+Number(o.h.toFixed(3))+' px';
  if(!$('json').hidden)$('json').value=exportText();
 }
-function refresh(){const id=picker.value;for(const [k] of specs)inputs[k].value=state[id][k];$('visible').checked=!hidden.has(id);render();}
+function refresh(){const id=picker.value;for(const [k] of specs)inputs[k].value=state[id][k];$('extension-field').hidden=state[id].depthExtension===undefined;if(state[id].depthExtension!==undefined)$('extension').value=state[id].depthExtension;$('visible').checked=!hidden.has(id);render();}
 function change(k,value){const [_,label,min,max]=specs.find(s=>s[0]===k);if(!Number.isFinite(value)){refresh();return;}state[picker.value][k]=Math.min(max,Math.max(min,k==='depth'?Math.round(value):value));refresh();status.textContent='已調整 '+names[picker.value]+'・'+label;}
 for(const [k,label,min,max,step] of specs){
  const field=document.createElement('div'),lab=document.createElement('label');lab.textContent=label;lab.htmlFor='field-'+k;
@@ -55,7 +56,9 @@ for(const [k,label,min,max,step] of specs){
  const minus=document.createElement('button'),plus=document.createElement('button'),input=document.createElement('input');minus.textContent='−';plus.textContent='+';minus.setAttribute('aria-label',label+'減少');plus.setAttribute('aria-label',label+'增加');input.id='field-'+k;input.type='number';input.min=min;input.max=max;input.step=k==='depth'?'1':'any';
  minus.onclick=()=>change(k,state[picker.value][k]-step);plus.onclick=()=>change(k,state[picker.value][k]+step);input.onchange=()=>change(k,input.valueAsNumber);row.append(minus,input,plus);field.append(lab,row);$('fields').append(field);inputs[k]=input;
 }
-function exportText(){return JSON.stringify({format:'dungeon-washroom-layout-v1',layoutRevision:12,source:'assets/interiors/washroom/art-trial-v1.svg',canvas:{width:1280,height:720},overrides:state},null,2);}
+function changeExtension(n){if(picker.value!=='washbasin'||!Number.isFinite(n))return;state.washbasin.depthExtension=Math.max(0,Math.min(40,Math.round(n)));refresh();status.textContent='已調整洗手台向牆內延伸。';}
+$('extension').onchange=()=>changeExtension($('extension').valueAsNumber);$('extension-minus').onclick=()=>changeExtension(state.washbasin.depthExtension-1);$('extension-plus').onclick=()=>changeExtension(state.washbasin.depthExtension+1);
+function exportText(){return JSON.stringify({format:'dungeon-washroom-layout-v1',layoutRevision:13,source:'assets/interiors/washroom/art-trial-v1.svg',canvas:{width:1280,height:720},overrides:state},null,2);}
 function exportNow(){const j=$('json');j.hidden=false;j.value=exportText();return j.value;}
 picker.disabled=false;picker.value='cabinet';picker.onchange=refresh;$('show-outline').onchange=render;
 $('visible').onchange=()=>{if($('visible').checked)hidden.delete(picker.value);else hidden.add(picker.value);render();};
