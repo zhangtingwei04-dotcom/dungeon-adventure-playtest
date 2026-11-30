@@ -1458,7 +1458,7 @@
       const mark=()=>{thumbState.set(canvas,{revision:visualRevision,width,height,at:now});return true;};
       const draw=(node)=>{if(node.tagName==='IMG'&&(!node.complete||!node.naturalWidth))return;const r=node.getBoundingClientRect();if(!r.width||!r.height)return;let opacity=1;for(let el=node;el&&el!==get('scene');el=el.parentElement){const cs=getComputedStyle(el);if(cs.display==='none'||cs.visibility==='hidden'||el.hidden)return;opacity*=Number(cs.opacity);}if(opacity<.01)return;g.save();g.globalAlpha=opacity;try{const filter=getComputedStyle(node).filter;if(filter&&filter!=='none')g.filter=filter;g.drawImage(node,(r.left-bounds.left)*width/bounds.width,(r.top-bounds.top)*height/bounds.height,r.width*width/bounds.width,r.height*height/bounds.height);}finally{g.restore();}};
       if(game.scene==='rental-corridor')return corridorThumbnail(g,width,height)&&mark();
-      if(game.scene==='rental-washroom'){const base=get('washroom');if(!base?.complete||!base.naturalWidth)return false;g.clearRect(0,0,width,height);draw(window.DungeonWashroomEffectsV1?.towelThumbnail()||base);const supplies=window.DungeonWashroomEffectsV1?.suppliesThumbnail();if(supplies)draw(supplies);return mark();}
+      if(game.scene==='rental-washroom'){const base=get('washroom');if(!base?.complete||!base.naturalWidth)return false;g.clearRect(0,0,width,height);draw(base);for(const node of window.DungeonWashroomEffectsV1?.thumbnailLayers?.()||[])draw(node);return mark();}
       if(game.scene!=='rental-room'){
         const svg=get('street');
         const copy=svg.cloneNode(true);copy.setAttribute('width','960');copy.setAttribute('height','540');
@@ -1472,8 +1472,9 @@
       if(observingWindow){g.fillStyle='#211a15';g.fillRect(0,0,width,height);}
       else draw(base);
       const items=[...furniture.values()].sort((a,b)=>(Number(getComputedStyle(a).zIndex)||0)-(Number(getComputedStyle(b).zIndex)||0));
-      for(const item of items)for(const image of item.querySelectorAll('img,canvas'))draw(image);
-      draw(get('roomLighting'));return mark();
+      const layers=[...items,bedsideBag].sort((a,b)=>(Number(getComputedStyle(a).zIndex)||0)-(Number(getComputedStyle(b).zIndex)||0));
+      for(const item of layers)for(const image of item.querySelectorAll('img,canvas'))draw(image);
+      draw(get('windowLightBeam'));draw(get('roomLighting'));return mark();
     }
     // Object previews are derived from the actual current scene, not the original sprite catalog.
     const objectPreviewSource=document.createElement('canvas');objectPreviewSource.width=960;objectPreviewSource.height=540;
@@ -1496,9 +1497,9 @@
       }else{
         let node=null;
         if(game.scene==='rental-room'){
-          const aliases={'desk-drawers':'desk','desk-notice':'desk','wardrobe-items':'wardrobe'};
+          const aliases={'desk-drawers':'desk','desk-drawer':'desk','desk-drawer-middle':'desk','desk-drawer-bottom':'desk','desk-notice':'desk','report-notice':'desk','wardrobe-items':'wardrobe','travel-bag':'bedside-bag'};
           const key=aliases[id]||id;
-          node=city.isBagId(id)?bedsideBag:id==='desk-lamp'?get('room').querySelector('.desk-lamp-hit'):furniture.get(key);
+          node=city.isBagId(id)||key==='bedside-bag'?bedsideBag:id==='desk-lamp'?get('room').querySelector('.desk-lamp-hit'):furniture.get(key);
         }else if(game.scene==='rental-corridor'){
           const group=get('corridor').querySelector('[data-hall-view="'+get('corridor').dataset.facing+'"]');
           node=group&&Array.from(group.querySelectorAll('[data-door-id]')).find(v=>v.dataset.doorId===id);
