@@ -297,7 +297,9 @@ html[data-renderer=scene] .furniture{outline:none!important}
 #entryRoom[data-entry-lit="true"] .entry-dark{opacity:0}
 #entryRoom[data-entry-instant="true"] .entry-dark,#entryRoom[data-entry-instant="true"] .entry-door::after{transition:none!important}
 #entryRoom .entry-opening{position:absolute;left:33.8%;top:22.2%;width:32.4%;height:53.7%;overflow:hidden;background:#201a13}
-#entryRoom .entry-inside{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
+#entryRoom .entry-inside{width:100%;height:100%;object-fit:cover;object-position:center;display:block;filter:brightness(1) saturate(1);transition:filter .62s ease-out}
+#entryRoom[data-entry-instant="true"] .entry-inside{transition:none!important}
+@media(prefers-reduced-motion:reduce){#entryRoom .entry-inside{transition:none}}
 #entryRoom .entry-inside[data-lit="false"]{filter:brightness(.18) saturate(.65)}
 #entryRoom .entry-door{position:absolute;top:0;bottom:0;width:50%;background-image:url("assets/interiors/washroom/entry-light-on.svg");background-repeat:no-repeat;background-size:617.284% 186.2197%;transition:transform .9s cubic-bezier(.3,.05,.25,1);will-change:transform}
 #entryRoom .entry-left{left:0;background-position:40.334% 47.948%}
@@ -326,7 +328,7 @@ html[data-renderer=scene] .furniture{outline:none!important}
 <script src="assets/movement_audio_v1.js?v=1"></script>
 <script src="assets/room_furniture_audio_preview_v1.js?v=6-stall-curtain"></script>
 <script src="assets/door_motion_v1.js?v=1"></script>
-<script src="assets/water_flow_v1.js?v=9-restore-v227"></script><script src="assets/water_audio_v1.js?v=5-quiet-oral-care"></script><script src="assets/washroom_effects_v1.js?v=20-occupancy"></script><script src="assets/city_opening_view_v1.js?v=177-entry-light"></script>
+<script src="assets/water_flow_v1.js?v=9-restore-v227"></script><script src="assets/water_audio_v1.js?v=5-quiet-oral-care"></script><script src="assets/washroom_effects_v1.js?v=21-shared-light"></script><script src="assets/city_opening_view_v1.js?v=178-shared-light"></script>
 <script>
 (function(){
  const panel=document.getElementById('layoutEditor'), quick=document.getElementById('layoutQuick');
