@@ -97,19 +97,18 @@
   return slideStall(open);
  }
  art.addEventListener('load',()=>{resetStall();if(visible())void prepareStall();});
- // Deterministic public prop schedule, not a claim that a resident is present.
- function towelPresent(minute){
-  const day=Math.floor(minute/1440),slot=Math.floor((minute%1440)/180);
-  return [1,2,5,6].includes((slot+day%3)%8);
- }
+ // Towel visibility is derived from saved daily stock, not random time slots.
+ let stockTowel=true;
+ function towelPresent(){return stockTowel&&!bathSupplies;}
+
  let towelArt=null,towelUrl=null,towelSource='',towelLoad=null,wantsTowel=true;
  function clearTowelArt(){if(towelUrl)URL.revokeObjectURL(towelUrl);towelUrl=null;towelArt?.remove();towelArt=null;towelLoad=null;towelSource='';}
- function syncTowel(minute){
-  wantsTowel=towelPresent(minute);
+ function syncTowel(){
+  wantsTowel=towelPresent();
   if(!visible()||!art.src.includes('art-trial-v1.svg')){if(towelArt)towelArt.hidden=true;return;}
   if(towelSource!==art.src){clearTowelArt();towelSource=art.src;}
   if(towelArt){towelArt.hidden=wantsTowel||!towelArt.complete||!towelArt.naturalWidth;return;}
-  if(wantsTowel||towelLoad)return;
+  if(towelLoad)return;
   const src=towelSource;
   towelLoad=root.fetch(src,{credentials:'same-origin'}).then(async r=>{
    if(!r.ok)throw Error('Bench artwork unavailable');const parsed=new DOMParser().parseFromString(await r.text(),'image/svg+xml');
@@ -146,9 +145,9 @@
   }).catch(()=>{if(suppliesSource===src)suppliesLoad=null;return false;});
   return suppliesLoad;
  }
- function setBathSupplies(value){bathSupplies=!!value;paintSupplies();if(bathSupplies)void prepareSupplies();}
+ function setBathSupplies(value){bathSupplies=!!value;paintSupplies();syncTowel();if(bathSupplies)void prepareSupplies();}
  function suppliesThumbnail(){return suppliesArt&&!suppliesArt.hidden&&suppliesArt.complete&&suppliesArt.naturalWidth?suppliesArt:null;}
- function sync(sceneId,sound,minute=0){syncTowel(minute);stallSoundEnabled=!!sound;if(!stallSoundEnabled)curtainAudio?.stopStallCurtain();if(sceneId!=='rental-washroom'||doc.hidden){setBathSupplies(false);stop(true);resetStall();return;}audio?.setEnabled(!!sound);void prepareStall();void prepareSupplies();}
+ function sync(sceneId,sound,minute=0,stock=null){stockTowel=stock?stock.towel>0:true;syncTowel();stallSoundEnabled=!!sound;if(!stallSoundEnabled)curtainAudio?.stopStallCurtain();if(sceneId!=='rental-washroom'||doc.hidden){setBathSupplies(false);stop(true);resetStall();return;}audio?.setEnabled(!!sound);void prepareStall();void prepareSupplies();}
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden){setBathSupplies(false);stop(true);resetStall();}});root.addEventListener('pagehide',()=>{stop(true);resetStall();clearTowelArt();clearSuppliesArt();});art.addEventListener('error',()=>{stop(true);resetStall();});
  root.DungeonWashroomEffectsV1=Object.freeze({start,stop,beginWashUp,washUpStep,prepareBath,startBath,endBath,sync,stallStep,resetStall,towelThumbnail,towelPresent,setBathSupplies,suppliesThumbnail});
 })(window);
