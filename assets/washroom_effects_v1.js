@@ -124,9 +124,23 @@
  }
  function towelThumbnail(){return towelArt&&!towelArt.hidden&&towelArt.complete&&towelArt.naturalWidth?towelArt:null;}
  // Temporary visual checkout of one towel and soap; no inventory or save mutations.
- let suppliesArt=null,suppliesUrl=null,suppliesSource='',suppliesLoad=null,bathSupplies=false;
- function clearSuppliesArt(){if(suppliesUrl)URL.revokeObjectURL(suppliesUrl);suppliesArt?.remove();suppliesArt=null;suppliesUrl=null;suppliesSource='';suppliesLoad=null;}
- function paintSupplies(){if(suppliesArt)suppliesArt.hidden=!bathSupplies||!visible()||!suppliesArt.complete||!suppliesArt.naturalWidth;}
+ let suppliesArt=null,suppliesUrl=null,suppliesSource='',suppliesLoad=null,bathSupplies=false,stockBottle=true,stockSoap=true,suppliesTemplate=null,suppliesKey='';
+ function clearSuppliesArt(){if(suppliesUrl)URL.revokeObjectURL(suppliesUrl);suppliesArt?.remove();suppliesArt=null;suppliesUrl=null;suppliesSource='';suppliesLoad=null;suppliesTemplate=null;suppliesKey='';}
+ function paintSupplies(){
+  if(!suppliesTemplate||!visible()) {if(suppliesArt)suppliesArt.hidden=true;return;}
+  const hidden=[...(!stockTowel||bathSupplies?['player-towel']:[]),...(!stockBottle||bathSupplies?['player-bottle']:[]),...(!stockSoap||bathSupplies?['player-soap']:[])];
+  const key=hidden.join(',');
+  if(!key){if(suppliesArt)suppliesArt.hidden=true;suppliesKey='';return;}
+  if(suppliesKey===key&&suppliesArt){suppliesArt.hidden=!suppliesArt.complete||!suppliesArt.naturalWidth;return;}
+  const overlay=doc.createElementNS(ns,'svg');overlay.setAttribute('xmlns',ns);overlay.setAttribute('xmlns:xlink',xl);overlay.setAttribute('viewBox','0 0 1280 720');overlay.setAttribute('width','1280');overlay.setAttribute('height','720');
+  const copy=doc.importNode(suppliesTemplate,true);for(const id of hidden)copy.querySelector('[data-cabinet-item="'+id+'"]')?.setAttribute('display','none');overlay.append(copy);
+  const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(overlay)],{type:'image/svg+xml'}));
+  const img=doc.createElement('img');img.alt='';img.setAttribute('aria-hidden','true');img.hidden=true;Object.assign(img.style,{position:'absolute',inset:'0',width:'100%',height:'100%',objectFit:'fill',pointerEvents:'none',zIndex:'2'});
+  const oldArt=suppliesArt,oldUrl=suppliesUrl;suppliesArt=img;suppliesUrl=url;suppliesKey=key;art.after(img);
+  img.addEventListener('load',()=>{if(suppliesArt===img){img.hidden=!visible()||!suppliesKey;}oldArt?.remove();if(oldUrl)URL.revokeObjectURL(oldUrl);},{once:true});
+  img.addEventListener('error',()=>{if(suppliesArt===img){img.remove();URL.revokeObjectURL(url);suppliesArt=null;suppliesUrl=null;suppliesKey='';}oldArt?.remove();if(oldUrl)URL.revokeObjectURL(oldUrl);},{once:true});
+  img.src=url;
+ }
  function prepareSupplies(){
   if(!visible()||!art.src.includes('art-trial-v1.svg'))return Promise.resolve(false);
   if(suppliesSource!==art.src){clearSuppliesArt();suppliesSource=art.src;}
@@ -134,20 +148,15 @@
   const src=suppliesSource;
   suppliesLoad=root.fetch(src,{credentials:'same-origin'}).then(async r=>{
    if(!r.ok)throw Error('Cabinet artwork unavailable');
-   const parsed=new DOMParser().parseFromString(await r.text(),'image/svg+xml'),node=parsed.getElementById('cabinet-bath-supplies');
-   if(!node||suppliesSource!==src||art.src!==src)return false;
-   const overlay=doc.createElementNS(ns,'svg');overlay.setAttribute('xmlns',ns);overlay.setAttribute('viewBox','0 0 1280 720');overlay.setAttribute('width','1280');overlay.setAttribute('height','720');
-   const copy=doc.importNode(node,true);copy.removeAttribute('display');overlay.append(copy);
-   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(overlay)],{type:'image/svg+xml'}));
-   const img=doc.createElement('img');img.alt='';img.setAttribute('aria-hidden','true');img.hidden=true;Object.assign(img.style,{position:'absolute',inset:'0',width:'100%',height:'100%',objectFit:'fill',pointerEvents:'none',zIndex:'2'});
-   suppliesArt=img;suppliesUrl=url;art.after(img);
-   return new Promise(resolve=>{img.addEventListener('load',()=>{paintSupplies();resolve(true);},{once:true});img.addEventListener('error',()=>{if(suppliesArt===img)clearSuppliesArt();resolve(false);},{once:true});img.src=url;});
+   const parsed=new DOMParser().parseFromString(await r.text(),'image/svg+xml'),node=parsed.getElementById('cabinet');
+   if(!node||!node.querySelector('[data-cabinet-item="player-towel"]')||suppliesSource!==src||art.src!==src)return false;
+   suppliesTemplate=node;paintSupplies();return true;
   }).catch(()=>{if(suppliesSource===src)suppliesLoad=null;return false;});
   return suppliesLoad;
  }
  function setBathSupplies(value){bathSupplies=!!value;paintSupplies();syncTowel();if(bathSupplies)void prepareSupplies();}
  function suppliesThumbnail(){return suppliesArt&&!suppliesArt.hidden&&suppliesArt.complete&&suppliesArt.naturalWidth?suppliesArt:null;}
- function sync(sceneId,sound,minute=0,stock=null){stockTowel=stock?stock.towel>0:true;syncTowel();stallSoundEnabled=!!sound;if(!stallSoundEnabled)curtainAudio?.stopStallCurtain();if(sceneId!=='rental-washroom'||doc.hidden){setBathSupplies(false);stop(true);resetStall();return;}audio?.setEnabled(!!sound);void prepareStall();void prepareSupplies();}
+ function sync(sceneId,sound,minute=0,stock=null){stockTowel=stock?stock.towel>0:true;stockBottle=stock?stock.bottle>0:true;stockSoap=stock?stock.soap>0:true;syncTowel();stallSoundEnabled=!!sound;if(!stallSoundEnabled)curtainAudio?.stopStallCurtain();if(sceneId!=='rental-washroom'||doc.hidden){setBathSupplies(false);stop(true);resetStall();return;}audio?.setEnabled(!!sound);void prepareStall();void prepareSupplies();paintSupplies();}
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden){setBathSupplies(false);stop(true);resetStall();}});root.addEventListener('pagehide',()=>{stop(true);resetStall();clearTowelArt();clearSuppliesArt();});art.addEventListener('error',()=>{stop(true);resetStall();});
  root.DungeonWashroomEffectsV1=Object.freeze({start,stop,beginWashUp,washUpStep,prepareBath,startBath,endBath,runoffStatus:()=>({stall:selectedStall+1,hidden:floorCanvas.hidden,...floorRunoff?.snapshot()}),sync,stallStep,resetStall,towelThumbnail,towelPresent,setBathSupplies,suppliesThumbnail});
 })(window);
