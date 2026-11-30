@@ -30,12 +30,12 @@ function createRunoff({canvas,width=1280,height=720,polygon,paths,requestFrame=f
  let frame=null,last=null,phase=0,level=0,target=0,wet=0,extent=0,activePaths=paths,area=null;
  const clear=()=>g.clearRect(0,0,canvas.width,canvas.height);
  const point=(p,t)=>{const u=1-t;return [u*u*p[0]+2*u*t*p[2]+t*t*p[4],u*u*p[1]+2*u*t*p[3]+t*t*p[5]];};
- // Feathered wetness and reflections: no opaque polygon or blue surface tint.
+ // Feathered blue-gray water film with moving reflections.
  function patch(x,y,rx,ry,opacity,color,angle=0){
   if(rx<.5||ry<.5||opacity<.001)return;
   g.save();g.translate(x,y);g.rotate(angle);g.scale(rx,ry);
   const grad=g.createRadialGradient(0,0,0,0,0,1);
-  grad.addColorStop(0,'rgba('+color+','+opacity+')');grad.addColorStop(.43,'rgba('+color+','+(opacity*.72)+')');grad.addColorStop(.78,'rgba('+color+','+(opacity*.20)+')');grad.addColorStop(1,'rgba('+color+',0)');
+  grad.addColorStop(0,'rgba('+color+','+opacity+')');grad.addColorStop(.43,'rgba('+color+','+(opacity*.87)+')');grad.addColorStop(.78,'rgba('+color+','+(opacity*.32)+')');grad.addColorStop(1,'rgba('+color+',0)');
   g.fillStyle=grad;g.fillRect(-1,-1,2,2);g.restore();
  }
  function draw(){clear();if(wet<.004&&level<.004)return;g.save();g.scale(canvas.width/width,canvas.height/height);g.beginPath();polygon.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.clip();g.lineCap='round';
@@ -44,14 +44,14 @@ function createRunoff({canvas,width=1280,height=720,polygon,paths,requestFrame=f
    const [sx,sy]=area.source,[dx,dy]=area.drain,reach=Math.min(1,spread*1.15),xs=area.outline.map(p=>p[0]),ys=area.outline.map(p=>p[1]);
    const rx=(Math.max(...xs)-Math.min(...xs))*.47,ry=(Math.max(...ys)-Math.min(...ys))*.43;
    const cx=(Math.max(...xs)+Math.min(...xs))/2,cy=(Math.max(...ys)+Math.min(...ys))/2;
-   // Large neutral, soft-edged wet field, growing out from the curtain.
-   patch(sx+(cx-sx)*spread,sy+(cy-sy)*spread,rx*spread,ry*spread,.22*wet,'43,33,25');
-   patch(sx,sy+5,Math.max(2,(area.ripple||24)*1.75*spread),Math.max(1,14*spread),.19*wet,'60,45,32');
+   // Visible blue-gray wet field, growing out from the curtain.
+   patch(sx+(cx-sx)*spread,sy+(cy-sy)*spread,rx*spread,ry*spread,.43*wet,'112,146,153');
+   patch(sx,sy+5,Math.max(2,(area.ripple||24)*1.75*spread),Math.max(1,14*spread),.33*wet,'115,153,164');
    // Overlapping shallow wet areas, separated softly along the stone floor.
    activePaths.forEach((p,i)=>{
     const w=p[6];
     for(let k=0;k<3;k++){const f=(.18+k*.28)*reach,q=point(p,f),size=(.70+.22*k)*spread;
-     patch(q[0],q[1],Math.max(1,w*1.32*size),Math.max(1,w*.46*size),.085*wet,'51,40,30',-.12);
+     patch(q[0],q[1],Math.max(1,w*1.32*size),Math.max(1,w*.46*size),.19*wet,'112,145,157',-.12);
     }
     // Wide moving surface waves, legible even at phone-scale scene resolution.
     // Curved cross-flow crests travel downhill while the underlying stone remains visible.
@@ -96,5 +96,5 @@ function createRunoff({canvas,width=1280,height=720,polygon,paths,requestFrame=f
  function stop({immediate=false}={}){target=0;if(immediate||reducedMotion()){if(frame!==null)cancelFrame(frame);frame=null;last=null;phase=0;level=wet=extent=0;clear();canvas.hidden=true;}else if(level>0||wet>0)schedule();else{clear();canvas.hidden=true;}}
  return Object.freeze({start,stop,snapshot:()=>({target,level,wet,extent,active:!!(target||level||wet)})});
 }
-root.DungeonWaterFlowV1=Object.freeze({version:'1.5.0',create,createRunoff});
+root.DungeonWaterFlowV1=Object.freeze({version:'1.6.0',create,createRunoff});
 })(typeof window!=='undefined'?window:globalThis);
