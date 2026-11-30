@@ -15,20 +15,19 @@
  Object.assign(roomDarkness.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'4',opacity:'.86'});
  const darkContext=roomDarkness.getContext('2d');if(darkContext){darkContext.fillStyle='#081113';darkContext.fillRect(0,0,1,1);}
  art.after(roomDarkness);
- let playerInside=false,npcCount=0,lightMotion=null;
+ let playerInside=false,npcCount=0,sharedLit=false;
+ function setSharedLighting(lit,instant=false,sceneId=scene.dataset.scene){
+  sharedLit=!!lit;
+  const show=sceneId==='rental-washroom';
+  if(!show){roomDarkness.hidden=true;return;}
+  const entering=roomDarkness.hidden;roomDarkness.hidden=false;
+  roomDarkness.style.transition=instant||entering||reduced()?'none':'opacity .62s ease-out';
+  roomDarkness.style.opacity=sharedLit?'0':'.86';
+  if(instant||entering){void roomDarkness.offsetWidth;roomDarkness.style.transition=reduced()?'none':'opacity .62s ease-out';}
+ }
  function syncLighting(sceneId,occupants=0){
-  const next=sceneId==='rental-washroom',count=Number.isSafeInteger(occupants)&&occupants>0?occupants:0;
-  const wasInside=playerInside,wasLit=playerInside||npcCount>0;
-  playerInside=next;npcCount=count;
-  // Any resident keeps the lamps lit. Do not restart a transition on ordinary renders.
-  if(next===wasInside&&(!next||!npcCount||!lightMotion))return;
-  if(lightMotion){const old=lightMotion;lightMotion=null;old.cancel();}
-  if(!next||wasLit||npcCount>0||doc.hidden||reduced()||!roomDarkness.animate){roomDarkness.hidden=true;return;}
-  roomDarkness.hidden=false;
-  const motion=roomDarkness.animate([{opacity:.86,offset:0},{opacity:.86,offset:.32},{opacity:0,offset:1}],{duration:760,easing:'linear',fill:'forwards'});
-  lightMotion=motion;
-  const finish=()=>{if(lightMotion!==motion)return;lightMotion=null;roomDarkness.hidden=true;motion.cancel();};
-  motion.finished.then(finish,finish);
+  playerInside=sceneId==='rental-washroom'||sceneId==='rental-washroom-entry';
+  npcCount=Number.isSafeInteger(occupants)&&occupants>0?occupants:0;
  }
  const stalls=[
   {x:848,y:177,w:64,h:290,rail:37,area:{source:[880,473],drain:[711,534],ripple:25,outline:[[844,469],[878,475],[912,484],[925,511],[902,544],[849,576],[784,586],[749,568],[710,538],[674,513],[657,497],[709,484],[783,480],[822,477]]},paths:[[878,466,830,485,698,530,32],[895,470,853,512,730,553,25],[859,465,811,480,682,519,19],[880,470,879,511,966,548,18]]},
@@ -175,6 +174,6 @@
  function suppliesThumbnail(){return suppliesArt&&!suppliesArt.hidden&&suppliesArt.complete&&suppliesArt.naturalWidth?suppliesArt:null;}
  function thumbnailLayers(){return [towelThumbnail(),suppliesThumbnail(),floorCanvas,canvas,roomDarkness].filter(n=>n&&!n.hidden);}
  function sync(sceneId,sound,minute=0,stock=null,npcOccupants=0){syncLighting(sceneId,npcOccupants);stockTowel=stock?stock.towel>0:true;stockBottle=stock?stock.bottle>0:true;stockSoap=stock?stock.soap>0:true;syncTowel();stallSoundEnabled=!!sound;if(!stallSoundEnabled)curtainAudio?.stopStallCurtain();if(sceneId!=='rental-washroom'||doc.hidden){setBathSupplies(false);stop(true);resetStall();return;}audio?.setEnabled(!!sound);void prepareStall();void prepareSupplies();paintSupplies();}
- doc.addEventListener('visibilitychange',()=>{if(doc.hidden){setBathSupplies(false);stop(true);resetStall();}});root.addEventListener('pagehide',()=>{syncLighting(null);stop(true);resetStall();clearTowelArt();clearSuppliesArt();});art.addEventListener('error',()=>{stop(true);resetStall();});
- root.DungeonWashroomEffectsV1=Object.freeze({start,stop,beginWashUp,washUpStep,prepareBath,startBath,endBath,runoffStatus:()=>({stall:selectedStall+1,hidden:floorCanvas.hidden,...floorRunoff?.snapshot()}),sync,lightingState:()=>({playerInside,npcCount,lit:playerInside||npcCount>0}),stallStep,resetStall,towelThumbnail,towelPresent,setBathSupplies,suppliesThumbnail,thumbnailLayers});
+ doc.addEventListener('visibilitychange',()=>{if(doc.hidden){setBathSupplies(false);stop(true);resetStall();}});root.addEventListener('pagehide',()=>{syncLighting(null);setSharedLighting(false,true,null);stop(true);resetStall();clearTowelArt();clearSuppliesArt();});art.addEventListener('error',()=>{stop(true);resetStall();});
+ root.DungeonWashroomEffectsV1=Object.freeze({start,stop,beginWashUp,washUpStep,prepareBath,startBath,endBath,runoffStatus:()=>({stall:selectedStall+1,hidden:floorCanvas.hidden,...floorRunoff?.snapshot()}),sync,setSharedLighting,lightingState:()=>({playerInside,npcCount,lit:sharedLit}),stallStep,resetStall,towelThumbnail,towelPresent,setBathSupplies,suppliesThumbnail,thumbnailLayers});
 })(window);
