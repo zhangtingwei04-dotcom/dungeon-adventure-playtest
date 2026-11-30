@@ -10,6 +10,7 @@
   if(a.locksV1!==undefined&&(!map(a.locksV1)||Object.values(a.locksV1).some(v=>typeof v!=='boolean')||(a.locksV1.rental_room_door===true&&a.flags.furnitureOpen.door===true)))return false;
   // Verify registered supplies without rejecting legacy saves that have no location overrides.
   const core=root.DungeonCityOpeningV1,defs=core?.roomSupplies||[];
+  if(a.flags.washroomStockV1!==undefined&&(!core?.validWashroomStock(a.flags.washroomStockV1)||a.flags.washroomStockV1.cycle>core.washroomCycle(a.worldMinutes)))return false;
   if(a.flags.autoDressOnWake!==undefined&&typeof a.flags.autoDressOnWake!=='boolean')return false;
   if(a.flags.sleepOutfitV1!==undefined){
    const ids=a.flags.sleepOutfitV1,defs=core?.wardrobeItems||[];
