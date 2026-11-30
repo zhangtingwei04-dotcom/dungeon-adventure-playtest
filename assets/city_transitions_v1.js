@@ -54,7 +54,9 @@
  watchForestScene();
  function visualState(actor,observe=false,options={}){
   const flags=actor.flags||{};
-  return {scene:actor.scene,seed:actor.seed,worldMinutes:actor.worldMinutes,
+  const rawNpcCount=options.washroomNpcCount??flags.washroomNpcCountV1;
+  const washroomNpcCount=Number.isSafeInteger(rawNpcCount)&&rawNpcCount>0?rawNpcCount:0;
+  return {scene:actor.scene,seed:actor.seed,worldMinutes:actor.worldMinutes,washroomNpcCount,
    flags:{furnitureOpen:{...flags.furnitureOpen},bedMadeV1:flags.bedMadeV1!==false,curtainState:flags.curtainState,extraBagsV1:JSON.parse(JSON.stringify(flags.extraBagsV1||{})),sleepBagOverflowV1:!!flags.sleepBagOverflowV1,sleepBagsV1:[...(flags.sleepBagsV1||[])],washroomStockV1:flags.washroomStockV1?{...flags.washroomStockV1}:undefined},
    storageV1:{locations:{...actor.storageV1?.locations}},items:Array.isArray(actor.items)?actor.items.filter(v=>typeof v==='string'):[],observe:!!observe,
    curtainAnimating:!!options.curtainAnimating,sound:!!options.sound,
