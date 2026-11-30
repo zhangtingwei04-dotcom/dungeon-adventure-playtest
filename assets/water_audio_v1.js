@@ -47,8 +47,8 @@ function create({volume=.42,enabled=true,hidden=()=>!!root.document?.hidden,cont
  function playHygiene(kind){
   if(!['brush','rinse'].includes(kind)||!ctx||ctx.state!=='running'||!enabled||hidden()||closed)return false;
   if(!hygieneBuffers.has(kind))hygieneBuffers.set(kind,makeHygieneSound(kind));
-  const source=ctx.createBufferSource();source.buffer=hygieneBuffers.get(kind);source.connect(master);clicks.add(source);
-  source.onended=()=>{clicks.delete(source);try{source.disconnect();}catch{}};source.start();return true;
+  const source=ctx.createBufferSource();source.buffer=hygieneBuffers.get(kind);const oralGain=ctx.createGain();oralGain.gain.value=kind==='brush'?.12:.10;source.connect(oralGain);oralGain.connect(master);clicks.add(source);
+  source.onended=()=>{clicks.delete(source);try{source.disconnect();oralGain.disconnect();}catch{}};source.start();return true;
  }
  function setCount(n){if(!Number.isFinite(n))return;count=clamp(Math.round(n),0,3);target();}
  function stop(){epoch++;count=0;if(ctx&&flow){flow.gain.cancelScheduledValues(ctx.currentTime);flow.gain.setValueAtTime(0,ctx.currentTime);}stopLoop();for(const o of clicks){try{o.stop();}catch{}}clicks.clear();}
@@ -58,5 +58,5 @@ function create({volume=.42,enabled=true,hidden=()=>!!root.document?.hidden,cont
  function setProfile(value){const next=value==='bath'?'bath':'basin';if(next!==profile){stop();profile=next;}}
  return Object.freeze({unlock,click,playHygiene,setCount,setProfile,setEnabled,setVolume,stop,destroy,snapshot:()=>({count,enabled,volume:level,profile,running:!!loop})});
 }
-root.DungeonWaterAudioV1=Object.freeze({version:'1.3.0',create});
+root.DungeonWaterAudioV1=Object.freeze({version:'1.3.1',create});
 })(typeof window!=='undefined'?window:globalThis);
