@@ -69,9 +69,9 @@
  }
  // Future washroom or inn adapters can explicitly call this after a successful hygiene action.
  function clean(a,amount=100){if(!Number.isFinite(amount)||amount<0)return false;const v=ensure(a);v.cleanliness=clamp(v.cleanliness+amount);return true;}
- const hygiene=Object.freeze({'wash-up':Object.freeze({minutes:8,amount:30,message:'洗了手和臉，感覺清爽多了。'}),'wash-hands':Object.freeze({minutes:3,amount:10,message:'用清水洗了手。'}),'wash-face':Object.freeze({minutes:5,amount:20,message:'洗了臉，感覺清爽一些。'}),'wash-body':Object.freeze({minutes:20,amount:100,message:'在盥洗區清潔完畢。'})});
+ const hygiene=Object.freeze({'wash-up':Object.freeze({minutes:12,amount:40,message:'洗了手和臉，也刷好牙，感覺清爽多了。'}),'wash-hands':Object.freeze({minutes:3,amount:10,message:'用清水洗了手。'}),'wash-face':Object.freeze({minutes:5,amount:20,message:'洗了臉，感覺清爽一些。'}),'wash-body':Object.freeze({minutes:20,amount:100,message:'在盥洗區清潔完畢。'})});
  function performHygiene(a,key,clock){const def=hygiene[key];if(!Object.hasOwn(hygiene,key)||!clock?.advance)return {ok:false,reason:'無法進行清潔。'};clock.advance(a,def.minutes,{reason:'life:hygiene:'+key,fromScene:a.scene,toScene:a.scene});clean(a,def.amount);return {ok:true,message:def.message,minutes:def.minutes};}
- root.DungeonLifeActionsV1=Object.freeze({hygiene,performHygiene,version:'1.6.0',defaults,settings,routines,createRoutine,valid,ensure,preference,snapshot,timeUpdate,validSleepMinutes,until,bedMade,makeBed,beforeSleep,afterWake,beforeLeave,afterReturn,clean});
- root.DungeonEngineV1.register({id:'character.life-actions',version:'1.6.0',requires:['engine.time']});
+ root.DungeonLifeActionsV1=Object.freeze({hygiene,performHygiene,version:'1.7.0',defaults,settings,routines,createRoutine,valid,ensure,preference,snapshot,timeUpdate,validSleepMinutes,until,bedMade,makeBed,beforeSleep,afterWake,beforeLeave,afterReturn,clean});
+ root.DungeonEngineV1.register({id:'character.life-actions',version:'1.7.0',requires:['engine.time']});
  root.DungeonEngineV1.onTime('character.life-actions',timeUpdate);
 })(window);
