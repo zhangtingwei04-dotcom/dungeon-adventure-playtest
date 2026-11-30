@@ -1536,6 +1536,28 @@
         const facing=parentPreview?.corridorFacing;
         return window.DungeonCityTransitionsV1.passage(get('scene'),surface,game.scene==='rental-room'?'98% 72%':game.scene==='rental-corridor'?(facing==='stairs'?'64% 58%':'12% 70%'):'50% 60%',swap);},
       hitTest(x,y){
+        if(game.scene==='rental-washroom'){
+          const art=get('washroom'),r=art.getBoundingClientRect();
+          if(!art.complete||!art.naturalWidth||!r.width||!r.height)return null;
+          const legacy=art.src.includes('prototype-v1.svg'),w=legacy?960:1280,h=legacy?540:720;
+          const px=(x-r.left)*w/r.width,py=(y-r.top)*h/r.height;
+          if(px<0||py<0||px>w||py>h)return null;
+          const inside=poly=>{let hit=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [xi,yi]=poly[i],[xj,yj]=poly[j];if((yi>py)!==(yj>py)&&px<(xj-xi)*(py-yi)/(yj-yi)+xi)hit=!hit;}return hit;};
+          const targets=legacy?[
+            ['washroom-mirror',[[350,112],[500,112],[500,242],[350,242]]],
+            ['washbasin',[[329,247],[520,247],[520,437],[329,437]]],
+            ['washroom-cabinet',[[117,192],[277,192],[277,374],[117,374]]],
+            ['wash-area',[[600,240],[816,240],[816,441],[600,441]]]
+          ]:[
+            ['washroom-mirror',[[55,167],[107,188],[151,222],[202,254],[235,276],[235,380],[52,402]]],
+            ['washbasin',[[51,397],[247,373],[278,417],[278,471],[70,606],[49,603]]],
+            ['washroom-cabinet',[[216,280],[404,280],[404,506],[233,506],[233,480],[270,446],[270,408],[216,394]]],
+            ['wash-area',[[848,214],[912,177],[912,467],[848,460]]],
+            ['wash-area',[[942,169],[1032,123],[1032,506],[942,489]]],
+            ['wash-area',[[1073,106],[1238,44],[1238,563],[1073,535]]]
+          ];
+          return targets.find(([,poly])=>inside(poly))?.[0]||null;
+        }
         if(game.scene!=='rental-room'||observingWindow)return null;
         const scene=get('scene'),prior=scene.style.pointerEvents,bagPrior=bedsideBag.style.pointerEvents;
         scene.style.pointerEvents='auto';

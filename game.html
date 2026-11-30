@@ -7415,11 +7415,11 @@ function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind
 let citySleepVisualOverride=null;
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=207'+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=208'+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
- if(!CITY_NATIVE||s.scene!=='rental-room'||cityBusy||cityObserving||activeDialogueSurface()||!cityFrame)return;
+ if(!CITY_NATIVE||!['rental-room','rental-washroom'].includes(s.scene)||cityBusy||cityObserving||activeDialogueSurface()||!cityFrame)return;
  if(event.target.closest('button,a,input,select,textarea,#sceneDialogue,#sceneInspection,#battleSurface,#encounterCue'))return;
  const renderer=cityFrame.contentWindow?.DungeonCitySceneRendererV1;if(!renderer?.hitTest)return;
  const bounds=cityFrame.getBoundingClientRect();if(!bounds.width||!bounds.height||event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom)return;
@@ -7432,11 +7432,12 @@ function cityDiscover(){
  if(found.length)openSceneDialogue([{kind:'narration',text:s.scene==='rental-room'?'你環顧房間，家具和昨晚收拾好的衣物都在原處。':s.scene==='rental-corridor'?'長廊兩側排列著房門，一端是採光窗，另一端是下樓的樓梯。':'你留意到附近的住宅入口與燈火會事務所。'}],'investigation-entry');
 }
 function cityLeaveWardrobe(){if(cityCore.leaveWardrobe(s))render();}
-function cityRoomSelection(){return CITY_NATIVE&&s.scene==='rental-room'&&sceneActionView?.actor===s&&sceneActionView?.scene===s.scene&&sceneActionView.objectId?sceneActionView:null;}
+function cityObjectSelection(){return CITY_NATIVE&&['rental-room','rental-washroom'].includes(s.scene)&&sceneActionView?.actor===s&&sceneActionView?.scene===s.scene&&sceneActionView.objectId?sceneActionView:null;}
+function cityRoomSelection(){return s.scene==='rental-room'?cityObjectSelection():null;}
 function cityClearSelection(){
- const selected=cityRoomSelection();
+ const selected=cityObjectSelection();
  if(!selected)return;
- cityCore.closeStorage(s);cityCore.leaveDesk(s);
+ if(s.scene==='rental-room'){cityCore.closeStorage(s);cityCore.leaveDesk(s);}
  cityObserving=false;sceneActionView=null;render();
 }
 function cityObject(id,feedback=''){
@@ -7453,6 +7454,7 @@ function cityObject(id,feedback=''){
   sceneActionView={actor:s,scene:s.scene,objectId:id,feedback};
   render();return;
  }
+ if(s.scene==='rental-washroom'&&id!=='return'){activeSideTab='locations';sceneActionView={actor:s,scene:s.scene,objectId:id,feedback};render();return;}
  const choices=view.actions.map(([key,label])=>({label,fn:()=>cityAction(id,key)}));
  const wardrobe=cityCore.isWardrobeInteraction(id);
  if(view.exitLabel)choices.push({label:view.exitLabel,fn:()=>{},secondary:true});
@@ -7863,8 +7865,8 @@ function renderSceneActionDock(host){
  }
  for(const item of actions.filter(a=>a.scope==='event'))add(item.title,item.fn,'event');
  for(const item of actions.filter(a=>a.scope!=='event'&&!a.routeTo))add(item.title,item.fn,item.fn===searchNearbyRoute?'explore':'primary');
- add(sceneActionView&&!cityRoomSelection()?'返回資訊':'調查／其他行動',()=>{
-  if(cityRoomSelection()){cityCore.closeStorage(s);cityCore.leaveDesk(s);cityObserving=false;sceneActionView={actor:s,scene:s.scene};render();return;}
+ add(sceneActionView&&!cityObjectSelection()?'返回資訊':'調查／其他行動',()=>{
+  if(cityObjectSelection()){if(s.scene==='rental-room'){cityCore.closeStorage(s);cityCore.leaveDesk(s);}cityObserving=false;sceneActionView={actor:s,scene:s.scene};render();return;}
   sceneActionView=sceneActionView?null:{actor:s,scene:s.scene};
   renderPlaceDrawer();
   if(sceneActionView&&CITY_NATIVE){if(s.scene!=='rental-room')cityDiscover();else cityActionDialogue('你環顧房間，家具與生活用品都在熟悉的位置。');return;}
@@ -7917,6 +7919,7 @@ function renderWreckInvestigation(list,actions,targets,append){
 // Read-only presentation of real scene object state; never advances world time.
 function cityObjectCardData(actor,id,view){
  const art=window.DungeonInteriorFurnitureV1,icons=window.DungeonInteriorInvestigationIconsV1;
+ if(actor.scene==='rental-washroom'){return {name:cityInvest.objects(cityCore,actor.scene).find(o=>o.id===id)?.name||'物件資訊',description:view.text,image:icons[id]};}
  const open=cityCore.isOpen(actor,id),bag=cityCore.bagById(actor,id),bedside=cityCore.bedBag(actor);
  if(bag){const cap=cityCore.containerSpace(actor,id);return {name:bag.label,status:'袋內 '+cap.used+'/'+cap.limit+' 格',description:bag.location==='sleep'?'睡前暫放於床邊。':'目前放在床邊。',image:'assets/interiors/furniture/travel-bag-v1.svg?v=2-original'};}
  if(id==='bag-place-select')return {name:'選擇旅行袋',description:view.text};
@@ -7963,10 +7966,10 @@ function renderCityMirrorReflection(list){
  requestAnimationFrame(()=>{if(panel.isConnected&&actor===s&&cityRoomSelection()?.objectId==='mirror')paintLivePaperDollGuide();});
 }
 function renderCityObjectPanel(out){
- const selected=cityRoomSelection();if(!selected)return;
+ const selected=cityObjectSelection();if(!selected)return;
  const id=selected.objectId,view=cityCore.interactionView(s,id,{standalone:true,journalAvailable:!BAG_TRIAL});
  if(!view||(cityCore.isBagId(id)&&!['bed','sleep'].includes(cityCore.bagById(s,id)?.location))){sceneActionView=null;return;}
- const name=cityCore.objects.find(o=>o.id===id)?.name||(cityCore.isBagId(id)?cityCore.bagById(s,id)?.label:id==='bag-place-select'?'選擇旅行袋':id==='wardrobe-items'?'衣物管理':id==='report-notice'?'報到通知':id==='desk-drawers'?'抽屜':id==='desk-notice'?'校方通知':id==='desk-journal'?'個人日記':id==='journal-write'?'撰寫日記':id==='journal-read'?'閱讀日記':cityCore.wardrobeItems.find(i=>'wardrobe-item:'+i.id===id)?.name)||'物件資訊';
+ const name=(s.scene==='rental-washroom'?cityInvest.objects(cityCore,s.scene):cityCore.objects).find(o=>o.id===id)?.name||(cityCore.isBagId(id)?cityCore.bagById(s,id)?.label:id==='bag-place-select'?'選擇旅行袋':id==='wardrobe-items'?'衣物管理':id==='report-notice'?'報到通知':id==='desk-drawers'?'抽屜':id==='desk-notice'?'校方通知':id==='desk-journal'?'個人日記':id==='journal-write'?'撰寫日記':id==='journal-read'?'閱讀日記':cityCore.wardrobeItems.find(i=>'wardrobe-item:'+i.id===id)?.name)||'物件資訊';
  $('sidePanelTitle').textContent=name;$('placeDrawerSummary').textContent='物件互動';$('placeDrawerPanel').setAttribute('aria-label',name);
  const list=document.createElement('section');list.className='city-object-panel scene-action-list';
  const card=cityObjectCardData(s,id,view),head=document.createElement('div');head.className='city-object-card-head';
@@ -8103,7 +8106,7 @@ function renderPlaceDrawer(){
   window.DungeonBattlePlaytestV1.renderPanel(out,{enemy:{name:monster.name,hp:state.enemyHp,maxHp:state.maxEnemyHp||12,status:state.result?outcomes[state.result]:BATTLE_DISTANCES[state.distance]+'｜'+BATTLE_INTENTS[state.intent]},feedback:state.feedback});
   out.scrollTop=priorScroll;return;
  }
- if(cityRoomSelection()){renderCityObjectPanel(out);out.scrollTop=priorScroll;return;}
+ if(cityObjectSelection()){renderCityObjectPanel(out);out.scrollTop=priorScroll;return;}
  if(sceneActionView){renderSceneActionView(out);out.scrollTop=priorScroll;return;}
  if(activeSideTab!=='locations'){renderSideTab(activeSideTab,out);out.scrollTop=priorScroll;return;}
  const previewTitle=names[previewId][0];
