@@ -30,36 +30,47 @@ function createRunoff({canvas,width=1280,height=720,polygon,paths,requestFrame=f
  let frame=null,last=null,phase=0,level=0,target=0,wet=0,extent=0,activePaths=paths,area=null;
  const clear=()=>g.clearRect(0,0,canvas.width,canvas.height);
  const point=(p,t)=>{const u=1-t;return [u*u*p[0]+2*u*t*p[2]+t*t*p[4],u*u*p[1]+2*u*t*p[3]+t*t*p[5]];};
- // Each stall defines a broad wet footprint and independent downhill paths.
- function outline(t,scale){
-  const [sx,sy]=area.source,points=area.outline,amount=Math.max(.08,extent)*scale;
-  return points.map(([x,y],i)=>{const wave=1+.018*Math.sin(i*2.37+t*1.9)+.012*Math.cos(i*3.9-t*2.5);return [sx+(x-sx)*amount*wave,sy+(y-sy)*amount*wave];});
+ // Feathered wetness and reflections: no opaque polygon or blue surface tint.
+ function patch(x,y,rx,ry,opacity,color,angle=0){
+  if(rx<.5||ry<.5||opacity<.001)return;
+  g.save();g.translate(x,y);g.rotate(angle);g.scale(rx,ry);
+  const grad=g.createRadialGradient(0,0,0,0,0,1);
+  grad.addColorStop(0,'rgba('+color+','+opacity+')');grad.addColorStop(.43,'rgba('+color+','+(opacity*.72)+')');grad.addColorStop(.78,'rgba('+color+','+(opacity*.20)+')');grad.addColorStop(1,'rgba('+color+',0)');
+  g.fillStyle=grad;g.fillRect(-1,-1,2,2);g.restore();
  }
- function shape(points){g.beginPath();points.forEach(([x,y],i)=>{const next=points[(i+1)%points.length],prev=points[(i+points.length-1)%points.length];if(!i)g.moveTo((prev[0]+x)/2,(prev[1]+y)/2);g.quadraticCurveTo(x,y,(x+next[0])/2,(y+next[1])/2);});g.closePath();}
  function draw(){clear();if(wet<.004&&level<.004)return;g.save();g.scale(canvas.width/width,canvas.height/height);g.beginPath();polygon.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.clip();g.lineCap='round';
-  const t=reducedMotion()?2:phase;
+  const t=reducedMotion()?2:phase,spread=Math.max(.025,extent),motion=.20+.80*level;
   if(area){
-   // Broad translucent floor film: preserve the underlying stone and grout.
-   const boundary=outline(t,1);shape(boundary);g.fillStyle='rgba(42,52,50,'+(.23*wet)+')';g.fill();
-   shape(outline(t,.96));g.fillStyle='rgba(133,161,158,'+(.22*wet)+')';g.fill();
-   shape(boundary);g.clip();
-   const [sx,sy]=area.source,[dx,dy]=area.drain;
-   const sheen=g.createLinearGradient(sx,sy,dx,dy);sheen.addColorStop(0,'rgba(201,224,217,'+(.19*wet)+')');sheen.addColorStop(.42,'rgba(180,203,195,'+(.09*wet)+')');sheen.addColorStop(.77,'rgba(231,236,221,'+(.15*wet)+')');sheen.addColorStop(1,'rgba(112,143,139,'+(.07*wet)+')');
-   g.fillStyle=sheen;g.fillRect(0,0,width,height);
-   // Moving soft, irregular bands across the wet floor, not rigid streams.
+   const [sx,sy]=area.source,[dx,dy]=area.drain,reach=Math.min(1,spread*1.15),xs=area.outline.map(p=>p[0]),ys=area.outline.map(p=>p[1]);
+   const rx=(Math.max(...xs)-Math.min(...xs))*.47,ry=(Math.max(...ys)-Math.min(...ys))*.43;
+   const cx=(Math.max(...xs)+Math.min(...xs))/2,cy=(Math.max(...ys)+Math.min(...ys))/2;
+   // Large neutral, soft-edged wet field, growing out from the curtain.
+   patch(sx+(cx-sx)*spread,sy+(cy-sy)*spread,rx*spread,ry*spread,.13*wet,'43,33,25');
+   patch(sx,sy+5,Math.max(2,(area.ripple||24)*1.75*spread),Math.max(1,14*spread),.10*wet,'60,45,32');
+   // Overlapping shallow wet areas, separated softly along the stone floor.
    activePaths.forEach((p,i)=>{
-    const w=p[6],reach=Math.min(1,extent*1.3);
-    for(let k=0;k<4;k++){const f=(t*(.24+k*.045)+i*.17+k*.271)%1;if(f>reach)continue;const q=point(p,f),r=point(p,Math.min(1,f+.12+k*.035));const off=Math.sin(k*3.6+i)*w*.38*Math.sin(Math.PI*f);
-     g.strokeStyle='rgba(189,214,204,'+(.075*wet*Math.sin(Math.PI*f)*(.35+.65*level))+')';g.lineWidth=Math.max(2,w*(.28+k*.10));g.beginPath();g.moveTo(q[0]+off*.35,q[1]+off);g.quadraticCurveTo((q[0]+r[0])/2+off*.35,(q[1]+r[1])/2+off+Math.sin(t*3+i)*3,r[0]+off*.35,r[1]+off);g.stroke();}
-    for(let k=0;k<15;k++){const f=(t*(.28+(k%3)*.07)+k*.137+i*.19)%1;if(f>reach)continue;const q=point(p,f),r=point(p,Math.min(1,f+.025+.035*Math.sin(k*2.1)**2)),off=Math.sin(k*4.1+i)*w*.55*Math.sin(Math.PI*f),fade=Math.sin(Math.PI*f);
-     g.lineWidth=.45+(k%3)*.25;g.strokeStyle='rgba(228,239,227,'+(wet*fade*(.10+(k%3)*.04)*(.3+.7*level))+')';g.beginPath();g.moveTo(q[0]+off*.35,q[1]+off);g.quadraticCurveTo((q[0]+r[0])/2+off*.35,(q[1]+r[1])/2+off+Math.sin(t*4+k)*1.2,r[0]+off*.35,r[1]+off);g.stroke();}
+    const w=p[6];
+    for(let k=0;k<3;k++){const f=(.18+k*.28)*reach,q=point(p,f),size=(.70+.22*k)*spread;
+     patch(q[0],q[1],Math.max(1,w*1.32*size),Math.max(1,w*.46*size),.045*wet,'51,40,30',-.12);
+    }
+    // Broad moving highlights with feathered ends; they follow the downhill paths.
+    for(let k=0;k<5;k++){const f=(t*(.20+k*.035)+i*.21+k*.207)%1;if(f>reach)continue;
+     const q=point(p,f),r=point(p,Math.min(1,f+.045)),off=Math.sin(k*4.1+i)*w*.47*Math.sin(Math.PI*f),angle=Math.atan2(r[1]-q[1],r[0]-q[0]),fade=Math.sin(Math.PI*f);
+     patch(q[0]+off*.32,q[1]+off,Math.max(2,w*(.62+k*.10)),Math.max(1,w*(.095+k*.013)),wet*motion*fade*(.11+(k%3)*.025),'248,232,207',angle);
+    }
+    // Fine short reflections, never continuous bright lines.
+    for(let k=0;k<12;k++){const f=(t*(.31+(k%3)*.07)+k*.137+i*.19)%1;if(f>reach)continue;
+     const q=point(p,f),r=point(p,Math.min(1,f+.018+.025*Math.sin(k*2.1)**2)),off=Math.sin(k*4.1+i)*w*.60*Math.sin(Math.PI*f),fade=Math.sin(Math.PI*f);
+     const x=q[0]+off*.32,y=q[1]+off,xx=r[0]+off*.32,yy=r[1]+off,midX=(x+xx)/2,midY=(y+yy)/2;
+     if(Math.hypot(xx-x,yy-y)<.1)continue;
+     const grad=g.createLinearGradient(x,y,xx,yy);grad.addColorStop(0,'rgba(255,242,221,0)');grad.addColorStop(.45,'rgba(255,242,221,'+(wet*motion*fade*(.20+(k%3)*.065))+')');grad.addColorStop(1,'rgba(255,242,221,0)');
+     g.strokeStyle=grad;g.lineWidth=.55+(k%3)*.23;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(midX,midY+Math.sin(t*4+k)*.8,xx,yy);g.stroke();
+    }
    });
-   // Small surface disturbances at the curtain and the drain, only while water moves.
-   for(const [cx,cy,rx,ry] of [[sx,sy,area.ripple||24,(area.ripple||24)*.23],[dx,dy,14,3.5]])for(let k=0;k<4;k++){const f=(t*1.25+k/4)%1;g.lineWidth=.65;g.strokeStyle='rgba(226,240,230,'+(wet*(.12+.12*level)*(1-f))+')';g.beginPath();g.ellipse(cx,cy,Math.max(.5,f*rx),Math.max(.3,f*ry),0,0,Math.PI*2);g.stroke();}
-  }else{
-   // Compatibility for existing callers that supply paths without a broad footprint.
-   activePaths.forEach((p,i)=>{const reach=Math.min(1,extent*1.3);g.lineWidth=p[6];g.strokeStyle='rgba(145,181,174,'+(.16*wet)+')';g.beginPath();for(let j=0;j<=18;j++){const q=point(p,j/18*reach);j?g.lineTo(...q):g.moveTo(...q);}g.stroke();});
-  }
+   for(const [x,y,r] of [[sx,sy+4,area.ripple||24],[dx,dy,13]])for(let k=0;k<3;k++){const f=(t*1.2+k/3)%1;g.strokeStyle='rgba(252,237,213,'+(wet*motion*.20*(1-f))+')';g.lineWidth=.65;g.beginPath();g.ellipse(x,y,Math.max(.5,f*r),Math.max(.3,f*r*.19),0,Math.PI*2);g.stroke();}
+  }else{activePaths.forEach(p=>{const q=point(p,spread*.5);patch(q[0],q[1],p[6]*spread,p[6]*spread*.35,.11*wet,'70,55,40');});}
+  // Keep existing drain grates readable. Erase only this transparent effects layer.
+  if(area?.drainMasks){g.save();g.globalCompositeOperation='destination-out';g.fillStyle='#000';for(const mask of area.drainMasks){g.beginPath();if(mask.ellipse)g.ellipse(...mask.ellipse,0,0,Math.PI*2);else if(mask.polygon){mask.polygon.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();}g.fill();}g.restore();}
   g.restore();
  }
  function step(now){frame=null;const dt=last===null?1/60:clamp((now-last)/1000,0,.06);last=now;phase+=dt;
@@ -74,5 +85,5 @@ function createRunoff({canvas,width=1280,height=720,polygon,paths,requestFrame=f
  function stop({immediate=false}={}){target=0;if(immediate||reducedMotion()){if(frame!==null)cancelFrame(frame);frame=null;last=null;phase=0;level=wet=extent=0;clear();canvas.hidden=true;}else if(level>0||wet>0)schedule();else{clear();canvas.hidden=true;}}
  return Object.freeze({start,stop,snapshot:()=>({target,level,wet,extent,active:!!(target||level||wet)})});
 }
-root.DungeonWaterFlowV1=Object.freeze({version:'1.3.0',create,createRunoff});
+root.DungeonWaterFlowV1=Object.freeze({version:'1.4.0',create,createRunoff});
 })(typeof window!=='undefined'?window:globalThis);
