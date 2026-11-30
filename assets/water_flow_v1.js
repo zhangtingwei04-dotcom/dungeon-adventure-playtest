@@ -27,26 +27,28 @@ function create({canvas,width,height,emitters=[],requestFrame=fn=>root.requestAn
 // Floor runoff: optional scene-local geometry, independent of faucet emitters.
 function createRunoff({canvas,width=1280,height=720,polygon,paths,requestFrame=fn=>root.requestAnimationFrame(fn),cancelFrame=id=>root.cancelAnimationFrame(id),reducedMotion=()=>false}={}){
  const g=canvas?.getContext('2d');if(!g||!Array.isArray(polygon)||polygon.length<3||!Array.isArray(paths)||!paths.length)throw Error('Invalid runoff geometry');
- let frame=null,last=null,phase=0,level=0,target=0;
+ let frame=null,last=null,phase=0,level=0,target=0,activePaths=paths;
  const clear=()=>g.clearRect(0,0,canvas.width,canvas.height);
  const point=(p,t)=>{const u=1-t;return [u*u*p[0]+2*u*t*p[2]+t*t*p[4],u*u*p[1]+2*u*t*p[3]+t*t*p[5]];};
  function draw(){clear();if(level<.004)return;g.save();g.scale(canvas.width/width,canvas.height/height);g.beginPath();polygon.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.clip();g.lineCap='round';
   const t=reducedMotion()?1.4:phase;
-  paths.forEach((p,i)=>{const width=p[6],amount=level*(.85+.15*Math.sin(t*1.6+i));const reach=Math.min(1,.25+t*.65);
-   // A transparent wet film, broken reflections and small moving streaks on the floor.
-   for(const [w,color,alpha] of [[width,'45,39,34',.13],[width*.68,'164,181,178',.09],[width*.22,'204,217,207',.08]]){
-    g.strokeStyle='rgba('+color+','+(alpha*amount)+')';g.lineWidth=w;g.beginPath();for(let j=0;j<=18;j++){const q=point(p,j/18*reach);j?g.lineTo(...q):g.moveTo(...q);}g.stroke();
+  activePaths.forEach((p,i)=>{const width=p[6],amount=level*(.88+.12*Math.sin(t*1.6+i));const reach=Math.min(1,.16+t*.82);
+   // Irregular, tapering sheets follow the floor instead of uniform painted lines.
+   function edge(f,side,scale){const q=point(p,f),spread=width*scale*(.35+.65*Math.sin(Math.PI*f))*(.85+.15*Math.sin(f*19+i*2+side));return [q[0]+side*spread*.20,q[1]+side*spread*.52];}
+   for(const [scale,color,alpha] of [[1,'48,53,48',.20],[.72,'170,193,187',.17],[.34,'219,226,208',.12]]){
+    g.fillStyle='rgba('+color+','+(alpha*amount)+')';g.beginPath();for(let j=0;j<=28;j++){const q=edge(j/28*reach,1,scale);j?g.lineTo(...q):g.moveTo(...q);}for(let j=28;j>=0;j--)g.lineTo(...edge(j/28*reach,-1,scale));g.closePath();g.fill();
    }
-   for(let j=0;j<9;j++){const f=(t*.49+j/9+i*.19)%1;if(f>reach)continue;const q=point(p,f),r=point(p,Math.min(1,f+.035+.02*Math.sin(j*2.1)));const offset=Math.sin(j*4.1+i)*width*.26,fade=Math.sin(Math.PI*f);
-    g.lineWidth=.65+(j%3)*.27;g.strokeStyle='rgba(224,233,220,'+(amount*fade*(.12+(j%3)*.055))+')';g.beginPath();g.moveTo(q[0],q[1]+offset);g.lineTo(r[0],r[1]+offset);g.stroke();}
+   for(let j=0;j<24;j++){const f=(t*(.38+(j%4)*.045)+j*.137+i*.19)%1;if(f>reach)continue;const q=point(p,f),r=point(p,Math.min(1,f+.025+.032*Math.sin(j*2.1)**2)),offset=Math.sin(j*4.1+i)*width*.38*Math.sin(Math.PI*f),fade=Math.sin(Math.PI*f);
+    g.lineWidth=.65+(j%4)*.28;g.strokeStyle='rgba(229,241,229,'+(amount*fade*(.20+(j%4)*.08))+')';g.beginPath();g.moveTo(q[0]+offset*.25,q[1]+offset);g.quadraticCurveTo((q[0]+r[0])/2+offset*.25,(q[1]+r[1])/2+offset+Math.sin(t*5+j)*1.4,r[0]+offset*.25,r[1]+offset);g.stroke();}
+   const q=point(p,Math.min(.16,reach));for(let j=0;j<3;j++){const f=(t*1.5+j/3+i*.21)%1;g.lineWidth=.8;g.strokeStyle='rgba(232,243,231,'+(amount*(1-f)*.3)+')';g.beginPath();g.ellipse(q[0],q[1],Math.max(1,f*width*.33),Math.max(.5,f*width*.10),0,0,Math.PI*2);g.stroke();}
   });
   g.restore();
  }
  function step(now){frame=null;const dt=last===null?1/60:clamp((now-last)/1000,0,.06);last=now;phase+=dt;level+=(target-level)*Math.min(1,dt*(target?3.8:5));if(!target&&level<.004)level=0;draw();if(target||level)schedule();else{last=null;canvas.hidden=true;}}
  function schedule(){if(frame===null)frame=requestFrame(step);}
- function start(){target=1;canvas.hidden=false;if(reducedMotion()){level=1;phase=2;draw();}else schedule();}
+ function start(nextPaths=paths){if(!Array.isArray(nextPaths)||!nextPaths.length)return false;activePaths=nextPaths;phase=0;target=1;canvas.hidden=false;if(reducedMotion()){level=1;phase=2;draw();}else schedule();}
  function stop({immediate=false}={}){target=0;if(immediate||reducedMotion()){if(frame!==null)cancelFrame(frame);frame=null;last=null;phase=0;level=0;clear();canvas.hidden=true;}else if(level>0)schedule();else{clear();canvas.hidden=true;}}
  return Object.freeze({start,stop,snapshot:()=>({target,level,active:!!(target||level)})});
 }
-root.DungeonWaterFlowV1=Object.freeze({version:'1.1.0',create,createRunoff});
+root.DungeonWaterFlowV1=Object.freeze({version:'1.2.0',create,createRunoff});
 })(typeof window!=='undefined'?window:globalThis);
