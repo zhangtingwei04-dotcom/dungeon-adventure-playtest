@@ -11,7 +11,7 @@
 (async()=>{
 'use strict';
 const $=id=>document.getElementById(id),NS='http://www.w3.org/2000/svg';
-const names={'cabinet':'木櫃','washbasin':'洗手盆','curtain-1':'遮簾一','curtain-2':'遮簾二','curtain-3':'遮簾三','barrel':'儲水桶','bench':'長椅','lamp-1':'左壁燈','lamp-2':'右壁燈'};
+const names={'cabinet':'木櫃','washbasin':'洗手盆','curtain-1':'遮簾一','curtain-2':'遮簾二','curtain-3':'遮簾三','bench':'長椅','lamp-1':'左壁燈','lamp-2':'右壁燈'};
 const specs=[['x','水平 X',-1280,1280,1],['y','垂直 Y',-720,720,1],['scale','大小 %',10,300,1],['width','寬度 %',25,250,1],['angle','角度 °',-180,180,1],['depth','圖層',1,99,1]];
 const status=$('status'),scene=$('scene'),picker=$('object'),inputs={},objects={},state={},hidden=new Set();
 const make=(name,attrs={})=>{const n=document.createElementNS(NS,name);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n;};
@@ -58,7 +58,7 @@ for(const [k,label,min,max,step] of specs){
 }
 function changeExtension(n){if(picker.value!=='washbasin'||!Number.isFinite(n))return;state.washbasin.depthExtension=Math.max(0,Math.min(40,Math.round(n)));refresh();status.textContent='已調整洗手台向牆內延伸。';}
 $('extension').onchange=()=>changeExtension($('extension').valueAsNumber);$('extension-minus').onclick=()=>changeExtension(state.washbasin.depthExtension-1);$('extension-plus').onclick=()=>changeExtension(state.washbasin.depthExtension+1);
-function exportText(){return JSON.stringify({format:'dungeon-washroom-layout-v1',layoutRevision:13,source:'assets/interiors/washroom/art-trial-v1.svg',canvas:{width:1280,height:720},overrides:state},null,2);}
+function exportText(){return JSON.stringify({format:'dungeon-washroom-layout-v1',layoutRevision:14,source:'assets/interiors/washroom/art-trial-v1.svg',canvas:{width:1280,height:720},overrides:state},null,2);}
 function exportNow(){const j=$('json');j.hidden=false;j.value=exportText();return j.value;}
 picker.disabled=false;picker.value='cabinet';picker.onchange=refresh;$('show-outline').onchange=render;
 $('visible').onchange=()=>{if($('visible').checked)hidden.delete(picker.value);else hidden.add(picker.value);render();};
