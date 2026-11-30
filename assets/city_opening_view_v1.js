@@ -1137,16 +1137,23 @@
   }
 
   let lastSceneView = null;
-  let entryPlayerPresent=false,entryNpcPresent=false,entryLightTimer=null;
-  function syncEntryLighting(entry,scene,npcCount){
-    const player=scene==='rental-washroom-entry',npc=Number(npcCount)>0,wasOccupied=entryPlayerPresent||entryNpcPresent;
-    const wasPlayer=entryPlayerPresent;entryPlayerPresent=player;entryNpcPresent=npc;
-    const set=(lit,instant=false)=>{entry.dataset.entryInstant=String(instant);entry.dataset.entryLit=String(lit);if(instant){void entry.offsetWidth;entry.dataset.entryInstant='false';}};
-    if(!player||npc){clearTimeout(entryLightTimer);entryLightTimer=null;set(player||npc,true);return;}
-    if(wasPlayer)return;
-    clearTimeout(entryLightTimer);entryLightTimer=null;
-    if(wasOccupied||reduceMotion.matches||document.hidden){set(true,true);return;}
-    set(false,true);entryLightTimer=setTimeout(()=>{entryLightTimer=null;if(entryPlayerPresent||entryNpcPresent)set(true);},520);
+  let sharedWashroomOccupied=false,sharedWashroomLit=false,sharedWashroomTimer=null,sharedWashroomScene=null;
+  function syncSharedWashroomLighting(entry,sceneId,entryNpcCount,washroomNpcCount){
+    const player=sceneId==='rental-washroom-entry'||sceneId==='rental-washroom';
+    const npc=Number(entryNpcCount)>0||Number(washroomNpcCount)>0;
+    const occupied=player||npc,wasOccupied=sharedWashroomOccupied;
+    const sceneChanged=sharedWashroomScene!==sceneId;
+    sharedWashroomOccupied=occupied;sharedWashroomScene=sceneId;
+    const paint=(lit,instant=false)=>{
+      sharedWashroomLit=lit;
+      if(entry){entry.dataset.entryInstant=String(instant);entry.dataset.entryLit=String(lit);entry.querySelector('.entry-inside').dataset.lit=String(lit);if(instant){void entry.offsetWidth;entry.dataset.entryInstant='false';}}
+      window.DungeonWashroomEffectsV1?.setSharedLighting(lit,instant,sharedWashroomScene);
+    };
+    if(!occupied){clearTimeout(sharedWashroomTimer);sharedWashroomTimer=null;paint(false,true);return;}
+    if(npc||reduceMotion.matches||document.hidden){clearTimeout(sharedWashroomTimer);sharedWashroomTimer=null;paint(true,true);return;}
+    if(wasOccupied){if(sceneChanged)paint(sharedWashroomLit,true);return;}
+    clearTimeout(sharedWashroomTimer);paint(false,true);
+    sharedWashroomTimer=setTimeout(()=>{sharedWashroomTimer=null;if(sharedWashroomOccupied)paint(true);},520);
   }
   function render() {
     if(!sceneOnly)weather.exposure(game,weather.isIndoor(game.scene));
@@ -1154,8 +1161,9 @@
     const room = game.scene === 'rental-room';
     if(!room||(!curtainAnimating&&city.curtainState(game)==='closed'))observingWindow=false;
     get('scene').dataset.scene = game.scene;
-    const entry=get('entryRoom');if(entry){syncEntryLighting(entry,game.scene,game.entryNpcCount??game.flags?.entryNpcCountV1??0);entry.querySelector('.entry-inside').dataset.lit=String((game.washroomNpcCount??game.flags?.washroomNpcCountV1??0)>0);}
-    window.DungeonWashroomEffectsV1?.sync(game.scene,thunderSound,game.worldMinutes,city.washroomStock(game),game.washroomNpcCount??game.flags?.washroomNpcCountV1??0);
+    const entry=get('entryRoom'),entryNpcs=game.entryNpcCount??game.flags?.entryNpcCountV1??0,bathNpcs=game.washroomNpcCount??game.flags?.washroomNpcCountV1??0;
+    syncSharedWashroomLighting(entry,game.scene,entryNpcs,bathNpcs);
+    window.DungeonWashroomEffectsV1?.sync(game.scene,thunderSound,game.worldMinutes,city.washroomStock(game),Number(entryNpcs)+Number(bathNpcs));
     const viewKey = observingWindow ? 'window-view' : game.scene;
     const transitions = window.DungeonCityTransitionsV1;
     if (!doorTransit && !externalPassage && transitions.sceneFadeAllowed(lastSceneView, viewKey)) transitions.fadeScene(get('scene'));
