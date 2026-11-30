@@ -7415,7 +7415,7 @@ function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind
 let citySleepVisualOverride=null;
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=205'+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=206'+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -7775,8 +7775,24 @@ async function cityWashAtBasin(id,key){
  }catch(error){console.warn('Washroom action',error);}
  finally{try{effects?.stop(true);}catch{}overlay?.remove();cityLock(false);if(actor===s&&actor.scene==='rental-washroom'){render();cityActionDialogue(result?.ok?result.message+' 目前清潔度：'+window.DungeonLifeActionsV1.snapshot(actor).cleanliness+'/100。':result?.reason||'清潔行動中斷。');}}
 }
+async function cityWashInStall(id,key){
+ if(cityBusy||s.scene!=='rental-washroom'||id!=='wash-area'||key!=='wash-body')return;
+ const actor=s;if(!cityCore.inspect(actor,id)?.actions.some(([k])=>k===key))return;
+ let effects=null,result=null,overlay=null,animated=false;
+ cityLock(true);
+ try{
+  effects=cityFrame?.contentWindow?.DungeonWashroomEffectsV1;
+  try{animated=!!(await effects?.stallStep?.(true));if(animated)await effects.stallStep(false);}catch(error){console.warn('Stall presentation',error);}
+  if(actor!==s||actor.scene!=='rental-washroom')return;
+  if(animated){overlay=document.createElement('div');overlay.setAttribute('role','status');overlay.textContent='正在盥洗……';Object.assign(overlay.style,{position:'absolute',left:'50%',bottom:'8%',transform:'translateX(-50%)',zIndex:'11',padding:'6px 13px',border:'1px solid #a48b55',borderRadius:'5px',color:'#eadcc4',background:'#18251fee',pointerEvents:'none'});$('sceneStage').append(overlay);await cityWait(1200);}
+  if(actor!==s||actor.scene!=='rental-washroom')return;
+  result=cityCore.act(actor,id,key);if(result.ok){save();if(animated){overlay?.remove();await effects.stallStep(true);await effects.stallStep(false);}}
+ }catch(error){console.warn('Stall action',error);}
+ finally{try{effects?.resetStall?.();}catch{}overlay?.remove();cityLock(false);if(actor===s&&actor.scene==='rental-washroom'){render();cityActionDialogue(result?.ok?result.message+' 目前清潔度：'+window.DungeonLifeActionsV1.snapshot(actor).cleanliness+'/100。':result?.reason||'盥洗行動中斷。');}}
+}
 function cityAction(id,key){
  if(cityBusy)return;
+ if(s.scene==='rental-washroom'&&id==='wash-area'&&key==='wash-body'){void cityWashInStall(id,key);return;}
  if(s.scene==='rental-washroom'&&id==='washbasin'&&['wash-hands','wash-face'].includes(key)){void cityWashAtBasin(id,key);return;}
  if(id==='bed'&&key==='sleep'){cityStartSelectedSleep();return;}
  if(id==='bed'&&key==='sleep-dress'){void citySleepDress();return;}
