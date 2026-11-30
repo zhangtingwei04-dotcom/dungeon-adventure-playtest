@@ -7415,7 +7415,7 @@ function cityEnvironmentPreview(){return {corridorFacing:cityCorridorFacing,kind
 let citySleepVisualOverride=null;
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=223'+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=224'+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -7793,7 +7793,7 @@ async function cityWashInStall(id,key){
   effects?.setBathSupplies?.(true);
   try{animated=!!(await effects?.stallStep?.(true));if(animated)await effects.stallStep(false);}catch(error){console.warn('Stall presentation',error);}
   if(actor!==s||actor.scene!=='rental-washroom')return;
-  if(animated){overlay=document.createElement('div');overlay.setAttribute('role','status');overlay.textContent='正在盥洗……';Object.assign(overlay.style,{position:'absolute',left:'50%',bottom:'8%',transform:'translateX(-50%)',zIndex:'11',padding:'6px 13px',border:'1px solid #a48b55',borderRadius:'5px',color:'#eadcc4',background:'#18251fee',pointerEvents:'none'});$('sceneStage').append(overlay);effects?.startBath?.();await cityWait(4000);effects?.endBath?.();}
+  if(animated){overlay=document.createElement('div');overlay.setAttribute('role','status');overlay.textContent='正在盥洗……';Object.assign(overlay.style,{position:'absolute',left:'50%',bottom:'8%',transform:'translateX(-50%)',zIndex:'11',padding:'6px 13px',border:'1px solid #a48b55',borderRadius:'5px',color:'#eadcc4',background:'#18251fee',pointerEvents:'none'});$('sceneStage').append(overlay);effects?.startBath?.();await cityWait(4000);effects?.endBath?.();await cityWait(650);}
   if(actor!==s||actor.scene!=='rental-washroom')return;
   result=cityCore.act(actor,id,key);if(result.ok){save();if(animated){overlay?.remove();await effects.stallStep(true);await effects.stallStep(false);}}
  }catch(error){console.warn('Stall action',error);}
