@@ -2,7 +2,7 @@
 (function(root){'use strict';
  const doc=root.document,scene=doc.getElementById('scene'),art=doc.getElementById('washroom');
  if(!scene||!art||!root.DungeonWaterFlowV1)return;
- let water=null,mode=null,token=0,active=false;
+ let water=null,mode=null,token=0,active=false,bathArmed=false;
  const audio=root.DungeonWaterAudioV1?.create(),canvas=doc.createElement('canvas');
  canvas.width=1280;canvas.height=720;canvas.hidden=true;canvas.setAttribute('aria-hidden','true');
  Object.assign(canvas.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'3'});
@@ -15,10 +15,15 @@
   const emitter=next==='trial'?{id:'near',x:128.18417528394644,y:100+396*s,endX:128.18417528394644,endY:100+416*s,width:3.5*s,rippleX:10*s,rippleY:3*s}:{id:'near',x:435*4/3,y:266*4/3,endX:435*4/3,endY:298*4/3,width:3,rippleX:9,rippleY:3};
   water=root.DungeonWaterFlowV1.create({canvas,width:1280,height:720,emitters:[emitter],reducedMotion:reduced});
  }
- function stop(immediate=true){token++;active=false;water?.stopAll({immediate});if(immediate){audio?.stop();canvas.hidden=true;}else{audio?.click(false);audio?.setCount(0);}}
+ function stop(immediate=true){token++;active=false;bathArmed=false;water?.stopAll({immediate});if(immediate){audio?.stop();canvas.hidden=true;}else{audio?.click(false);audio?.setCount(0);}}
  function start({sound=true}={}){if(!visible()||!art.complete||!art.naturalWidth)return false;stop(true);setup();const own=++token;active=true;canvas.hidden=false;water.set('near',1);
-  audio?.setEnabled(sound);if(sound&&audio){audio.setCount(1);void audio.unlock().then(ok=>{if(ok&&token===own&&active&&visible())audio.click(true);});}return true;
+  audio?.setProfile?.('basin');audio?.setEnabled(sound);if(sound&&audio){audio.setCount(1);void audio.unlock().then(ok=>{if(ok&&token===own&&active&&visible())audio.click(true);});}return true;
  }
+
+ // Bath audio is independent of basin visuals; unlock during the original tap.
+ function prepareBath({sound=true}={}){stop(true);if(!visible()||!sound||!audio)return false;audio.setProfile?.('bath');audio.setEnabled(true);bathArmed=true;void audio.unlock();return true;}
+ function startBath(){if(!bathArmed||!visible())return false;audio.click(true);audio.setCount(1);return true;}
+ function endBath(){if(!bathArmed)return;bathArmed=false;audio.click(false);audio.setCount(0);}
 
  // The original artwork depicts closed stalls. Temporarily reveal the nearest stall
  // using its own base and curtain pixels; never alter other furnishings or save data.
@@ -119,7 +124,7 @@
  }
  function setBathSupplies(value){bathSupplies=!!value;paintSupplies();if(bathSupplies)void prepareSupplies();}
  function suppliesThumbnail(){return suppliesArt&&!suppliesArt.hidden&&suppliesArt.complete&&suppliesArt.naturalWidth?suppliesArt:null;}
- function sync(sceneId,sound,minute=0){syncTowel(minute);stallSoundEnabled=!!sound;if(!stallSoundEnabled)curtainAudio?.stopStallCurtain();if(sceneId!=='rental-washroom'||doc.hidden){setBathSupplies(false);stop(true);resetStall();return;}audio?.setEnabled(!!sound);void prepareStall();void prepareSupplies();}
+ function sync(sceneId,sound,minute=0){syncTowel(minute);stallSoundEnabled=!!sound;if(!stallSoundEnabled)curtainAudio?.stopStallCurtain();if(sceneId!=='rental-washroom'||doc.hidden){setBathSupplies(false);stop(true);resetStall();return;}if(!sound)bathArmed=false;audio?.setEnabled(!!sound);void prepareStall();void prepareSupplies();}
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden){setBathSupplies(false);stop(true);resetStall();}});root.addEventListener('pagehide',()=>{stop(true);resetStall();clearTowelArt();clearSuppliesArt();});art.addEventListener('error',()=>{stop(true);resetStall();});
- root.DungeonWashroomEffectsV1=Object.freeze({start,stop,sync,stallStep,resetStall,towelThumbnail,towelPresent,setBathSupplies,suppliesThumbnail});
+ root.DungeonWashroomEffectsV1=Object.freeze({start,stop,prepareBath,startBath,endBath,sync,stallStep,resetStall,towelThumbnail,towelPresent,setBathSupplies,suppliesThumbnail});
 })(window);
