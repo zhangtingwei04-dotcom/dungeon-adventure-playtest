@@ -7786,7 +7786,7 @@ async function cityWashInStall(id,key){
   effects=cityFrame?.contentWindow?.DungeonWashroomEffectsV1;
   try{animated=!!(await effects?.stallStep?.(true));if(animated)await effects.stallStep(false);}catch(error){console.warn('Stall presentation',error);}
   if(actor!==s||actor.scene!=='rental-washroom')return;
-  if(animated){overlay=document.createElement('div');overlay.setAttribute('role','status');overlay.textContent='正在盥洗……';Object.assign(overlay.style,{position:'absolute',left:'50%',bottom:'8%',transform:'translateX(-50%)',zIndex:'11',padding:'6px 13px',border:'1px solid #a48b55',borderRadius:'5px',color:'#eadcc4',background:'#18251fee',pointerEvents:'none'});$('sceneStage').append(overlay);await cityWait(1200);}
+  if(animated){overlay=document.createElement('div');overlay.setAttribute('role','status');overlay.textContent='正在盥洗……';Object.assign(overlay.style,{position:'absolute',left:'50%',bottom:'8%',transform:'translateX(-50%)',zIndex:'11',padding:'6px 13px',border:'1px solid #a48b55',borderRadius:'5px',color:'#eadcc4',background:'#18251fee',pointerEvents:'none'});$('sceneStage').append(overlay);await cityWait(4000);}
   if(actor!==s||actor.scene!=='rental-washroom')return;
   result=cityCore.act(actor,id,key);if(result.ok){save();if(animated){overlay?.remove();await effects.stallStep(true);await effects.stallStep(false);}}
  }catch(error){console.warn('Stall action',error);}
