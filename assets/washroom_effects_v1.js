@@ -7,7 +7,7 @@
  canvas.width=1280;canvas.height=720;canvas.hidden=true;canvas.setAttribute('aria-hidden','true');
  Object.assign(canvas.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'3'});
  art.after(canvas);
- const floorCanvas=doc.createElement('canvas');floorCanvas.width=1280;floorCanvas.height=720;floorCanvas.hidden=true;floorCanvas.id='washroomFloorRunoff';floorCanvas.setAttribute('aria-hidden','true');Object.assign(floorCanvas.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'4',visibility:'visible'});art.after(floorCanvas);
+ const floorCanvas=doc.createElement('canvas');floorCanvas.width=1280;floorCanvas.height=720;floorCanvas.hidden=true;floorCanvas.id='washroomFloorRunoff';floorCanvas.setAttribute('aria-hidden','true');Object.assign(floorCanvas.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'96',visibility:'visible',opacity:'1'});scene.append(floorCanvas);
  const reduced=()=>root.matchMedia('(prefers-reduced-motion: reduce)').matches;
  const visible=()=>scene.dataset.scene==='rental-washroom'&&!doc.hidden;
  const stalls=[
@@ -28,7 +28,7 @@
   const emitter=next==='trial'?{id:'near',x:128.18417528394644,y:100+396*s,endX:128.18417528394644,endY:100+416*s,width:3.5*s,rippleX:10*s,rippleY:3*s}:{id:'near',x:435*4/3,y:266*4/3,endX:435*4/3,endY:298*4/3,width:3,rippleX:9,rippleY:3};
   water=root.DungeonWaterFlowV1.create({canvas,width:1280,height:720,emitters:[emitter],reducedMotion:reduced});
  }
- function stop(immediate=true){token++;active=false;bathArmed=false;washUpActive=false;floorRunoff?.stop({immediate:true});water?.stopAll({immediate});if(immediate){audio?.stop();canvas.hidden=true;}else{audio?.click(false);audio?.setCount(0);}}
+ function stop(immediate=true){token++;active=false;bathArmed=false;washUpActive=false;floorRunoff?.stop({immediate:true});floorCanvas.style.removeProperty('display');water?.stopAll({immediate});if(immediate){audio?.stop();canvas.hidden=true;}else{audio?.click(false);audio?.setCount(0);}}
  function start({sound=true}={}){if(!visible()||!art.complete||!art.naturalWidth)return false;stop(true);setup();const own=++token;active=true;canvas.hidden=false;water.set('near',1);
   audio?.setProfile?.('basin');audio?.setEnabled(sound);if(sound&&audio){audio.setCount(1);void audio.unlock().then(ok=>{if(ok&&token===own&&active&&visible())audio.click(true);});}return true;
  }
@@ -46,8 +46,8 @@
 
  // Bath audio is independent of basin visuals; unlock during the original tap.
  function prepareBath({sound=true,stall=3}={}){stop(true);if(!visible()||!Number.isInteger(stall)||stall<1||stall>3)return false;resetStall();selectedStall=stall-1;bathArmed=true;audio?.setProfile?.('bath');audio?.setEnabled(sound);if(sound)void audio?.unlock();return true;}
- function startBath(){if(!bathArmed||!visible())return false;const visual=art.src.includes('art-trial-v1.svg')&&floorRunoff?.start(stalls[selectedStall].paths,stalls[selectedStall].area);audio?.click(true);audio?.setCount(1);return !!visual;}
- function endBath(){if(!bathArmed)return;bathArmed=false;floorRunoff?.stop();audio?.click(false);audio?.setCount(0);}
+ function startBath(){if(!bathArmed||!visible())return false;const visual=art.src.includes('art-trial-v1.svg')&&floorRunoff?.start(stalls[selectedStall].paths,stalls[selectedStall].area);if(visual){floorCanvas.style.display='block';floorCanvas.hidden=false;}audio?.click(true);audio?.setCount(1);return !!visual;}
+ function endBath(){if(!bathArmed)return;bathArmed=false;floorCanvas.style.removeProperty('display');floorRunoff?.stop();audio?.click(false);audio?.setCount(0);}
 
  // The original artwork depicts closed stalls. Temporarily reveal the nearest stall
  // using its own base and curtain pixels; never alter other furnishings or save data.
