@@ -1536,6 +1536,27 @@
         const facing=parentPreview?.corridorFacing;
         return window.DungeonCityTransitionsV1.passage(get('scene'),surface,game.scene==='rental-room'?'98% 72%':game.scene==='rental-corridor'?(facing==='stairs'?'64% 58%':'12% 70%'):'50% 60%',swap);},
       hitTest(x,y){
+        if(game.scene==='rental-corridor'){
+          const hall=get('corridor'),r=hall.getBoundingClientRect(),facing=hall.dataset.facing;
+          if(!r.width||!r.height||!hallDoorGeometry[facing])return null;
+          const px=(x-r.left)*1672/r.width,py=(y-r.top)*941/r.height;
+          if(px<0||py<0||px>1672||py>941)return null;
+          const mapping={'door-05':'return','door-04':'tenant-a','door-03':'tenant-b','door-02':'storage-room','door-01':'washroom'};
+          for(const [door,geo] of Object.entries(hallDoorGeometry[facing])){
+            const art=hall.querySelector('[data-hall-view="'+facing+'"] [data-door-id="'+door+'"]');if(!art)continue;
+            const ox=Number(art.getAttribute('x')),oy=Number(art.getAttribute('y')),poly=geo.leaf;
+            let hit=false;for(let i=0,j=6;i<8;j=i,i+=2){const xi=ox+poly[i],yi=oy+poly[i+1],xj=ox+poly[j],yj=oy+poly[j+1];if((yi>py)!==(yj>py)&&px<(xj-xi)*(py-yi)/(yj-yi)+xi)hit=!hit;}
+            const [cx,cy,rx,ry]=geo.knob;if(hit||((px-ox-cx)/rx)**2+((py-oy-cy)/ry)**2<=1)return mapping[door];
+          }
+          return null;
+        }
+        if(game.scene==='rental-street'){
+          const r=get('street').getBoundingClientRect();if(!r.width||!r.height)return null;
+          const px=(x-r.left)*960/r.width,py=(y-r.top)*540/r.height;
+          if(px>=126&&px<=211&&py>=235&&py<=390)return 'return';
+          if(px>=814&&px<=904&&py>=245&&py<=392)return 'report-office';
+          return null;
+        }
         if(game.scene==='rental-washroom'){
           const art=get('washroom'),r=art.getBoundingClientRect();
           if(!art.complete||!art.naturalWidth||!r.width||!r.height)return null;
