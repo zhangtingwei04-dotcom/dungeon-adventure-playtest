@@ -11,9 +11,9 @@
  const reduced=()=>root.matchMedia('(prefers-reduced-motion: reduce)').matches;
  const visible=()=>scene.dataset.scene==='rental-washroom'&&!doc.hidden;
  const stalls=[
-  {x:848,y:177,w:64,h:290,rail:37,paths:[[878,466,830,485,698,530,32],[895,470,853,512,730,553,25],[859,465,811,480,682,519,19],[880,470,879,511,966,548,18]]},
-  {x:942,y:123,w:90,h:383,rail:46,paths:[[976,505,976,530,995,554,40],[1004,508,1039,541,1010,555,30],[951,502,889,532,750,568,24],[984,511,920,566,806,610,24]]},
-  {x:1073,y:44,w:165,h:519,rail:62,paths:[[1188,573,1120,607,996,555,49],[1152,562,1083,583,996,555,39],[1224,580,1148,624,1008,556,33],[1100,549,1060,552,995,554,23],[1202,584,1090,654,872,654,32]]}
+  {x:848,y:177,w:64,h:290,rail:37,area:{source:[880,473],drain:[711,534],ripple:25,outline:[[844,469],[878,475],[912,484],[925,511],[902,544],[849,576],[784,586],[749,568],[710,538],[674,513],[657,497],[709,484],[783,480],[822,477]]},paths:[[878,466,830,485,698,530,32],[895,470,853,512,730,553,25],[859,465,811,480,682,519,19],[880,470,879,511,966,548,18]]},
+  {x:942,y:123,w:90,h:383,rail:46,area:{source:[982,512],drain:[995,554],ripple:31,outline:[[942,504],[977,507],[1017,515],[1053,535],[1063,566],[1033,601],[982,623],[909,638],[844,625],[808,604],[769,579],[746,555],[783,536],[841,529],[891,510]]},paths:[[976,505,976,530,995,554,40],[1004,508,1039,541,1010,555,30],[951,502,889,532,750,568,24],[984,511,920,566,806,610,24]]},
+  {x:1073,y:44,w:165,h:519,rail:62,area:{source:[1160,570],drain:[995,554],ripple:42,outline:[[1073,548],[1120,557],[1183,570],[1232,581],[1257,608],[1273,658],[1250,697],[1192,711],[1111,716],[1030,706],[956,687],[905,660],[869,629],[861,602],[895,578],[947,553],[996,541],[1037,540]]},paths:[[1188,573,1120,607,996,555,49],[1152,562,1083,583,996,555,39],[1224,580,1148,624,1008,556,33],[1100,549,1060,552,995,554,23],[1202,584,1090,654,872,654,32]]}
  ];
  let selectedStall=2;
  const floorRunoff=root.DungeonWaterFlowV1.createRunoff?.({canvas:floorCanvas,reducedMotion:reduced,
@@ -43,7 +43,7 @@
 
  // Bath audio is independent of basin visuals; unlock during the original tap.
  function prepareBath({sound=true,stall=3}={}){stop(true);if(!visible()||!Number.isInteger(stall)||stall<1||stall>3)return false;resetStall();selectedStall=stall-1;bathArmed=true;audio?.setProfile?.('bath');audio?.setEnabled(sound);if(sound)void audio?.unlock();return true;}
- function startBath(){if(!bathArmed||!visible())return false;if(art.src.includes('art-trial-v1.svg'))floorRunoff?.start(stalls[selectedStall].paths);audio?.click(true);audio?.setCount(1);return true;}
+ function startBath(){if(!bathArmed||!visible())return false;if(art.src.includes('art-trial-v1.svg'))floorRunoff?.start(stalls[selectedStall].paths,stalls[selectedStall].area);audio?.click(true);audio?.setCount(1);return true;}
  function endBath(){if(!bathArmed)return;bathArmed=false;floorRunoff?.stop();audio?.click(false);audio?.setCount(0);}
 
  // The original artwork depicts closed stalls. Temporarily reveal the nearest stall
