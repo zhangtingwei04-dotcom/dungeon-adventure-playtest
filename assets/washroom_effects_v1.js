@@ -2,7 +2,7 @@
 (function(root){'use strict';
  const doc=root.document,scene=doc.getElementById('scene'),art=doc.getElementById('washroom');
  if(!scene||!art||!root.DungeonWaterFlowV1)return;
- let water=null,mode=null,token=0,active=false,bathArmed=false;
+ let water=null,mode=null,token=0,active=false,bathArmed=false,washUpActive=false;
  const audio=root.DungeonWaterAudioV1?.create(),canvas=doc.createElement('canvas');
  canvas.width=1280;canvas.height=720;canvas.hidden=true;canvas.setAttribute('aria-hidden','true');
  Object.assign(canvas.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'3'});
@@ -15,9 +15,20 @@
   const emitter=next==='trial'?{id:'near',x:128.18417528394644,y:100+396*s,endX:128.18417528394644,endY:100+416*s,width:3.5*s,rippleX:10*s,rippleY:3*s}:{id:'near',x:435*4/3,y:266*4/3,endX:435*4/3,endY:298*4/3,width:3,rippleX:9,rippleY:3};
   water=root.DungeonWaterFlowV1.create({canvas,width:1280,height:720,emitters:[emitter],reducedMotion:reduced});
  }
- function stop(immediate=true){token++;active=false;bathArmed=false;water?.stopAll({immediate});if(immediate){audio?.stop();canvas.hidden=true;}else{audio?.click(false);audio?.setCount(0);}}
+ function stop(immediate=true){token++;active=false;bathArmed=false;washUpActive=false;water?.stopAll({immediate});if(immediate){audio?.stop();canvas.hidden=true;}else{audio?.click(false);audio?.setCount(0);}}
  function start({sound=true}={}){if(!visible()||!art.complete||!art.naturalWidth)return false;stop(true);setup();const own=++token;active=true;canvas.hidden=false;water.set('near',1);
   audio?.setProfile?.('basin');audio?.setEnabled(sound);if(sound&&audio){audio.setCount(1);void audio.unlock().then(ok=>{if(ok&&token===own&&active&&visible())audio.click(true);});}return true;
+ }
+
+ // Water visuals follow the faucet only; brushing and rinsing use finite sounds.
+ function beginWashUp(options){washUpActive=start(options);return washUpActive;}
+ function washUpStep(step){
+  if(!washUpActive||!visible())return false;
+  if(step==='close'){water?.stopAll({immediate:false});audio?.click(false);audio?.setCount(0);}
+  else if(step==='brush'||step==='rinse'){audio?.playHygiene?.(step);}
+  else if(step==='fill'){canvas.hidden=false;water?.set('near',1);audio?.click(true);audio?.setCount(1);}
+  else return false;
+  return true;
  }
 
  // Bath audio is independent of basin visuals; unlock during the original tap.
@@ -126,5 +137,5 @@
  function suppliesThumbnail(){return suppliesArt&&!suppliesArt.hidden&&suppliesArt.complete&&suppliesArt.naturalWidth?suppliesArt:null;}
  function sync(sceneId,sound,minute=0){syncTowel(minute);stallSoundEnabled=!!sound;if(!stallSoundEnabled)curtainAudio?.stopStallCurtain();if(sceneId!=='rental-washroom'||doc.hidden){setBathSupplies(false);stop(true);resetStall();return;}if(!sound)bathArmed=false;audio?.setEnabled(!!sound);void prepareStall();void prepareSupplies();}
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden){setBathSupplies(false);stop(true);resetStall();}});root.addEventListener('pagehide',()=>{stop(true);resetStall();clearTowelArt();clearSuppliesArt();});art.addEventListener('error',()=>{stop(true);resetStall();});
- root.DungeonWashroomEffectsV1=Object.freeze({start,stop,prepareBath,startBath,endBath,sync,stallStep,resetStall,towelThumbnail,towelPresent,setBathSupplies,suppliesThumbnail});
+ root.DungeonWashroomEffectsV1=Object.freeze({start,stop,beginWashUp,washUpStep,prepareBath,startBath,endBath,sync,stallStep,resetStall,towelThumbnail,towelPresent,setBathSupplies,suppliesThumbnail});
 })(window);
