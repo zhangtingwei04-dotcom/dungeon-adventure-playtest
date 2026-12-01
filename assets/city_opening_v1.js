@@ -60,17 +60,38 @@
  // Visual plans never advance time, emit events, or mutate the live actor.
  const visualCopy=a=>JSON.parse(JSON.stringify({scene:a.scene,seed:a.seed,worldMinutes:a.worldMinutes,flags:a.flags,storageV1:a.storageV1,equipmentV1:a.equipmentV1,items:a.items}));
  function sleepVisualPreparation(a){const snapshot=visualCopy(a),result=prepareSleep(snapshot,{visual:true});return result.ok?snapshot:null;}
+ // Shared clothing presentation: remove displaced garments before equipping replacements.
  function sleepVisualSteps(from,to,mode){
-  const state=visualCopy(from),steps=[],taking=mode==='take';
-  const garments=wardrobeItems.filter(item=>itemLocation(from,item.id)!==itemLocation(to,item.id)&&(taking?itemLocation(to,item.id)===storage.equip(item):itemLocation(to,item.id)===storage.home(item)));
+  const state=visualCopy(from),steps=[],taking=mode==='take',changing=mode==='change';
+  const differs=item=>itemLocation(from,item.id)!==itemLocation(to,item.id);
+  const slotOrder=(item,putOn)=>({feet:putOn?2:0,chest:1,legs:putOn?0:2}[item.slot]??3);
+  const stores=wardrobeItems.filter(item=>differs(item)&&itemLocation(to,item.id)===storage.home(item)).sort((a,b)=>slotOrder(a,false)-slotOrder(b,false));
+  const wears=wardrobeItems.filter(item=>differs(item)&&itemLocation(to,item.id)===storage.equip(item)).sort((a,b)=>slotOrder(a,true)-slotOrder(b,true));
+  const carried=changing?wardrobeItems.filter(item=>differs(item)&&itemLocation(to,item.id)==='carried'):[];
+  const garments=[...(!taking?stores.map(item=>({item,mode:'store'})):[]),...(taking||changing?wears.map(item=>({item,mode:'take'})):[]),...carried.map(item=>({item,mode:'take'}))];
   if(garments.length){
-   (state.flags.furnitureOpen??={}).wardrobe=true;steps.push({kind:'wardrobe',state:visualCopy(state),wait:460});
-   for(const item of garments){const before=visualCopy(state);const result=storage.apply(state.storageV1,wardrobeItems,state.equipmentV1,[{id:item.id,to:itemLocation(to,item.id)}]);if(result.ok)steps.push({kind:'item',id:item.id,label:item.name,before,state:visualCopy(state)});}
-   state.flags.furnitureOpen.wardrobe=false;steps.push({kind:'wardrobe',state:visualCopy(state),wait:460});
+   const wasOpen=!!state.flags.furnitureOpen?.wardrobe,keepOpen=changing&&!!to.flags.furnitureOpen?.wardrobe;
+   if(!wasOpen){(state.flags.furnitureOpen??={}).wardrobe=true;steps.push({kind:'wardrobe',state:visualCopy(state),wait:460});}
+   for(const {item,mode:direction} of garments){
+    const before=visualCopy(state),result=storage.apply(state.storageV1,wardrobeItems,state.equipmentV1,[{id:item.id,to:itemLocation(to,item.id)}]);
+    if(result.ok)steps.push({kind:'item',id:item.id,label:item.name,mode:direction,before,state:visualCopy(state)});
+   }
+   if(!keepOpen){state.flags.furnitureOpen.wardrobe=false;steps.push({kind:'wardrobe',state:visualCopy(state),wait:460});}
   }
-  for(const bag of bags(from)){const target=bagById(to,bag.id);if(!target||target.location===bag.location||(taking?target.location!=='carried':bag.location!=='carried'))continue;
+  if(!changing)for(const bag of bags(from)){const target=bagById(to,bag.id);if(!target||target.location===bag.location||(taking?target.location!=='carried':bag.location!=='carried'))continue;
    const before=visualCopy(state),result=moveBag(state,bag.id,target.location,{sleep:true});
-   if(result.ok)steps.push({kind:'bag',id:bag.id,label:bag.label,before,state:visualCopy(state)});
+   if(result.ok)steps.push({kind:'bag',id:bag.id,label:bag.label,mode,before,state:visualCopy(state)});
+  }
+  return steps;
+ }
+ // Sequence lights using snapshots; the live state remains a single validated action.
+ function lightVisualSteps(from,to){
+  const state=visualCopy(to),old=from.flags?.furnitureOpen||{},target=to.flags?.furnitureOpen||{};
+  const lights=state.flags.furnitureOpen??={};for(const id of ['desk-lamp','lamp'])lights[id]=!!old[id];
+  const steps=[];
+  for(const [on,order] of [[false,['desk-lamp','lamp']],[true,['lamp','desk-lamp']]])for(const id of order){
+   if(!!target[id]!==on||!!lights[id]===on)continue;
+   lights[id]=on;steps.push({id,on,state:visualCopy(state),wait:650});
   }
   return steps;
  }
@@ -394,5 +415,5 @@
    events.appendTravel(a,'daily',(storing?'將物品存入':'從'+target+'取出')+(storing?target+'：':'：')+moved.join('、')+'。','');
   }});
  }
- return Object.freeze({version:"1.19.0",washroomHours,washroomAccess,washroomStock,validWashroomStock,washroomCycle,scheduledAccess,itemCatalog,locationGraph,sleepVisualPreparation,sleepVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,entryBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,seatedAtDesk,deskContext,leaveDesk,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
+ return Object.freeze({version:"1.19.0",washroomHours,washroomAccess,washroomStock,validWashroomStock,washroomCycle,scheduledAccess,itemCatalog,locationGraph,sleepVisualPreparation,sleepVisualSteps,lightVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,entryBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,seatedAtDesk,deskContext,leaveDesk,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
 })(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.16.0',requires:['items.catalog','engine.time','engine.events','character.life-actions','items.containers','scene.object-interaction','scene.action-flow','character.equipment','world.access','world.locations'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);
