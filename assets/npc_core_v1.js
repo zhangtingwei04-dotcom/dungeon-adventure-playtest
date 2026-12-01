@@ -119,12 +119,34 @@
   const gender=known('gender')||'unknown';
   return {id,displayName:known('name')||'陌生人',gender,genderLabel:genderLabel(gender),age:known('age'),education:known('education'),role:known('role'),encounteredAt:k.encounteredAt,knownFields:Object.keys(k.facts).filter(field=>knowable(def,field)),relationship:{met:v.relationship.met,affinity:v.relationship.affinity,conversations:v.relationship.conversations}};
  }
+
+ // Shared encounter authority: no scene sprite, no hidden identity disclosure.
+ function encounterOptions(actor){
+  if(!minute(actor?.worldMinutes))return [];
+  return Array.from(definitions.keys()).flatMap(id=>{
+   const routine=routineAt(id,actor.seed,actor.worldMinutes);
+   if(!routine?.canTalk||routine.location!==actor.scene)return [];
+   const known=publicProfile(actor,id);
+   return [{id,label:known?.knownFields.includes('name')?known.displayName:'陌生住戶'}];
+  });
+ }
+ function beginConversation(actor,id,expectedMinute){
+  if(actor?.worldMinutes!==expectedMinute||!encounterOptions(actor).some(v=>v.id===id))return {ok:false,reason:'對方已經離開，或現在不方便交談。'};
+  ensure(actor);encounter(actor,id);
+  const v=snapshot(actor,id).state,first=!v.relationship.met;
+  const result=update(actor,id,{relationship:{met:true,conversations:v.relationship.conversations+1,lastTalk:actor.worldMinutes}});
+  return result.ok?{ok:true,first,profile:publicProfile(actor,id)}:result;
+ }
+ function introduce(actor,id,expectedMinute){
+  if(actor?.worldMinutes!==expectedMinute||!encounterOptions(actor).some(v=>v.id===id)||!snapshot(actor,id)?.state.relationship.met)return false;
+  return learn(actor,id,'name','introduction');
+ }
  function knownPeople(actor,gender=null){
   return Array.from(definitions.keys(),id=>publicProfile(actor,id)).filter(v=>v&&(gender===null||v.gender===gender));
  }
  function atLocation(actor,location){return Array.from(definitions.keys()).map(id=>snapshot(actor,id)).filter(v=>v&&v.state.location===location);}
- root.DungeonNpcCoreV1=freeze({version:'1.3.0',routineAt,register,definition,definitions:()=>Array.from(definitions.values()),genders,genderLabel,byGender,bathPolicies,canUseBath,encounter,learn,publicProfile,knownPeople,activities,moods,places,valid,ensure,snapshot,update,atLocation});
- root.DungeonEngineV1.register({id:'npc.core',version:'1.3.0',requires:['engine.time']});
+ root.DungeonNpcCoreV1=freeze({version:'1.4.0',encounterOptions,beginConversation,introduce,routineAt,register,definition,definitions:()=>Array.from(definitions.values()),genders,genderLabel,byGender,bathPolicies,canUseBath,encounter,learn,publicProfile,knownPeople,activities,moods,places,valid,ensure,snapshot,update,atLocation});
+ root.DungeonEngineV1.register({id:'npc.core',version:'1.4.0',requires:['engine.time']});
  root.DungeonEngineV1.register({id:'npc.schedule',version:'1.0.0',requires:['npc.core']});
  root.DungeonEngineV1.onTime('npc.schedule',actor=>{if(actor.npcV1!==undefined)ensure(actor);});
 })(window);
