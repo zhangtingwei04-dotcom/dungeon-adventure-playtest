@@ -107,6 +107,7 @@
   const viewing=()=>inside&&visible()||portalView();
   function suspend(){finishWipe();stopMirrorTimer();shown=false;layer.style.display='none';for(const g of groups){g.style.transition='none';g.style.opacity='0';}canvas.hidden=true;ambient.style.transition='none';ambient.style.opacity='0';wanted=[0,0,0];}
   function update(next){
+   const previousPlayer=settings.player,previousNpc=Number(settings.npc)||0;
    settings={...settings,...next};
    const inRoom=settings.sceneId===undefined?visible():settings.sceneId==='rental-washroom';
    if(Number.isFinite(next.minute)){
@@ -119,6 +120,11 @@
    }
    inside=inRoom;
    if(!inside)settings.player=-1;
+   // A new shower supplies fresh vapor: release the post-wipe delay without
+   // resetting the current visual levels or the other panels' existing fog.
+   const freshPlayer=Number.isInteger(settings.player)&&settings.player>=0&&settings.player<3&&settings.player!==previousPlayer;
+   const freshNpc=(Number(settings.npc)||0)>previousNpc;
+   if(freshPlayer||freshNpc)wipedAt.fill(null);
    const values=targets(settings),total=values.reduce((a,b)=>a+b,0);
    // NPC activity may sustain vapor even when the player is absent.
    roomMist=Math.max(roomMist,clamp(total*.66,0,.91));
@@ -135,7 +141,7 @@
    syncMirror();wanted=values;
   }
   function player(index){update({player:index});}
-  return Object.freeze({update,player,suspend,wipeMirror,mirrorStatus:()=>({level:Math.max(...mirrorLevels),target:Math.max(...mirrorGoals),levels:[...mirrorLevels],targets:[...mirrorGoals],wipedAt:[...wipedAt],wiping:wipe?.index??null,panels:mirrorLevels.map((level,index)=>({index,level,available:inside&&!legacy()&&!wipe&&level>=.015})),available:inside&&!legacy()&&!wipe&&mirrorLevels.some(v=>v>=.015)}),status:()=>({levels:groups.map(g=>Number(g.style.opacity)),target:[...wanted],hidden:!shown,roomMist,renderer:'dom-overlay-v9-independent-mirrors',inside,view:portalView()?'doorway':inside?'room':'away',npc:settings.npc,lastMinute,zIndex:layer.style.zIndex})});
+  return Object.freeze({update,player,suspend,wipeMirror,mirrorStatus:()=>({level:Math.max(...mirrorLevels),target:Math.max(...mirrorGoals),levels:[...mirrorLevels],targets:[...mirrorGoals],wipedAt:[...wipedAt],wiping:wipe?.index??null,panels:mirrorLevels.map((level,index)=>({index,level,available:inside&&!legacy()&&!wipe&&level>=.015})),available:inside&&!legacy()&&!wipe&&mirrorLevels.some(v=>v>=.015)}),status:()=>({levels:groups.map(g=>Number(g.style.opacity)),target:[...wanted],hidden:!shown,roomMist,renderer:'dom-overlay-v10-fresh-shower-refog',inside,view:portalView()?'doorway':inside?'room':'away',npc:settings.npc,lastMinute,zIndex:layer.style.zIndex})});
  }
  root.DungeonWashroomSteamV1=Object.freeze({create,targets,advance,temperatureFactor});
 })(window);
