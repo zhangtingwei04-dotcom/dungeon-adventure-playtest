@@ -17,12 +17,18 @@ root.DungeonMindCoreV1=(function buildCore(){
  ["影","塑象流","造象 凝形 擬物","映心流","心映 留影 復景","幻形流","虛界 迷象 障目"],
  ["滅","歸寂流","靜寂 息火 沉默","斷律流","斷弦 離繫 截脈","無相流","歸無 崩象 化塵"],
  ["續","織律流","千繫 結網 交脈","繫命流","長繫 續息 命環","連心流","共鳴 通感 傳意"]];
- const schools=freeze(groups.flatMap((g,i)=>[0,1,2].map(j=>({id:"school-"+i+"-"+j,phase:g[0],name:g[j*2+1],draftMoves:g[j*2+2].split(" ")}))));
+ const schoolNames=["本心流","天輝流","萬生流","遺響流","映世流","歸寂流","長繫流"];
+ const schoolMottos=["萬般變化，始於本心。","輝照天地，萬物得現。","因變而生，因生而變。","形有所逝，響有所存。","世有萬象，心有所映。","盛衰有時，終有所歸。","緣起相繫，綿延不息。"];
+ const legacySchools=freeze(groups.flatMap((g,i)=>[0,1,2].map(j=>({id:"school-"+i+"-"+j,phase:g[0],name:g[j*2+1],draftMoves:g[j*2+2].split(" "),schoolId:"school-"+i}))));
+ const schools=freeze(groups.map((g,i)=>({id:"school-"+i,phase:g[0],name:schoolNames[i],motto:schoolMottos[i],draftMoves:legacySchools.filter(s=>s.schoolId==="school-"+i).flatMap(s=>s.draftMoves)})));
+ const migrateSchoolId=id=>legacySchools.find(s=>s.id===id)?.schoolId??id;
+ function heritageOptions(p){const v=validateProfile(p);if(!v.ok)throw Error(v.errors.join(","));return v.school.draftMoves.slice();}
+
  // Historical profile migration is explicit; canonical phase keys use 輝.
  const migratePhase=p=>p==="光"?"輝":p==="熱"?"熾":p;
  function migrateProfile(p){
   if(!p||typeof p!=="object")throw Error("INVALID_PROFILE");
-  const next={...p,main:migratePhase(p.main),phases:Array.isArray(p.phases)?p.phases.map(migratePhase):p.phases,skills:Array.isArray(p.skills)?p.skills.map(s=>({...s,allocations:Array.isArray(s.allocations)?s.allocations.map(a=>({...a,phase:migratePhase(a.phase)})):s.allocations,displayPhases:Array.isArray(s.displayPhases)?s.displayPhases.map(migratePhase):s.displayPhases})):p.skills};
+  const next={...p,schoolId:migrateSchoolId(p.schoolId),main:migratePhase(p.main),phases:Array.isArray(p.phases)?p.phases.map(migratePhase):p.phases,skills:Array.isArray(p.skills)?p.skills.map(s=>({...s,...(s.schoolId===undefined?{}:{schoolId:migrateSchoolId(s.schoolId)}),allocations:Array.isArray(s.allocations)?s.allocations.map(a=>({...a,phase:migratePhase(a.phase)})):s.allocations,displayPhases:Array.isArray(s.displayPhases)?s.displayPhases.map(migratePhase):s.displayPhases})):p.skills};
   const v=validateProfile(next);if(!v.ok)throw Error(v.errors.join(","));
   return next;
  }
@@ -38,12 +44,13 @@ root.DungeonMindCoreV1=(function buildCore(){
   if(p?.main!==null&&!validPhase(p?.main))errors.push("INVALID_MAIN");
   if(Array.isArray(learned)&&((learned.length>0&&!learned.includes(p?.main))||(learned.length===0&&p?.main!==null)))errors.push("MAIN_NOT_LEARNED");
   if(school&&school.phase!=="燈"&&(!Array.isArray(learned)||!learned.includes(school.phase)))errors.push("SCHOOL_PHASE_NOT_LEARNED");
+  if(school&&school.phase!=="燈"&&p?.main!==school.phase)errors.push("SCHOOL_MAIN_MISMATCH");
   if(!Array.isArray(p?.observations)||p.observations.some(x=>!str(x))||new Set(p.observations).size!==p.observations.length)errors.push("INVALID_OBSERVATIONS");
   if(!Array.isArray(p?.skills)||p.skills.some(s=>!s||!str(s.id))||new Set(p.skills.map(s=>s?.id)).size!==p.skills.length)errors.push("INVALID_SKILL_LIBRARY");
   return {ok:errors.length===0,errors,school};
  }
  function createProfile({schoolId,main=null,phases:learned=[]}){
-  const p={schema:1,schoolId,main,phases:[...learned],observations:[],skills:[]};
+  const p={schema:1,schoolId:migrateSchoolId(schoolId),main,phases:[...learned],observations:[],skills:[]};
   const v=validateProfile(p);if(!v.ok)throw Error(v.errors.join(","));return p;
  }
  function observe(p,id){
@@ -81,7 +88,7 @@ root.DungeonMindCoreV1=(function buildCore(){
   const skill={id:d.id,name:d.name,schoolId:p.schoolId,allocations:d.allocations.map(a=>({...a})),materials:[...d.materials],sourceId:d.sourceId??null,displayPhases:v.displayPhases,kind:d.sourceId?"adaptation":"original"};
   return {...p,skills:[...p.skills,skill]};
  }
- return freeze({version:"1.2.0",migratePhase,migrateProfile,phases,branches,realms,basics,advanced,schools,combinations,opposite,efficiency,legalPhases,validateProfile,createProfile,observe,validateSkill,createSkill});
+ return freeze({version:"1.3.0",migratePhase,migrateSchoolId,migrateProfile,heritageOptions,legacySchools,phases,branches,realms,basics,advanced,schools,combinations,opposite,efficiency,legalPhases,validateProfile,createProfile,observe,validateSkill,createSkill});
 })();
-if(root.DungeonEngineV1)root.DungeonEngineV1.register({id:'mind.core',version:'1.2.0',requires:['engine.registry']});
+if(root.DungeonEngineV1)root.DungeonEngineV1.register({id:'mind.core',version:'1.3.0',requires:['engine.registry']});
 })(window);

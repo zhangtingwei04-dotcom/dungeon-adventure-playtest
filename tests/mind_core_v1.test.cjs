@@ -5,7 +5,7 @@ const c=ctx.window.DungeonMindCoreV1;
 if(!ctx.window.DungeonEngineV1.status().some(x=>x.id==='mind.core'&&x.state==='ready'))throw Error('registry');
 const count=(function runTests(c){
  let count=0;const check=(x,m)=>{if(!x)throw Error(m);count++};const near=(a,b)=>Math.abs(a-b)<1e-8;
- check(c.schools.length===21,"schools");check(c.schools.flatMap(s=>s.draftMoves).length===63,"moves");check(new Set(c.schools.flatMap(s=>s.draftMoves)).size===63,"unique moves");check(Object.values(c.branches).flat().length===18,"branches");check(c.realms.length===7,"realms");
+ check(c.schools.length===7,"schools");check(c.schools.flatMap(s=>s.draftMoves).length===63,"moves");check(new Set(c.schools.flatMap(s=>s.draftMoves)).size===63,"unique moves");check(Object.values(c.branches).flat().length===18,"branches");check(c.realms.length===7,"realms");
  for(const [n,num] of [[0,1],[1,6],[2,12],[3,8]])check(c.combinations.filter(x=>x.length===n).length===num,"combos "+n);
  for(const p of c.phases){check(c.efficiency(p,p)===100,"main");check(c.efficiency(p,"燈")===100,"lamp");for(const q of c.phases)check((c.efficiency(p,q)===0)===c.opposite(p,q),"opposite");}
  check(c.efficiency("影","續")===40,"far");check(c.efficiency("滅","續")===75,"adjacent");check(!c.legalPhases(["熾","輝","影"]),"secondary opposition");
@@ -35,13 +35,22 @@ const count=(function runTests(c){
  const legacy={schema:1,schoolId:"school-1-1",main:"光",phases:["光"],observations:[],skills:[{id:"legacy",name:"原技能",allocations:[{phase:"光",branch:"發",share:100}],displayPhases:["光"]}]};
  const migrated=c.migrateProfile(legacy);
  check(c.validateProfile(migrated).ok&&migrated.main==="輝"&&migrated.skills[0].allocations[0].phase==="輝"&&migrated.skills[0].displayPhases[0]==="輝"&&legacy.main==="光","legacy migration");
- check(c.schools.find(s=>s.id==="school-1-1").name==="逐光流","stable school");
+ check(c.schools.find(s=>s.id==="school-1").name==="天輝流"&&c.legacySchools.find(s=>s.id==="school-1-1").name==="逐光流","stable school");
  check(c.branches.熾.join("")==="衍煉變"&&!Object.hasOwn(c.branches,"熱"),"canonical heat successor");
  check(c.opposite("熾","滅")&&c.efficiency("熾","輝")===75&&c.efficiency("熾","餘")===75,"unchanged heat wheel");
  const oldHeat={schema:1,schoolId:"school-2-0",main:"熱",phases:["熱","光"],observations:[],skills:[{id:"oldHeat",name:"原技能",allocations:[{phase:"熱",branch:"變",share:100}],displayPhases:["熱"]}]};
  const newHeat=c.migrateProfile(oldHeat);
  check(c.validateProfile(newHeat).ok&&newHeat.main==="熾"&&newHeat.phases.join("")==="熾輝"&&newHeat.skills[0].allocations[0].phase==="熾"&&newHeat.skills[0].displayPhases[0]==="熾"&&oldHeat.main==="熱","both historical phase keys migrate");
- check(c.schools.find(s=>s.id==="school-2-0").name==="化焰流","stable heat school");
+ check(c.schools.find(s=>s.id==="school-2").name==="萬生流"&&c.legacySchools.find(s=>s.id==="school-2-0").name==="化焰流","stable heat school");
+ check(c.legacySchools.length===21&&c.schools.every(s=>s.draftMoves.length===9),"all old lineages retained");
+ check(c.schools.map(s=>s.name).join("、")==="本心流、天輝流、萬生流、遺響流、映世流、歸寂流、長繫流","approved schools");
+ check(c.schools.map(s=>s.motto).join("|")==="萬般變化，始於本心。|輝照天地，萬物得現。|因變而生，因生而變。|形有所逝，響有所存。|世有萬象，心有所映。|盛衰有時，終有所歸。|緣起相繫，綿延不息。","approved mottos");
+ check(migrated.schoolId==="school-1"&&newHeat.schoolId==="school-2"&&legacy.schoolId==="school-1-1","immutable legacy migration");
+ let heaven=c.createProfile({schoolId:"school-1",main:"輝",phases:["輝"]});
+ check(c.heritageOptions(heaven).length===9&&c.heritageOptions(heaven).includes("穿星")&&c.heritageOptions(heaven).includes("光環"),"full inheritance eligibility");
+ check(!c.validateProfile({...heaven,main:"熾",phases:["輝","熾"]}).ok,"main phase fixed by school");
+ check(["界","透","發"].every(branch=>c.validateSkill(heaven,{id:"test-"+branch,name:branch,allocations:[{phase:"輝",branch,share:100}],materials:[]}).effective===100),"full main branch efficiency");
+ for(const legacySchool of c.legacySchools)check(c.migrateSchoolId(legacySchool.id)===legacySchool.schoolId,"legacy alias "+legacySchool.id);
  return count;
 })(c);
 console.log('Mind core: '+count+' rule assertions + registry check passed');
