@@ -1504,12 +1504,7 @@
       if(!g||!bounds.width||!bounds.height)return false;
       const mark=()=>{thumbState.set(canvas,{revision:visualRevision,width,height,at:now});return true;};
       const draw=(node)=>{if(node.tagName==='IMG'&&(!node.complete||!node.naturalWidth))return;const r=node.getBoundingClientRect();if(!r.width||!r.height)return;let opacity=1;for(let el=node;el&&el!==get('scene');el=el.parentElement){const cs=getComputedStyle(el);if(cs.display==='none'||cs.visibility==='hidden'||el.hidden)return;opacity*=Number(cs.opacity);}if(opacity<.01)return;g.save();g.globalAlpha=opacity;try{const filter=getComputedStyle(node).filter;if(filter&&filter!=='none')g.filter=filter;g.drawImage(node,(r.left-bounds.left)*width/bounds.width,(r.top-bounds.top)*height/bounds.height,r.width*width/bounds.width,r.height*height/bounds.height);}finally{g.restore();}};
-      if(game.scene==='rental-corridor')return corridorThumbnail(g,width,height)&&mark();
-      if(game.scene==='rental-washroom-entry'){const room=get('entryRoom'),base=room?.querySelector('.entry-base'),dark=room?.querySelector('.entry-dark');if(!base?.complete||!base.naturalWidth)return false;g.clearRect(0,0,width,height);draw(base);if(dark?.complete&&dark.naturalWidth)draw(dark);for(const prop of room.querySelectorAll('.entry-prop'))draw(prop);for(const node of entryTraceLayer?.layers()||[])draw(node);const basin=window.DungeonWashroomEffectsV1?.entryBasinThumbnail?.();if(basin)draw(basin);return mark();}
-      if(game.scene==='rental-washroom'){
-        const base=get('washroom');if(!base?.complete||!base.naturalWidth)return false;
-        g.clearRect(0,0,width,height);draw(base);
-        for(const node of window.DungeonWashroomEffectsV1?.thumbnailLayers?.()||[])draw(node);
+      const drawSteam=()=>{
         // Steam uses DOM gradients, not the legacy hidden canvas. Sample the same
         // live overlay opacity and geometry into the small information thumbnail.
         const steam=get('washroomSteamOverlay');
@@ -1540,6 +1535,31 @@
             }
           }finally{g.restore();}
         }
+      };
+      if(game.scene==='rental-corridor')return corridorThumbnail(g,width,height)&&mark();
+      if(game.scene==='rental-washroom-entry'){const room=get('entryRoom'),base=room?.querySelector('.entry-base'),dark=room?.querySelector('.entry-dark');if(!base?.complete||!base.naturalWidth)return false;g.clearRect(0,0,width,height);draw(base);if(dark?.complete&&dark.naturalWidth)draw(dark);for(const prop of room.querySelectorAll('.entry-prop'))draw(prop);for(const node of entryTraceLayer?.layers()||[])draw(node);const opening=room.querySelector('.entry-opening'),live=opening?.querySelector('.entry-live-room');
+        if(live){
+          const rect=opening.getBoundingClientRect();
+          g.save();try{
+            g.beginPath();g.rect((rect.left-bounds.left)*width/bounds.width,(rect.top-bounds.top)*height/bounds.height,rect.width*width/bounds.width,rect.height*height/bounds.height);g.clip();
+            const inside=live.querySelector('.entry-inside');if(inside)draw(inside);
+            for(const node of window.DungeonWashroomEffectsV1?.thumbnailLayers?.()||[])if(live.contains(node))draw(node);
+            if(live.contains(get('washroomSteamOverlay')))drawSteam();
+            // The original door art covers the unrevealed portion during sliding.
+            for(const door of opening.querySelectorAll('.entry-door')){
+              const d=door.getBoundingClientRect(),x=(d.left-bounds.left)*width/bounds.width,y=(d.top-bounds.top)*height/bounds.height,w=d.width*width/bounds.width,h=d.height*height/bounds.height;
+              const source=room.dataset.entryLit==='true'?base:dark;
+              if(source?.complete&&source.naturalWidth){const baseRect=source.getBoundingClientRect(),left=door.classList.contains('entry-left'),sx=(rect.left-baseRect.left+(left?0:rect.width/2))/baseRect.width*source.naturalWidth,sy=(rect.top-baseRect.top)/baseRect.height*source.naturalHeight;
+                g.drawImage(source,sx,sy,rect.width/2/baseRect.width*source.naturalWidth,rect.height/baseRect.height*source.naturalHeight,x,y,w,h);}
+            }
+          }finally{g.restore();}
+        }
+        const basin=window.DungeonWashroomEffectsV1?.entryBasinThumbnail?.();if(basin)draw(basin);return mark();}
+      if(game.scene==='rental-washroom'){
+        const base=get('washroom');if(!base?.complete||!base.naturalWidth)return false;
+        g.clearRect(0,0,width,height);draw(base);
+        for(const node of window.DungeonWashroomEffectsV1?.thumbnailLayers?.()||[])draw(node);
+        drawSteam();
         return mark();
       }
       if(game.scene!=='rental-room'){
