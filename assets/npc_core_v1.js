@@ -46,12 +46,46 @@
  function valid(data,now){
   return minute(now)&&isMap(data)&&data.version===1&&isMap(data.residents)&&Object.entries(data.residents).every(([id,v])=>validResident(id,v,now));
  }
+
+ // Autonomous resident schedules: deterministic world-time projection, no wall clock,
+ // no hidden gender assignment, no player inventory or relationship changes.
+ const ainoRoutine=freeze([
+  [0,'home','sleep','daily'],[390,'home','prepare','daily'],
+  [400,'rental-corridor','travel','daily'],[405,'rental-washroom-entry','wash','daily'],
+  [419,'rental-corridor','return','daily'],[425,'home','dress','military'],
+  [450,'home','eat','military'],[475,'rental-corridor','travel','military'],
+  [480,'rental-street','travel','military'],[490,'town-away','work','military'],
+  [720,'town-away','eat','military'],[750,'town-away','rest','military'],
+  [780,'town-away','work','military'],[1040,'rental-street','return','military'],
+  [1050,'rental-corridor','return','military'],[1055,'home','dress','daily'],
+  [1080,'home','eat','daily'],[1140,'home','rest','daily'],
+  [1350,'rental-washroom-entry','wash','daily'],[1360,'home','rest','daily'],
+  [1390,'rental-washroom-entry','prepare','daily'],[1395,'rental-washroom','shower','daily'],
+  [1415,'rental-washroom-entry','return','daily'],[1420,'home','sleep','daily']
+ ].map(freeze));
+ function dailyShift(seed,day,id){
+  let h=2166136261;for(const ch of String(seed??0)+'|'+day+'|'+id)h=Math.imul(h^ch.charCodeAt(0),16777619);
+  return ((h>>>0)%11)-5;
+ }
+ function routineAt(id,seed,now){
+  const def=definition(id);if(id!=='aino'||!def||!minute(now))return null;
+  const day=Math.floor(now/1440),m=now%1440,jitter=dailyShift(seed,day,id);
+  const entries=ainoRoutine.map(([start,location,activity,outfit],i)=>({start:i===0?0:start+jitter,location:location==='home'?def.home:location,activity,outfit}));
+  const i=entries.findIndex(v=>v.start>m),current=entries[i===-1?entries.length-1:i-1],end=i===-1?1440:entries[i].start;
+  return {id,location:current.location,activity:current.activity,outfit:current.outfit,from:day*1440+current.start,until:day*1440+end,canTalk:!['sleep','shower','wash','dress','prepare'].includes(current.activity)&&['rental-corridor','rental-washroom-entry','rental-street'].includes(current.location)};
+ }
+ function applyRoutine(actor,id,v){
+  const routine=routineAt(id,actor.seed,actor.worldMinutes);if(!routine)return v;
+  const next={...v,location:routine.location,activity:routine.activity,outfit:routine.outfit,updatedAt:actor.worldMinutes};
+  if(!validResident(id,next,actor.worldMinutes))throw Error('Invalid NPC routine projection');
+  return next;
+ }
  function ensure(actor){
   if(!minute(actor?.worldMinutes))throw Error('Invalid NPC world time');
   if(actor.npcV1===undefined)actor.npcV1={version:1,residents:{}};
   if(!valid(actor.npcV1,actor.worldMinutes))throw Error('Invalid NPC save');
   for(const [id,def] of definitions)if(!Object.hasOwn(actor.npcV1.residents,id))actor.npcV1.residents[id]=fresh(def,actor.worldMinutes);
-  for(const [id,v] of Object.entries(actor.npcV1.residents))if(v.knowledge===undefined)v.knowledge=emptyKnowledge();
+  for(const [id,v] of Object.entries(actor.npcV1.residents)){if(v.knowledge===undefined)v.knowledge=emptyKnowledge();actor.npcV1.residents[id]=applyRoutine(actor,id,v);}
   return actor.npcV1;
  }
  function snapshot(actor,id){const def=definition(id);if(!def)return null;const state=actor?.npcV1?.residents?.[id];return validResident(id,state,actor.worldMinutes)?{profile:copy(def),state:copy(state)}:null;}
@@ -89,6 +123,8 @@
   return Array.from(definitions.keys(),id=>publicProfile(actor,id)).filter(v=>v&&(gender===null||v.gender===gender));
  }
  function atLocation(actor,location){return Array.from(definitions.keys()).map(id=>snapshot(actor,id)).filter(v=>v&&v.state.location===location);}
- root.DungeonNpcCoreV1=freeze({version:'1.2.0',register,definition,definitions:()=>Array.from(definitions.values()),genders,genderLabel,byGender,bathPolicies,canUseBath,encounter,learn,publicProfile,knownPeople,activities,moods,places,valid,ensure,snapshot,update,atLocation});
- root.DungeonEngineV1.register({id:'npc.core',version:'1.2.0',requires:['engine.time']});
+ root.DungeonNpcCoreV1=freeze({version:'1.3.0',routineAt,register,definition,definitions:()=>Array.from(definitions.values()),genders,genderLabel,byGender,bathPolicies,canUseBath,encounter,learn,publicProfile,knownPeople,activities,moods,places,valid,ensure,snapshot,update,atLocation});
+ root.DungeonEngineV1.register({id:'npc.core',version:'1.3.0',requires:['engine.time']});
+ root.DungeonEngineV1.register({id:'npc.schedule',version:'1.0.0',requires:['npc.core']});
+ root.DungeonEngineV1.onTime('npc.schedule',actor=>{if(actor.npcV1!==undefined)ensure(actor);});
 })(window);
