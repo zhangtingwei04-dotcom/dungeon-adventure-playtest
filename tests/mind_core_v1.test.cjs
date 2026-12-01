@@ -51,6 +51,22 @@ const count=(function runTests(c){
  check(!c.validateProfile({...heaven,main:"熾",phases:["輝","熾"]}).ok,"main phase fixed by school");
  check(["界","透","發"].every(branch=>c.validateSkill(heaven,{id:"test-"+branch,name:branch,allocations:[{phase:"輝",branch,share:100}],materials:[]}).effective===100),"full main branch efficiency");
  for(const legacySchool of c.legacySchools)check(c.migrateSchoolId(legacySchool.id)===legacySchool.schoolId,"legacy alias "+legacySchool.id);
+ check(c.prototypes.length===63&&new Set(c.prototypes.map(x=>x.id)).size===63&&c.prototypes.every(x=>x.mechanism.length>0),"all 63 original mechanisms");
+ check(c.prototypes.map(x=>x.name).join("|")===c.schools.flatMap(x=>x.draftMoves).join("|"),"names preserved");
+ const refs=c.prototypeOptions(heaven);const star=refs.find(x=>x.name==="穿星"),flash=refs.find(x=>x.name==="極閃");
+ const starDraft={id:"star",name:"星芒",materials:[],allocations:[{phase:"輝",share:100}],prototypeIds:[star.id,flash.id]};
+ check(c.validateSkill(heaven,starDraft).ok,"same-phase prototype combination");
+ const starProfile=c.createSkill(heaven,starDraft);
+ check(starProfile.skills[0].prototypeIds.join()===starDraft.prototypeIds.join()&&heaven.skills.length===0,"references persist immutably");
+ check(!c.validateSkill(heaven,{...starDraft,prototypeIds:[star.id,star.id]}).ok,"duplicate reference");
+ check(!c.validateSkill(heaven,{...starDraft,prototypeIds:["unknown"]}).ok,"unknown reference");
+ check(c.validateSkill(heaven,{...starDraft,allocations:[{phase:"燈",share:100}]}).errors.includes("PROTOTYPE_PHASE_REQUIRED"),"reference requires phase allocation");
+ check(c.validateSkill(pure,starDraft).errors.includes("PROTOTYPE_NOT_AVAILABLE"),"pure cannot access specialized references");
+ check(c.masteryCatalog(heaven).length===98&&c.masteryCatalog(starProfile).length===99,"mastery catalog all categories");
+ check(c.masteryLevel(heaven,"basic:流")===0,"mastery default");
+ const trained=c.setTrialMastery(heaven,"basic:流",95);
+ check(c.masteryLevel(trained,"basic:流")===95&&c.masteryLevel(heaven,"basic:流")===0,"independent immutable mastery");
+ for(const [id,value] of [["phase:影",99],["basic:流",101],["bad",0]]){let rejected=false;try{c.setTrialMastery(heaven,id,value)}catch{rejected=true}check(rejected,"invalid mastery rejected "+id)}
  return count;
 })(c);
 console.log('Mind core: '+count+' rule assertions + registry check passed');

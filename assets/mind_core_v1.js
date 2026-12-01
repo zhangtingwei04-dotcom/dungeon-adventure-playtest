@@ -24,6 +24,21 @@ root.DungeonMindCoreV1=(function buildCore(){
  const migrateSchoolId=id=>legacySchools.find(s=>s.id===id)?.schoolId??id;
  function heritageOptions(p){const v=validateProfile(p);if(!v.ok)throw Error(v.errors.join(","));return v.school.draftMoves.slice();}
 
+ const prototypeMechanics=[["集中於攻擊部位，接觸時釋放力量","將心火分配至下肢，輔助移動與步法","強化自身承受外力的能力","平復情緒及紊亂心火，提高控制穩定性","感知自身及周遭心火細微變化","收束雜念並集中注意力","衰弱時維持最低心火運作，不憑空補充","調節呼吸與心火運轉，降低不必要消耗","鞏固自身認知及意志，抵抗干擾"],["引導力量的作用方向","使力量沿指定路徑流動","將力量集中投射至指定位置","集中力量穿透阻隔","短時間快速釋放力量","高強度外展力量","擴大力量作用範圍","標定力量作用區域","形成環狀力量作用範圍"],["活化能量並促使轉變","提高物質或能量的活躍程度","使能量變化向周圍擴展","反覆淬鍊物質","淬鍊自身心火的運用品質","改變物質的特定性質","改變現有事物的狀態","在條件允許下逆轉部分轉化過程","使能量在不同狀態間反覆轉化"],["留下可辨識的心火印記","保留尚未消散的殘餘力量","保存特定存在痕跡","追溯事物留下的痕跡","感知殘留的記憶資訊","保存特定意念留下的影響","使既有回響再次呈現","利用作用後殘留的力量","重新利用尚存的殘餘心火"],["將心火構築為特定形象","穩定心火構成的形體","模擬已知物體的形態","將內心理解的形象映現","保留特定形象的映照","重新呈現已知景象","形成一定範圍內的虛幻景象","製造容易造成誤判的表象","干擾對真實形象的辨識"],["抑制特定力量的活動","使正在運作的心火作用停止","干擾特定心象技能的發動","切斷指定的力量連結","解除既有心火連結","阻斷特定能量傳遞路徑","使特定心象構造逐漸消解","破壞心象形體的穩定結構","使符合條件的物質結構逐漸瓦解"],["建立多個心火連結","使多個連結形成網絡","連接不同力量傳遞路徑","長時間維持特定連結","維持既有的心火運作","建立與生命活動相關的心火循環","使相連的心火產生呼應","透過連結傳遞感知資訊","透過心火連結傳遞意念"]];
+ const prototypes=freeze(schools.flatMap((s,i)=>s.draftMoves.map((name,j)=>({id:"prototype-"+i+"-"+j,name,phase:s.phase,schoolId:s.id,mechanism:prototypeMechanics[i][j],status:"reference"}))));
+ const methodMechanics=freeze({"燃":"喚起心火、調節輸出","守":"維持自身心象穩定","斂":"收束心火、減少外洩","流":"控制心火流動、技能銜接及相別切換","聚":"將心火集中於指定位置","護":"建立及強化防護","隱":"隱藏心火存在及性質","附":"使媒介承載心火","察":"感知及觀察心火變化","衡":"即時調整心火分配","湧":"短時間提高輸出速率"});
+ function prototypeOptions(p){const v=validateProfile(p);if(!v.ok)throw Error(v.errors.join(","));return prototypes.filter(x=>x.phase==="燈"||(v.school.phase!=="燈"&&p.phases.includes(x.phase)));}
+ // Reference selection does not grant learned abilities or executable effects.
+ function masteryCatalog(p){const v=validateProfile(p);if(!v.ok)throw Error(v.errors.join(","));return [
+  ...basics.map(name=>({id:"basic:"+name,name,kind:"基本功",eligible:true})),
+  ...advanced.map(name=>({id:"advanced:"+name,name,kind:"進階功",eligible:true})),
+  ...phases.map(name=>({id:"phase:"+name,name,kind:"相別",eligible:p.phases.includes(name)})),
+  ...phases.flatMap(phase=>branches[phase].map(name=>({id:"branch:"+phase+":"+name,name,phase,kind:"衍象",eligible:v.school.phase!=="燈"&&p.phases.includes(phase)}))),
+  ...prototypes.map(x=>({id:x.id,name:x.name,phase:x.phase,kind:"心象原型",eligible:prototypeOptions(p).some(y=>y.id===x.id)})),
+  ...p.skills.map(x=>({id:"skill:"+x.id,name:x.name,kind:"個人技能",eligible:true}))];}
+ function masteryLevel(p,id){const item=masteryCatalog(p).find(x=>x.id===id);if(!item)throw Error("UNKNOWN_MASTERY");const n=p.mastery?.[id]??0;if(!Number.isFinite(n)||n<0||n>100)throw Error("INVALID_MASTERY");return n;}
+ // Explicit developer/test input; no automatic XP or combat timing formula.
+ function setTrialMastery(p,id,level){const item=masteryCatalog(p).find(x=>x.id===id);if(!item?.eligible)throw Error("MASTERY_NOT_AVAILABLE");if(!Number.isFinite(level)||level<0||level>100)throw Error("INVALID_MASTERY");return {...p,mastery:{...p.mastery,[id]:level}};}
  // Historical profile migration is explicit; canonical phase keys use 輝.
  const migratePhase=p=>p==="光"?"輝":p==="熱"?"熾":p;
  function migrateProfile(p){
@@ -76,6 +91,14 @@ root.DungeonMindCoreV1=(function buildCore(){
    if(school?.phase==="燈"&&usedPhases.length>1)errors.push("PURE_LAMP_NO_COMBINATION");
    if(school&&school.phase!=="燈"&&usedPhases.length>1&&!usedPhases.includes(school.phase))errors.push("SCHOOL_CORE_REQUIRED");
   }
+  if(d?.prototypeIds!==undefined){
+   const ids=d.prototypeIds;
+   if(!Array.isArray(ids)||ids.some(x=>!str(x))||new Set(ids).size!==ids.length)errors.push("INVALID_PROTOTYPES");
+   else if(profile.ok){
+    const allowed=prototypeOptions(p);
+    for(const id of ids){const x=allowed.find(y=>y.id===id);if(!x)errors.push("PROTOTYPE_NOT_AVAILABLE");else if(!used.includes(x.phase))errors.push("PROTOTYPE_PHASE_REQUIRED");}
+   }
+  }
   const materials=d?.materials;
   if(!Array.isArray(materials)||materials.some(x=>!str(x))||new Set(materials).size!==materials.length)errors.push("INVALID_MATERIALS");
   else if(materials.some(x=>!p?.observations?.includes?.(x)))errors.push("OBSERVATION_REQUIRED");
@@ -85,10 +108,10 @@ root.DungeonMindCoreV1=(function buildCore(){
  }
  function createSkill(p,d){
   const v=validateSkill(p,d);if(!v.ok)throw Error(v.errors.join(","));
-  const skill={id:d.id,name:d.name,schoolId:p.schoolId,allocations:d.allocations.map(a=>({...a})),materials:[...d.materials],sourceId:d.sourceId??null,displayPhases:v.displayPhases,kind:d.sourceId?"adaptation":"original"};
+  const skill={id:d.id,name:d.name,schoolId:p.schoolId,allocations:d.allocations.map(a=>({...a})),materials:[...d.materials],...(d.prototypeIds===undefined?{}:{prototypeIds:[...d.prototypeIds]}),sourceId:d.sourceId??null,displayPhases:v.displayPhases,kind:d.sourceId?"adaptation":"original"};
   return {...p,skills:[...p.skills,skill]};
  }
- return freeze({version:"1.3.0",migratePhase,migrateSchoolId,migrateProfile,heritageOptions,legacySchools,phases,branches,realms,basics,advanced,schools,combinations,opposite,efficiency,legalPhases,validateProfile,createProfile,observe,validateSkill,createSkill});
+ return freeze({version:"1.4.0",prototypes,prototypeOptions,methodMechanics,masteryCatalog,masteryLevel,setTrialMastery,migratePhase,migrateSchoolId,migrateProfile,heritageOptions,legacySchools,phases,branches,realms,basics,advanced,schools,combinations,opposite,efficiency,legalPhases,validateProfile,createProfile,observe,validateSkill,createSkill});
 })();
-if(root.DungeonEngineV1)root.DungeonEngineV1.register({id:'mind.core',version:'1.3.0',requires:['engine.registry']});
+if(root.DungeonEngineV1)root.DungeonEngineV1.register({id:'mind.core',version:'1.4.0',requires:['engine.registry']});
 })(window);
