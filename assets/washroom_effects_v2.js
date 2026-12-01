@@ -91,12 +91,14 @@
  for(const node of [npcBasinCanvas,npcFloorCanvas]){node.width=640;node.height=360;node.hidden=true;node.setAttribute('aria-hidden','true');Object.assign(node.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'3'});}
  entryBasinRoom?.append(npcBasinCanvas);floorCanvas.before(npcFloorCanvas);
  const npcFloorAnchor=doc.createComment('npc-floor-home');npcFloorCanvas.before(npcFloorAnchor);
- const npcBasinFlow=root.DungeonWaterFlowV1.create({canvas:npcBasinCanvas,width:1280,height:720,emitters:[{id:'near',x:1113,y:386,endX:1113,endY:421,width:3,rippleX:12,rippleY:3.2}],reducedMotion:reduced});
+ let npcBasinMode='entry',npcBasinFlow=root.DungeonWaterFlowV1.create({canvas:npcBasinCanvas,width:1280,height:720,emitters:[{id:'near',x:1113,y:386,endX:1113,endY:421,width:3,rippleX:12,rippleY:3.2}],reducedMotion:reduced});
  const npcRunoff=root.DungeonWaterFlowV1.createRunoff?.({canvas:npcFloorCanvas,reducedMotion:reduced,polygon:[[622,478],[800,477],[846,469],[921,492],[941,501],[1048,530],[1073,542],[1251,585],[1280,608],[1280,720],[951,720],[622,478]],paths:stalls[2].paths});
- let npcState={sceneId:null,sound:false,activity:'idle',entryWater:false,slots:[],visitId:null},npcRunoffIndex=-1,npcTap=false,npcAudioUnlocked=false,npcUnlockPromise=null;
+ let npcState={sceneId:null,sound:false,activity:'idle',entryWater:false,innerWater:false,slots:[],visitId:null},npcRunoffIndex=-1,npcTap=false,npcAudioUnlocked=false,npcUnlockPromise=null;
  function refreshNpc(){
   const here=basinVisible(),front=entryBasinVisible(),allowed=here&&!doc.hidden;
-  const slots=npcState.slots,slot=slots[0]??-1,flow=allowed&&front&&npcState.entryWater&&!(washUpActive&&mode==='entry');
+  const slots=npcState.slots,slot=slots[0]??-1,targetMode=front?'entry':art.src.includes('art-trial-v1.svg')?'trial':'prototype';
+  if(allowed&&targetMode!==npcBasinMode){npcBasinFlow.destroy();npcTap=false;npcBasinCanvas.hidden=true;npcBasinMode=targetMode;if(front)entryBasinRoom.append(npcBasinCanvas);else basinAnchor.after(npcBasinCanvas);const s=5/6;const emitter=front?{id:'near',x:1113,y:386,endX:1113,endY:421,width:3,rippleX:12,rippleY:3.2}:targetMode==='trial'?{id:'near',x:128.18417528394644,y:100+396*s,endX:128.18417528394644,endY:100+416*s,width:3.5*s,rippleX:10*s,rippleY:3*s}:{id:'near',x:435*4/3,y:266*4/3,endX:435*4/3,endY:298*4/3,width:3,rippleX:9,rippleY:3};npcBasinFlow=root.DungeonWaterFlowV1.create({canvas:npcBasinCanvas,width:1280,height:720,emitters:[emitter],reducedMotion:reduced});}
+  const flow=allowed&&(front?npcState.entryWater:npcState.innerWater)&&!(washUpActive&&(mode==='entry')===front);
   if(flow!==npcTap){npcTap=flow;npcBasinCanvas.hidden=!flow;if(flow)npcBasinFlow.set('near',1);else npcBasinFlow.stopAll({immediate:true});}
   const floorParent=front&&portal?portal:npcFloorAnchor.parentElement;
   if(npcFloorCanvas.parentElement!==floorParent){if(front&&portal)portal.append(npcFloorCanvas);else npcFloorAnchor.after(npcFloorCanvas);}
@@ -106,13 +108,13 @@
   npcBathAudio?.setEnabled(sound);npcBasinAudio?.setEnabled(sound);
   npcBathAudio?.setProfile('bath');npcBasinAudio?.setProfile('basin');
   npcBathAudio?.setVolume(front?.085:.16);npcBasinAudio?.setVolume(front?.12:.055);
-  npcBathAudio?.setCount(sound?slots.length:0);npcBasinAudio?.setCount(sound&&npcState.entryWater&&!(washUpActive&&mode==='entry')?1:0);
-  if(sound&&npcAudioUnlocked&&(slots.length||npcState.entryWater))void unlockNpcAudio();
+  npcBathAudio?.setCount(sound?slots.length:0);npcBasinAudio?.setCount(sound&&flow?1:0);
+  if(sound&&npcAudioUnlocked&&(slots.length||flow))void unlockNpcAudio();
  }
  function unlockNpcAudio(){if(!npcState.sound||!basinVisible()||doc.hidden)return Promise.resolve(false);npcAudioUnlocked=true;if(npcUnlockPromise)return npcUnlockPromise;npcUnlockPromise=Promise.all([npcBathAudio?.unlock(),npcBasinAudio?.unlock()]).then(v=>v.some(Boolean)).finally(()=>{npcUnlockPromise=null;});return npcUnlockPromise;}
  function syncNpc(sceneId,sound,mist){
   const old=npcState,slots=Array.isArray(mist.slots)?[...new Set(mist.slots.filter(i=>Number.isInteger(i)&&i>=0&&i<3))]:[];
-  npcState={sceneId,sound:!!sound,activity:mist.activity||'idle',entryWater:!!mist.entryWater,slots,visitId:mist.visitId??null};
+  npcState={sceneId,sound:!!sound,activity:mist.activity||'idle',entryWater:!!mist.entryWater,innerWater:!!mist.innerWater,slots,visitId:mist.visitId??null};
   refreshNpc();
   if(sound&&basinVisible()&&old.sceneId===sceneId&&old.activity!==npcState.activity&&old.visitId===npcState.visitId&&npcState.activity==='return')void root.DungeonRoomFurnitureAudioPreview?.playMovement('wood');
  }
