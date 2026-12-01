@@ -1167,7 +1167,7 @@
     const pose=(x,y,sx,sy,a,opacity,offset)=>({transformOrigin:origin,transform:'translate('+x+'px,'+y+'px) rotate('+a+'deg) scale('+sx+','+sy+')',opacity,offset});
     const rest=pose(0,0,1,1,0,1,0);
     const frames=taking?[rest,pose(0,-h*.009,1,1.025,-1,1,.16),pose(dx*.65,-dy*.68,1,1,-3,1,.65),pose(dx,-dy,.98,.98,-4,0,1)]:[pose(dx,-dy,.98,.98,-4,0,0),pose(dx*.65,-dy*.66,1,1,-2,1,.23),pose(0,0,1.025,.955,0,1,.72),pose(0,-h*.004,1.005,1.005,0,1,.86),pose(0,0,1,1,0,1,1)];
-    const duration=taking?440:560,motion=node.animate(frames,{duration,easing:'ease-in-out',fill:'both'});
+    const duration=taking?750:950,motion=node.animate(frames,{duration,easing:'ease-in-out',fill:'both'});
     let timer;
     try{await Promise.race([motion.finished.catch(()=>{}),new Promise(resolve=>{timer=setTimeout(resolve,duration+180);})]);}
     finally{clearTimeout(timer);if(taking&&hold)heldBagMotion=motion;else motion.cancel();}
