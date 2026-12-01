@@ -1156,6 +1156,28 @@
     clearTimeout(sharedWashroomTimer);paint(false,true);
     sharedWashroomTimer=setTimeout(()=>{sharedWashroomTimer=null;if(sharedWashroomOccupied)paint(true);},520);
   }
+  // Shared bag motion: transform only the isolated art, never its scene coordinates.
+  let heldBagMotion=null;
+  function finishBagMotion(){if(heldBagMotion){heldBagMotion.cancel();heldBagMotion=null;}}
+  async function animateBagArt(node,taking,entry=false,hold=false){
+    finishBagMotion();
+    if(!node?.animate||node.hidden||!node.getBoundingClientRect().width||reduceMotion.matches||!node.complete||!node.naturalWidth)return;
+    const h=get('scene').getBoundingClientRect().height,dy=Math.max(12,h*.105),dx=Math.max(3,h*.022);
+    const origin=entry?'16.7% 71.5%':'50% 92%';
+    const pose=(x,y,sx,sy,a,opacity,offset)=>({transformOrigin:origin,transform:'translate('+x+'px,'+y+'px) rotate('+a+'deg) scale('+sx+','+sy+')',opacity,offset});
+    const rest=pose(0,0,1,1,0,1,0);
+    const frames=taking?[rest,pose(0,-h*.009,1,1.025,-1,1,.16),pose(dx*.65,-dy*.68,1,1,-3,1,.65),pose(dx,-dy,.98,.98,-4,0,1)]:[pose(dx,-dy,.98,.98,-4,0,0),pose(dx*.65,-dy*.66,1,1,-2,1,.23),pose(0,0,1.025,.955,0,1,.72),pose(0,-h*.004,1.005,1.005,0,1,.86),pose(0,0,1,1,0,1,1)];
+    const duration=taking?440:560,motion=node.animate(frames,{duration,easing:'ease-in-out',fill:'both'});
+    let timer;
+    try{await Promise.race([motion.finished.catch(()=>{}),new Promise(resolve=>{timer=setTimeout(resolve,duration+180);})]);}
+    finally{clearTimeout(timer);if(taking&&hold)heldBagMotion=motion;else motion.cancel();}
+  }
+  async function travelBagMotion(mode){
+    const entry=game.scene==='rental-washroom-entry';
+    if(!entry&&game.scene!=='rental-room')return;
+    const node=entry?get('entryRoom').querySelector('[data-entry-prop="luggage"]'):bedsideBagArt;
+    await animateBagArt(node,mode==='take',entry,true);
+  }
   function render() {
     if(!sceneOnly)weather.exposure(game,weather.isIndoor(game.scene));
     saveCampaign();
@@ -1568,8 +1590,8 @@
       game={scene:next.scene,seed:next.seed,worldMinutes:next.worldMinutes,washroomNpcCount:next.washroomNpcCount,entryNpcCount:next.entryNpcCount,flags:next.flags,storageV1:next.storageV1,items:next.items??[]};
       observingWindow=next.observe;curtainAnimating=next.curtainAnimating;thunderSound=next.sound;parentPreview=next.preview;selected=null;
       externalPassage=!!options.silentDoor;
-      try{render();}finally{externalPassage=false;}lastVisualKey=key;visualRevision++;return true;
-    },unlockAudio(){weather.unlockAudio();void furnitureAudio?.unlock();},
+      try{render();}finally{externalPassage=false;finishBagMotion();}lastVisualKey=key;visualRevision++;return true;
+    },unlockAudio(){weather.unlockAudio();void furnitureAudio?.unlock();},travelBagMotion,finishBagMotion,
       async sleepItemMotion(id,kind,mode){
         if(game.scene!=='rental-room'||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
         const taking=mode==='take';let node=null,ghost=null;
@@ -1586,6 +1608,7 @@
           }
         }
         try{
+          if(kind==='bag'){await animateBagArt(node,taking,false,!ghost);return;}
           if(!node?.animate)return;
           const approach={opacity:0,transform:'translate(9px, 16px) scale(.84)'},placed={opacity:1,transform:'translate(0,0) scale(1)'};
           const motion=node.animate(taking?[placed,approach]:[approach,placed],{duration:360,easing:'ease-in-out',fill:'both'});
