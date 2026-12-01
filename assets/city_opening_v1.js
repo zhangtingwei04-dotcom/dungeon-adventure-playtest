@@ -260,19 +260,20 @@
  const washroomRefreshMinute=300;
  const washroomDefaults=Object.freeze({towel:1,bottle:1,soap:1});
  const washroomCycle=minute=>Math.floor((minute-washroomRefreshMinute)/1440);
- function validWashroomStock(v){return !!v&&Number.isSafeInteger(v.cycle)&&v.cycle>=-1&&Object.keys(washroomDefaults).every(k=>Number.isInteger(v[k])&&v[k]>=0&&v[k]<=washroomDefaults[k]);}
+ function validWashroomStock(v){return !!v&&Number.isSafeInteger(v.cycle)&&v.cycle>=-1&&Object.keys(washroomDefaults).every(k=>Number.isInteger(v[k])&&v[k]>=0&&v[k]<=washroomDefaults[k])&&(v.towelUsedAt===undefined||(v.towel===0&&Number.isSafeInteger(v.towelUsedAt)&&v.towelUsedAt>=0));}
  function washroomStock(a,offset=0){
   const minute=a.worldMinutes+offset,cycle=washroomCycle(minute),stored=a.flags?.washroomStockV1;
   const stock=validWashroomStock(stored)&&stored.cycle===cycle?stored:{cycle,...washroomDefaults};
   const missing=[['towel','乾淨毛巾'],['bottle','清潔瓶'],['soap','肥皂']].filter(([k])=>stock[k]===0).map(([,label])=>label);
-  return {...stock,ready:missing.length===0,missing,nextRefresh:(cycle+1)*1440+washroomRefreshMinute};
+  const towelWet=stock.towel===0&&Number.isSafeInteger(stock.towelUsedAt)?Math.max(0,1-Math.max(0,minute-stock.towelUsedAt)/90):null;
+  return {...stock,towelWet,towelState:stock.towel>0?'clean':towelWet===null?'used':towelWet>.5?'wet':towelWet>0?'damp':'used-dry',ready:missing.length===0,missing,nextRefresh:(cycle+1)*1440+washroomRefreshMinute};
  }
  function consumeWashroomStock(a,stock=washroomStock(a)){
   if(!stock.ready)return false;
-  (a.flags??={}).washroomStockV1={cycle:stock.cycle,towel:stock.towel-1,bottle:stock.bottle,soap:stock.soap};
+  (a.flags??={}).washroomStockV1={cycle:stock.cycle,towel:stock.towel-1,bottle:stock.bottle,soap:stock.soap,towelUsedAt:a.worldMinutes};
   return true;
  }
- function washroomStockNotice(stock){return '乾淨毛巾：'+stock.towel+'條｜清潔瓶：'+(stock.bottle?'有':'缺少')+'｜肥皂：'+(stock.soap?'有':'缺少')+'。'+(stock.ready?'':'缺少'+stock.missing.join('、')+'，暫時不能洗澡。')+' 每日05:00補充。';}
+ function washroomStockNotice(stock){const towelNote={wet:'使用過的毛巾仍濕，已放入待洗籃。',damp:'待洗毛巾仍有些潮濕。','used-dry':'待洗毛巾已乾，仍需清洗。',used:'用過的毛巾等待清洗。'}[stock.towelState];return '乾淨毛巾：'+stock.towel+'條｜清潔瓶：'+(stock.bottle?'有':'缺少')+'｜肥皂：'+(stock.soap?'有':'缺少')+'。'+(stock.ready?'':'缺少'+stock.missing.join('、')+'，暫時不能洗澡。')+' 每日05:00補充。'+(towelNote?'\n'+towelNote:'');}
  function washroomAccess(a,offset=0){
   const minute=a.worldMinutes+offset,gender=a.appearanceV1?.gender==='female'?'female':'male';
   const duration=life.hygiene['wash-body'].minutes;
