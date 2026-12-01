@@ -6,9 +6,11 @@
   appearance:{build:'纖細、肩膀較窄',face:'柔美、帶少年感',hair:'淺栗棕色蓬鬆短髮',voice:'輕柔、略偏高音'},
   personality:{everyday:'溫和、容易害羞',onDuty:'冷靜、果斷'},
   background:{education:'軍校出身',role:'見習隊員',roleStatus:'provisional',organization:null},
+  // Approved combat direction; talent tier is provisional, not six assigned dice.
+  combatConcept:{status:'confirmed-direction',schoolId:'school-1-1',schoolName:'逐光流',phaseLabel:'輝',legacyPhaseKey:'光',style:'技巧型近戰',roles:['精準攻擊','反擊','同伴掩護'],talentTier:'天才',talentTierStatus:'provisional',innate:null,realm:null,weapon:null,skills:[],runtimeEnabled:false},
   home:'resident-room:aino',roomNumber:null,
   outfits:['military','daily'],initialOutfit:'daily',
   presentation:{sceneModel:false,interactionPortrait:true,portraitStatus:'pending',assetId:null}
  });
- root.DungeonEngineV1.register({id:'npc.catalog',version:'1.1.0',requires:['npc.core']});
+ root.DungeonEngineV1.register({id:'npc.catalog',version:'1.2.0',requires:['npc.core']});
 })(window);
