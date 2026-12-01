@@ -108,6 +108,51 @@
   if(r.location==='rental-washroom-entry'&&['prepare','return'].includes(r.activity)&&claims.some(v=>v.id==='entry-bench'&&v.from<r.from&&overlaps(v,r.from,r.until)&&now<v.until))return {...r,location:'rental-corridor',activity:'idle',canTalk:false};
   return r;
  }
+
+ // Personal inventory is projected from world-time activity. It is never
+ // merged into the player's inventory or shared consumable stock.
+ const personalCatalog=freeze([
+  ['shoes','日常便鞋','footwear'],['boots','軍靴','footwear'],
+  ['daily-top','日常上衣','clothing'],['daily-legs','日常長褲','clothing'],
+  ['uniform-top','軍校制服上衣','clothing'],['uniform-legs','軍校制服長褲','clothing'],
+  ['bag','旅行袋','bag'],['towel','毛巾','hygiene'],['bottle','清潔瓶','hygiene'],
+  ['soap','肥皂','hygiene'],['brush','牙刷','hygiene'],['cup','漱口杯','hygiene'],['powder','牙粉罐','hygiene']
+ ].map(([key,name,kind])=>freeze({key,name,kind})));
+ function personalItems(id,seed,now,claims=[]){
+  const r=routineAt(id,seed,now,claims);if(!r)return [];
+  const home=definition(id).home,carried='carried:'+id,wear='worn:'+id;
+  const bath=r.activity==='shower'&&r.location==='rental-washroom';
+  const entry=r.location==='rental-washroom-entry',prepare=entry&&r.activity==='prepare',returning=entry&&r.activity==='return';
+  const washing=r.activity==='wash',out=r.outfit==='military',sleep=r.activity==='sleep';
+  const stall=bath?(root.DungeonLifeTracesV1?.scheduledResident(seed,now,claims)?.style??2)+1:null;
+  const hygieneLocation=washing?r.facility||'entry-basin':bath?'wash-stall-'+stall:prepare||returning?'entry-bench':'cabinet:'+id;
+  const place=entry||bath||washing?r.location:home;
+  return personalCatalog.map(item=>{
+   let location=home,scene=home,status='stored';
+   if(item.kind==='footwear'){
+    const selected=item.key===(out?'boots':'shoes');
+    if(selected&&!sleep){location=bath?'entry-shoes':wear;scene=bath?'rental-washroom-entry':r.location;status=bath?'placed':'worn';}
+   }else if(item.kind==='clothing'){
+    const selected=item.key.startsWith(out?'uniform-':'daily-');
+    if(selected){location=bath?'entry-bag':wear;scene=bath?'rental-washroom-entry':r.location;status=bath?'stored':'worn';}
+   }else if(item.kind==='bag'){
+    if(bath||prepare||returning){location='entry-bench';scene='rental-washroom-entry';status='placed';}
+    else if(out&&r.location!==home){location=carried;scene=r.location;status='carried';}
+   }else{
+    const oral=['brush','cup','powder'].includes(item.key);
+    if(washing&&oral||washing&&item.key==='towel'||bath&&!oral||prepare&&!oral||returning&&!oral){location=hygieneLocation;scene=place;status=washing||bath?'in-use':'placed';}
+    else {location='cabinet:'+id;scene='rental-washroom';status='stored';}
+   }
+   return {...item,id:id+':'+item.key,owner:id,location,scene,status,wet:item.key==='towel'&&(bath||returning)};
+  });
+ }
+ function itemsAt(actor,scene,location=null){
+  return Array.from(definitions.keys()).flatMap(id=>personalItems(id,actor.seed,actor.worldMinutes,claimsFor(actor))).filter(v=>v.scene===scene&&(!location||v.location===location));
+ }
+ function personalItem(actor,itemId){
+  return Array.from(definitions.keys()).flatMap(id=>personalItems(id,actor.seed,actor.worldMinutes,claimsFor(actor))).find(v=>v.id===itemId)||null;
+ }
+ function itemAccess(actor,itemId){const item=personalItem(actor,itemId);return item?{ok:false,reason:'這是其他住戶的私人物品，不能擅自取用。'}:{ok:false,reason:'找不到這件物品。'};}
  function applyRoutine(actor,id,v){
   const routine=routineAt(id,actor.seed,actor.worldMinutes,claimsFor(actor));if(!routine)return v;
   const next={...v,location:routine.location,activity:routine.activity,outfit:routine.outfit,updatedAt:actor.worldMinutes};
@@ -179,8 +224,8 @@
   return Array.from(definitions.keys(),id=>publicProfile(actor,id)).filter(v=>v&&(gender===null||v.gender===gender));
  }
  function atLocation(actor,location){return Array.from(definitions.keys()).map(id=>snapshot(actor,id)).filter(v=>v&&v.state.location===location);}
- root.DungeonNpcCoreV1=freeze({version:'1.7.0',claimsFor,validClaims,recordClaim,baseRoutineAt,encounterOptions,beginConversation,introduce,routineAt,register,definition,definitions:()=>Array.from(definitions.values()),genders,genderLabel,byGender,bathPolicies,canUseBath,encounter,learn,publicProfile,knownPeople,activities,moods,places,valid,ensure,snapshot,update,atLocation});
- root.DungeonEngineV1.register({id:'npc.core',version:'1.7.0',requires:['engine.time']});
+ root.DungeonNpcCoreV1=freeze({version:'1.8.0',personalItems,itemsAt,personalItem,itemAccess,claimsFor,validClaims,recordClaim,baseRoutineAt,encounterOptions,beginConversation,introduce,routineAt,register,definition,definitions:()=>Array.from(definitions.values()),genders,genderLabel,byGender,bathPolicies,canUseBath,encounter,learn,publicProfile,knownPeople,activities,moods,places,valid,ensure,snapshot,update,atLocation});
+ root.DungeonEngineV1.register({id:'npc.core',version:'1.8.0',requires:['engine.time']});
  root.DungeonEngineV1.register({id:'npc.schedule',version:'1.0.0',requires:['npc.core']});
  root.DungeonEngineV1.onTime('npc.schedule',actor=>{if(actor.npcV1!==undefined)ensure(actor);});
 })(window);
