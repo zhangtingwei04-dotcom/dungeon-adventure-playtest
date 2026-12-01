@@ -1646,7 +1646,7 @@
           if(kind==='bag'){await animateBagArt(node,taking,false,!ghost);return;}
           if(!node?.animate)return;
           const approach={opacity:0,transform:'translate(9px, 16px) scale(.84)'},placed={opacity:1,transform:'translate(0,0) scale(1)'};
-          const motion=node.animate(taking?[placed,approach]:[approach,placed],{duration:360,easing:'ease-in-out',fill:'both'});
+          const motion=node.animate(taking?[placed,approach]:[approach,placed],{duration:550,easing:'ease-in-out',fill:'both'});
           await motion.finished.catch(()=>{});motion.cancel();
         }finally{ghost?.remove();}
       },
