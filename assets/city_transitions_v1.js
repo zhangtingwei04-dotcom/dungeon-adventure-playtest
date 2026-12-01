@@ -59,6 +59,14 @@
   const a=previous.location,b=next.location;
   return a==='rental-washroom-entry'&&b==='rental-washroom'||a==='rental-washroom'&&b==='rental-washroom-entry';
  }
+ // The washroom entrance is a confirmed corridor connection. Home is an
+ // abstract destination: crossing the shared entrance never assigns a room number.
+ function npcHallPassage(previous,next){
+  if(!previous||!next||previous.scene!=='rental-corridor'||next.scene!==previous.scene||previous.seed!==next.seed||next.minute<=previous.minute||next.minute-previous.minute>5||previous.preview!=='natural'||next.preview!=='natural')return false;
+  const inside=v=>['rental-washroom-entry','rental-washroom'].includes(v);
+  const residential=v=>v==='rental-corridor'||typeof v==='string'&&v.startsWith('resident-room:');
+  return inside(previous.location)&&residential(next.location)||residential(previous.location)&&inside(next.location);
+ }
  function visualState(actor,observe=false,options={}){
   const flags=actor.flags||{};
   const rawNpcCount=options.washroomNpcCount??flags.washroomNpcCountV1;
@@ -123,6 +131,6 @@
   }
   return Object.freeze({door,busy:()=>busy});
  }
- root.DungeonCityTransitionsV1=Object.freeze({create,createTravel,timing,passageTiming,passage,npcEntryPassage,visualState,fadeScene,sceneFadeAllowed});
+ root.DungeonCityTransitionsV1=Object.freeze({create,createTravel,timing,passageTiming,passage,npcEntryPassage,npcHallPassage,visualState,fadeScene,sceneFadeAllowed});
  root.DungeonEngineV1.register({id:'scene.transitions',version:'1.0.0',requires:['engine.registry','scene.animation-flow']});
 })(window);
