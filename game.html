@@ -4941,7 +4941,7 @@ if(window.matchMedia('(display-mode: standalone)').matches||navigator.standalone
 const DEV_PREVIEW_MODE=new URLSearchParams(location.search).get('dev-preview')==='1';
 const CITY_NATIVE=window.DungeonRenderResourcesV1.campaignProfile(location.search)==='city';
 const AINO_TRIAL_MODE=CITY_NATIVE?new URLSearchParams(location.search).get('aino-trial'):null;
-const AINO_TRIAL=['meet','wash','bath','after','away'].includes(AINO_TRIAL_MODE);
+const AINO_TRIAL=['meet','wash','bath','after','away','before','reroute','stall-near'].includes(AINO_TRIAL_MODE);
 const BAG_TRIAL=CITY_NATIVE&&!AINO_TRIAL&&new URLSearchParams(location.search).get('bag-trial')==='1';
 const CITY_TRANSIENT=BAG_TRIAL||AINO_TRIAL;
 const cityCore=window.DungeonCityOpeningV1,cityInvest=window.DungeonCityInvestigationV1,citySlot=window.DungeonCityCampaignSaveV1;
@@ -8283,7 +8283,11 @@ function ainoTrialLinks(host){
  if(!AINO_TRIAL)return;
  const section=document.createElement('section');section.className='scene-action-ecology';
  const note=document.createElement('h3');note.textContent='艾諾測試・不寫入正式存檔';section.append(note);
- for(const [mode,label] of [['meet','清晨相遇'],['wash','洗漱中'],['bath','洗澡中'],['after','洗後收拾'],['away','外出不在場']]){
+ const npc=window.DungeonNpcCoreV1,trace=window.DungeonLifeTracesV1,claims=npc.claimsFor(s),routine=npc.routineAt('aino',s.seed,s.worldMinutes,claims),state=trace.washroomState(s.seed,s.worldMinutes,{claims});
+ const where={'rental-washroom-entry':'盥洗間前室','rental-washroom':'公共盥洗間','rental-corridor':'二樓走廊','rental-street':'城鎮街道','town-away':'外出'}[routine.location]||'私人房間';
+ const status=document.createElement('p');status.textContent='目前 '+gameTime(s.worldMinutes)+'｜艾諾：'+where+(routine.facility?'・'+(routine.facility==='entry-basin'?'前室洗手台':'內側洗手盆'):routine.activity==='shower'?'・第'+(trace.scheduledResident(s.seed,s.worldMinutes,claims).style+1)+'隔間':'')+'｜前室洗手台：'+(state.entryBasinBusy?'有人使用':'空閒')+'｜內側洗手盆：'+(state.innerBasinBusy?'有人使用':'空閒');section.append(status);
+ for(const minutes of [1,5,15]){const b=document.createElement('button');b.type='button';b.className='choice';b.textContent='推進 '+minutes+' 分鐘';b.onclick=()=>{if(cityBusy||activeDialogueSurface())return;$('menuVeil').classList.add('hidden');window.DungeonGameTimeV1.advance(s,minutes,{reason:'aino-trial-step'});sceneActionView={actor:s,scene:s.scene};render();};section.append(b);}
+ for(const [mode,label] of [['meet','清晨相遇'],['wash','洗漱中'],['bath','洗澡中'],['after','洗後收拾'],['away','外出不在場'],['before','玩家先洗漱'],['reroute','改用內側洗手盆'],['stall-near','改用其他淋浴隔間']]){
   const link=document.createElement('a');link.className='choice';link.href='?campaign=city&aino-trial='+mode;link.textContent=label+(mode===AINO_TRIAL_MODE?'（目前）':'');section.append(link);
  }
  const exit=document.createElement('a');exit.className='choice';exit.href='?campaign=city';exit.textContent='退出測試，返回正式旅程';section.append(exit);host.append(section);
@@ -8648,8 +8652,27 @@ function load(){try{return window.DungeonSaveV1.read(localStorage,KEY,names);}ca
 function cityInitial(){const a=cityCore.create();return {...initial(),...a,cityCampaign:true,cityInvestigated:{},visits:{'rental-room':1}};}
 function loadCityNative(){
  if(AINO_TRIAL){
-  const actor=cityInitial(),core=window.DungeonNpcCoreV1,clock=window.DungeonGameTimeV1;
-  const scenario=({meet:{scene:'rental-corridor',test:(r,m)=>m>=420&&r.canTalk&&r.location==='rental-corridor'},wash:{scene:'rental-washroom-entry',test:(r,m)=>r.activity==='wash'&&m>=r.from+2&&m<r.until-1},bath:{scene:'rental-washroom',test:(r,m)=>r.activity==='shower'&&m===r.from+5},after:{scene:'rental-washroom-entry',test:(r,m)=>m>=1380&&r.location==='rental-washroom-entry'&&r.activity==='return'&&m===r.from+1},away:{scene:'rental-corridor',test:(r,m)=>m>=600&&r.location==='town-away'}})[AINO_TRIAL_MODE];
+  const actor=cityInitial(),core=window.DungeonNpcCoreV1,clock=window.DungeonGameTimeV1,trace=window.DungeonLifeTracesV1;
+  if(['before','reroute','stall-near'].includes(AINO_TRIAL_MODE)){
+   const start=Array.from({length:1440},(_,m)=>m).find(m=>{const r=core.baseRoutineAt('aino',actor.seed,m);return m>=600&&r.from===m&&r.activity===(AINO_TRIAL_MODE==='stall-near'?'shower':'wash');});
+   if(start===undefined)throw Error('No facility trial schedule');
+   const shower=AINO_TRIAL_MODE==='stall-near',id=shower?'wash-area':'entry-basin',scene=shower?'rental-washroom':'rental-washroom-entry';
+   const minute=Array.from({length:5},(_,i)=>start-5+i).find(t=>!trace.occupancy({...actor,scene,worldMinutes:t},id,{stall:shower?3:null}).busy);
+   if(minute===undefined)throw Error('No available facility before NPC arrival');
+   clock.advance(actor,minute-actor.worldMinutes,{reason:'aino-trial'});actor.scene=scene;
+   if(AINO_TRIAL_MODE==='reroute'){
+    const result=cityCore.act(actor,id,'wash-up');if(!result.ok)throw Error(result.reason);
+    actor.scene='rental-washroom';
+   }else if(shower){
+    // Independent diagnostic fixture: reserve the outer stall before NPC arrives.
+    if(!core.recordClaim(actor,id,20,3))throw Error('Cannot create trial reservation');
+    clock.advance(actor,start+5-actor.worldMinutes,{reason:'aino-trial'});
+   }
+   actor.visits[actor.scene]=1;actor.sound=true;
+   actor.cityInvestigated[actor.scene]=cityInvest.objects(cityCore,actor.scene).map(v=>v.id);
+   return actor;
+  }
+  const scenario=({meet:{scene:'rental-corridor',test:(r,m)=>m>=420&&r.canTalk&&r.location==='rental-corridor'},wash:{scene:'rental-washroom-entry',test:(r,m)=>r.location==='rental-washroom-entry'&&r.activity==='wash'&&m>=r.from+2&&m<r.until-1},bath:{scene:'rental-washroom',test:(r,m)=>r.activity==='shower'&&m===r.from+5},after:{scene:'rental-washroom-entry',test:(r,m)=>m>=1380&&r.location==='rental-washroom-entry'&&r.activity==='return'&&m===r.from+1},away:{scene:'rental-corridor',test:(r,m)=>m>=600&&r.location==='town-away'}})[AINO_TRIAL_MODE];
   const target=Array.from({length:1440},(_,m)=>m).find(m=>m>=actor.worldMinutes&&scenario.test(core.routineAt('aino',actor.seed,m),m));
   if(target===undefined)throw Error('Aino trial has no valid schedule');
   clock.advance(actor,target-actor.worldMinutes,{reason:'aino-trial'});
