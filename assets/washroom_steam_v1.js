@@ -12,7 +12,7 @@
  }
  function advance(value,target,dt){return target+(value-target)*Math.exp(-Math.max(0,dt)/(target>value?1.7:6.5));}
  // DOM mist is independent of canvas paint timing and uses a dedicated scene overlay.
- function create({canvas,stalls,visible,reduced}){
+ function create({canvas,stalls,visible,reduced,legacy=()=>false}){
   const doc=canvas.ownerDocument,layer=doc.createElement('div');
   layer.id='washroomSteamOverlay';layer.setAttribute('aria-hidden','true');
   Object.assign(layer.style,{position:'absolute',inset:'0',overflow:'hidden',pointerEvents:'none',zIndex:'7',display:'none'});
@@ -40,17 +40,45 @@
    const haze=make(ambient,{left:x+'%',top:y+'%',width:w+'%',height:h+'%',background:'radial-gradient(ellipse,rgba(248,247,238,.52),rgba(240,240,232,.28) 39%,transparent 73%)'});
    haze.className='steam-puff';haze.style.animation='washroomSteamRiseV3 '+d+'s ease-in-out '+delay+'s infinite';
   }
-  const mirror=make(layer,{inset:'0',opacity:'0',transition:'opacity 2s ease'});
-  for(const [x,y,w,h] of [[83,310,45,137],[145,319,32,111],[195,328,25,84]])make(mirror,{left:pct(x-w/2,1280),top:pct(y-h/2,720),width:pct(w,1280),height:pct(h,720),background:'radial-gradient(ellipse,rgba(238,236,225,.62),transparent 72%)'});
+  // Three glass surfaces in the actual washbasin source image, excluding the wood frames.
+  const mapGlass=([x,y])=>{const u=x*261.6333333333333/334;return [u>65?65+(u-65)*1.061027292761485:u,100+y*609.1666666666666/731];};
+  const glass=[[[97,153],[144,166],[144,315],[97,318]],[[184,182],[216,193],[216,314],[184,315]],[[242,201],[263,209],[263,312],[242,312]]].map(poly=>poly.map(mapGlass));
+  const mirrorCtx=canvas.getContext('2d');let wipedAt=null,mirrorLevel=0;
+  const mirrorTarget=(mist,minute,wiped)=>clamp(mist*.95,0,.84)*(wiped===null||minute===null?1:clamp((minute-wiped)/8));
+  function paintMirror(){
+   mirrorLevel=mirrorTarget(roomMist,lastMinute,wipedAt);
+   canvas.hidden=!inside||!visible()||legacy()||mirrorLevel<.015;
+   if(!mirrorCtx)return;
+   const g=mirrorCtx;g.clearRect(0,0,canvas.width,canvas.height);if(canvas.hidden)return;
+   g.save();g.scale(canvas.width/1280,canvas.height/720);
+   try{glass.forEach((poly,i)=>{
+    const xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y;
+    g.save();g.beginPath();poly.forEach(([px,py],j)=>j?g.lineTo(px,py):g.moveTo(px,py));g.closePath();g.clip();
+    const fog=g.createLinearGradient(x,y,x+w,y+h);
+    fog.addColorStop(0,'rgba(229,236,226,'+(.83*mirrorLevel)+')');fog.addColorStop(.55,'rgba(210,221,215,'+(.60*mirrorLevel)+')');fog.addColorStop(1,'rgba(230,236,228,'+(.38*mirrorLevel)+')');
+    g.fillStyle=fog;g.fillRect(x,y,w,h);
+    // Stable droplets and subtle downward trails, never on the wooden frame.
+    for(let j=0;j<16;j++){
+     const u=((j*37+i*19)%97+1)/99,v=((j*53+i*29)%89+5)/100;
+     const px=x+u*w,py=y+v*h,r=.6+(j%4)*.34;
+     g.strokeStyle='rgba(88,115,112,'+(.37*mirrorLevel)+')';g.lineWidth=.65;
+     g.beginPath();g.ellipse(px,py,r*.75,r*1.25,0,0,Math.PI*2);g.stroke();
+     g.fillStyle='rgba(248,250,239,'+(.85*mirrorLevel)+')';g.beginPath();g.ellipse(px-.25,py-.45,r*.38,r*.65,0,0,Math.PI*2);g.fill();
+     if(j%4===0){g.strokeStyle='rgba(234,242,234,'+(.32*mirrorLevel)+')';g.beginPath();g.moveTo(px,py+r);g.lineTo(px+.4,py+r+5+j%5);g.stroke();}
+    }
+    g.restore();
+   });}finally{g.restore();}
+  }
+  function wipeMirror(){if(!inside||!visible()||legacy()||mirrorLevel<.015)return false;wipedAt=lastMinute;paintMirror();return true;}
   let settings={player:-1,npc:0,residual:0,style:0,temperature:18},wanted=[0,0,0],shown=false,roomMist=0,lastMinute=null,inside=false;
-  function suspend(){shown=false;layer.style.display='none';for(const g of groups){g.style.transition='none';g.style.opacity='0';}mirror.style.transition='none';mirror.style.opacity='0';ambient.style.transition='none';ambient.style.opacity='0';wanted=[0,0,0];}
+  function suspend(){shown=false;layer.style.display='none';for(const g of groups){g.style.transition='none';g.style.opacity='0';}canvas.hidden=true;ambient.style.transition='none';ambient.style.opacity='0';wanted=[0,0,0];}
   function update(next){
    settings={...settings,...next};
    const inRoom=settings.sceneId===undefined?visible():settings.sceneId==='rental-washroom';
    if(Number.isFinite(next.minute)){
     const minute=next.minute;
     if(lastMinute!==null){
-     if(minute<lastMinute){roomMist=0;settings.player=-1;}
+     if(minute<lastMinute){roomMist=0;settings.player=-1;wipedAt=null;}
      else if(!inside)roomMist=Math.max(0,roomMist-(minute-lastMinute)*.91/30);
     }
     lastMinute=minute;
@@ -60,18 +88,18 @@
    const values=targets(settings),total=values.reduce((a,b)=>a+b,0);
    // NPC activity may sustain vapor even when the player is absent.
    roomMist=Math.max(roomMist,clamp(total*.66,0,.91));
-   if(!inside||!visible()){suspend();return;}
+   if(roomMist<.015)wipedAt=null;
+   if(!inside||!visible()){paintMirror();suspend();return;}
    const entering=!shown;
    if(entering){shown=true;layer.style.display='block';void layer.offsetWidth;}
    for(let i=0;i<3;i++){const g=groups[i],rising=values[i]>wanted[i];g.style.transition=reduced()?'none':'opacity '+(rising?'1.1s':'8s')+' ease-out';g.style.opacity=String(clamp(values[i]*.75,0,.91));}
    // A returning player sees the remaining vapor immediately.
    ambient.style.transition=entering||reduced()?'none':'opacity 4.5s ease-out';
    ambient.style.opacity=String(roomMist);
-   mirror.style.transition=entering||reduced()?'none':'opacity 2s ease';
-   mirror.style.opacity=String(clamp(roomMist*.48,0,.43));wanted=values;
+   paintMirror();wanted=values;
   }
   function player(index){update({player:index});}
-  return Object.freeze({update,player,suspend,status:()=>({levels:groups.map(g=>Number(g.style.opacity)),target:[...wanted],hidden:!shown,roomMist,renderer:'dom-overlay-v5-world-decay',inside,lastMinute,zIndex:layer.style.zIndex})});
+  return Object.freeze({update,player,suspend,wipeMirror,mirrorStatus:()=>({level:mirrorLevel,wipedAt,available:inside&&!legacy()&&mirrorLevel>=.015}),status:()=>({levels:groups.map(g=>Number(g.style.opacity)),target:[...wanted],hidden:!shown,roomMist,renderer:'dom-overlay-v6-glass-condensation',inside,lastMinute,zIndex:layer.style.zIndex})});
  }
  root.DungeonWashroomSteamV1=Object.freeze({create,targets,advance,temperatureFactor});
 })(window);
