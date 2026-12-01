@@ -52,6 +52,13 @@
   }).observe(label,{childList:true,characterData:true,subtree:true});
  }
  watchForestScene();
+ // Only a nearby, witnessed change in the resident's location animates the shared door.
+ function npcEntryPassage(previous,next){
+  if(!previous||!next||previous.scene!=='rental-washroom-entry'||next.scene!==previous.scene||previous.seed!==next.seed||next.minute<=previous.minute||next.minute-previous.minute>5)return false;
+  if(previous.preview!=='natural'||next.preview!=='natural')return false;
+  const a=previous.location,b=next.location;
+  return a==='rental-washroom-entry'&&b==='rental-washroom'||a==='rental-washroom'&&b==='rental-washroom-entry';
+ }
  function visualState(actor,observe=false,options={}){
   const flags=actor.flags||{};
   const rawNpcCount=options.washroomNpcCount??flags.washroomNpcCountV1;
@@ -59,7 +66,7 @@
   const rawEntryNpcCount=options.entryNpcCount??flags.entryNpcCountV1;
   const entryNpcCount=Number.isSafeInteger(rawEntryNpcCount)&&rawEntryNpcCount>=0?rawEntryNpcCount:null;
   return {scene:actor.scene,seed:actor.seed,worldMinutes:actor.worldMinutes,washroomNpcCount,entryNpcCount,
-   flags:{furnitureOpen:{...flags.furnitureOpen},bedMadeV1:flags.bedMadeV1!==false,curtainState:flags.curtainState,extraBagsV1:JSON.parse(JSON.stringify(flags.extraBagsV1||{})),entryBagPlacedV1:!!flags.entryBagPlacedV1,sleepBagOverflowV1:!!flags.sleepBagOverflowV1,sleepBagsV1:[...(flags.sleepBagsV1||[])],washroomStockV1:flags.washroomStockV1?{...flags.washroomStockV1}:undefined,washroomEnvironmentV1:flags.washroomEnvironmentV1?JSON.parse(JSON.stringify(flags.washroomEnvironmentV1)):undefined},
+   flags:{furnitureOpen:{...flags.furnitureOpen},bedMadeV1:flags.bedMadeV1!==false,curtainState:flags.curtainState,extraBagsV1:JSON.parse(JSON.stringify(flags.extraBagsV1||{})),entryBagPlacedV1:!!flags.entryBagPlacedV1,sleepBagOverflowV1:!!flags.sleepBagOverflowV1,sleepBagsV1:[...(flags.sleepBagsV1||[])],playerFacilityClaimsV1:JSON.parse(JSON.stringify(flags.playerFacilityClaimsV1||[])),washroomStockV1:flags.washroomStockV1?{...flags.washroomStockV1}:undefined,washroomEnvironmentV1:flags.washroomEnvironmentV1?JSON.parse(JSON.stringify(flags.washroomEnvironmentV1)):undefined},
    storageV1:{locations:{...actor.storageV1?.locations}},items:Array.isArray(actor.items)?actor.items.filter(v=>typeof v==='string'):[],observe:!!observe,
    curtainAnimating:!!options.curtainAnimating,sound:!!options.sound,
    preview:options.preview?{...options.preview}:null};
@@ -116,6 +123,6 @@
   }
   return Object.freeze({door,busy:()=>busy});
  }
- root.DungeonCityTransitionsV1=Object.freeze({create,createTravel,timing,passageTiming,passage,visualState,fadeScene,sceneFadeAllowed});
+ root.DungeonCityTransitionsV1=Object.freeze({create,createTravel,timing,passageTiming,passage,npcEntryPassage,visualState,fadeScene,sceneFadeAllowed});
  root.DungeonEngineV1.register({id:'scene.transitions',version:'1.0.0',requires:['engine.registry','scene.animation-flow']});
 })(window);
