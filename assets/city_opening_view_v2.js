@@ -1190,7 +1190,7 @@
     if(entry&&traceCore){entryTraceLayer??=traceCore.mountEntry(entry);entryTraceLayer?.paint(lifeTraceState);}
     const entryNpcs=lifeTraceState?.entry??game.entryNpcCount??game.flags?.entryNpcCountV1??0,bathNpcs=lifeTraceState?.bath??game.washroomNpcCount??game.flags?.washroomNpcCountV1??0;
     syncSharedWashroomLighting(entry,game.scene,entryNpcs,bathNpcs);
-    window.DungeonWashroomEffectsV1?.sync(game.scene,thunderSound,game.worldMinutes,city.washroomStock(game),Number(entryNpcs)+Number(bathNpcs),lifeTraceState?.props?.benchTowel??null,{bath:Number(bathNpcs),residual:lifeTraceState?.steamResidual??0,floorWet:lifeTraceState?.floorWet??0,style:lifeTraceState?.steamStyle??0,temperature:weather.environmentAt(weather.seedFor(game),game.worldMinutes,game.scene,weather.microControls(game)).actual?.temperature});
+    window.DungeonWashroomEffectsV1?.sync(game.scene,thunderSound,game.worldMinutes,city.washroomStock(game),Number(entryNpcs)+Number(bathNpcs),lifeTraceState?.props?.benchTowel??null,{bath:Number(bathNpcs),residual:lifeTraceState?.steamResidual??0,floorWet:lifeTraceState?.floorWet??0,style:lifeTraceState?.steamStyle??0,activity:lifeTraceState?.activity,entryWater:lifeTraceState?.entryWater,slots:lifeTraceState?.bathroomSlots,visitId:lifeTraceState?.visitId,temperature:weather.environmentAt(weather.seedFor(game),game.worldMinutes,game.scene,weather.microControls(game)).actual?.temperature});
     const viewKey = observingWindow ? 'window-view' : game.scene;
     const transitions = window.DungeonCityTransitionsV1;
     if (!doorTransit && !externalPassage && transitions.sceneFadeAllowed(lastSceneView, viewKey)) transitions.fadeScene(get('scene'));
@@ -1651,7 +1651,7 @@
       }
       externalPassage=!!options.silentDoor;
       try{render();}finally{externalPassage=false;finishBagMotion();}lastVisualKey=key;visualRevision++;return true;
-    },restoreWashroomEnvironment(record){window.DungeonWashroomEffectsV1?.restoreEnvironment?.(record,game.worldMinutes,game.scene==='rental-washroom');lastVisualKey='';render();},unlockAudio(){weather.unlockAudio();void furnitureAudio?.unlock();},travelBagMotion,finishBagMotion,
+    },restoreWashroomEnvironment(record){window.DungeonWashroomEffectsV1?.restoreEnvironment?.(record,game.worldMinutes,game.scene==='rental-washroom');lastVisualKey='';render();},unlockAudio(){weather.unlockAudio();void furnitureAudio?.unlock();void window.DungeonWashroomEffectsV1?.unlockNpcAudio?.();},travelBagMotion,finishBagMotion,
       async sleepItemMotion(id,kind,mode){
         if(game.scene!=='rental-room')return;
         const taking=mode==='take';let node=null,ghost=null;
