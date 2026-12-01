@@ -1189,7 +1189,7 @@
     if(entry&&traceCore){entryTraceLayer??=traceCore.mountEntry(entry);entryTraceLayer?.paint(lifeTraceState);}
     const entryNpcs=lifeTraceState?.entry??game.entryNpcCount??game.flags?.entryNpcCountV1??0,bathNpcs=lifeTraceState?.bath??game.washroomNpcCount??game.flags?.washroomNpcCountV1??0;
     syncSharedWashroomLighting(entry,game.scene,entryNpcs,bathNpcs);
-    window.DungeonWashroomEffectsV1?.sync(game.scene,thunderSound,game.worldMinutes,city.washroomStock(game),Number(entryNpcs)+Number(bathNpcs),lifeTraceState?.props?.benchTowel??null,{bath:Number(bathNpcs),residual:lifeTraceState?.steamResidual??0,style:lifeTraceState?.steamStyle??0,temperature:weather.environmentAt(weather.seedFor(game),game.worldMinutes,game.scene,weather.microControls(game)).actual?.temperature});
+    window.DungeonWashroomEffectsV1?.sync(game.scene,thunderSound,game.worldMinutes,city.washroomStock(game),Number(entryNpcs)+Number(bathNpcs),lifeTraceState?.props?.benchTowel??null,{bath:Number(bathNpcs),residual:lifeTraceState?.steamResidual??0,floorWet:lifeTraceState?.floorWet??0,style:lifeTraceState?.steamStyle??0,temperature:weather.environmentAt(weather.seedFor(game),game.worldMinutes,game.scene,weather.microControls(game)).actual?.temperature});
     const viewKey = observingWindow ? 'window-view' : game.scene;
     const transitions = window.DungeonCityTransitionsV1;
     if (!doorTransit && !externalPassage && transitions.sceneFadeAllowed(lastSceneView, viewKey)) transitions.fadeScene(get('scene'));
