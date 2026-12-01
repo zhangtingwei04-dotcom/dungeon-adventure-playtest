@@ -35,9 +35,14 @@
    probe=at(probe.from-1);if(probe?.activity==='shower'&&probe.location==='rental-washroom'){last=probe;break;}
   }
   const age=last?Math.max(0,minute-last.until):Infinity;
-  const preferred=Math.floor(hash(seed,'aino-bath',Math.floor(minute/1440))*3),visit=bath?now:last;
+  const visit=bath?now:last;
   const unavailable=visit?claims.filter(v=>v.id==='wash-area'&&v.from<visit.from&&v.until>visit.from).map(v=>v.stall-1):[];
-  const style=[preferred,(preferred+1)%3,(preferred+2)%3].find(s=>!unavailable.includes(s))??preferred;
+  const other=visit?sample(washroom,seed,visit.from).active:null;
+  if(other?.kind==='bath'&&other.from+2<visit.from&&visit.from<other.until-2){
+   const blocked=claims.filter(v=>v.id==='wash-area'&&v.from<other.from+2&&v.until>other.from+2).map(v=>v.stall-1);
+   const occupied=[other.style,(other.style+1)%3,(other.style+2)%3].find(s=>!blocked.includes(s));if(occupied!==undefined)unavailable.push(occupied);
+  }
+  const style=[2,1,0].find(s=>!unavailable.includes(s))??2;
   return {id:'aino',entry,inner,bath,activity:now.activity,innerWater:inner&&minute>now.from&&minute<now.until-1,entryWater:entry&&now.activity==='wash'&&minute>now.from&&minute<now.until-1,style,steamResidual:Math.max(0,1-age/18),floorWet:bath?.78:Math.max(0,1-age/35)*.78,wet:bath?.65:entry&&now.activity==='wash'?.30:Math.max(0,1-age/35)*.75,visitId:'aino:'+(bath?now.from-5:entry&&now.activity==='return'?now.from-25:now.from)};
  }
  function mergeResident(result,seed,minute,claims=[]){
@@ -50,9 +55,8 @@
   result.steamResidual=Math.max(result.steamResidual,steamResidual);
   if(floorWet>result.floorWet){result.floorWet=floorWet;result.steamStyle=style;}
   if(bath){
-   const ambient=result.bathroomSlots.length;
    const reserved=claims.filter(v=>v.id==='wash-area'&&v.from<=minute&&minute<v.until).map(v=>v.stall-1);
-   result.bathroomSlots=[style,...[0,1,2].filter(s=>s!==style&&!reserved.includes(s)).slice(0,ambient)];result.bath=result.bathroomSlots.length;
+   result.bathroomSlots=[style,...result.bathroomSlots.filter(s=>s!==style&&!reserved.includes(s))];result.bath=result.bathroomSlots.length;
    result.steamStyle=style;
   }
   result.entryWater=result.entryWater||entryWater;
@@ -91,7 +95,7 @@
   const result=finish(entry,bath,male,female,real?(bath?.65:entry?.30:0):trace.wet,!real,active?.style??0,steamResidual,bath?active?.style??0:lastBath?.style??0,floorWet,hangingWet);
   if(real){result.entryBasinBusy=entry>0;result.entryWater=entry>0;result.activity=bath?'shower':entry?'wash':'idle';result.visitId='actual:'+entry+':'+bath;}
   else if(active){result.entryBasinBusy=entry>0&&active.kind==='wash';result.visitId=String(active.from);result.activity=bath?'shower':active.kind==='wash'?'wash':elapsed<2?'prepare':'return';result.entryWater=entry>0&&(active.kind==='wash'?elapsed>0&&minute<active.until-1:elapsed>=2&&minute<active.until-1);}
-  if(!real&&bath){const blocked=claims.filter(v=>v.id==='wash-area'&&active&&v.from<active.from+2&&v.until>active.from+2).map(v=>v.stall-1);const slot=[result.steamStyle,(result.steamStyle+1)%3,(result.steamStyle+2)%3].find(i=>!blocked.includes(i));if(slot!==undefined){result.bathroomSlots=[slot];result.steamStyle=slot;}}
+  if(!real&&bath){const blocked=claims.filter(v=>v.id==='wash-area'&&active&&v.from<active.from+2&&v.until>active.from+2).map(v=>v.stall-1);const named=active?scheduledResident(seed,active.from+2,claims):null;if(named?.bath)blocked.push(named.style);const slot=[result.steamStyle,(result.steamStyle+1)%3,(result.steamStyle+2)%3].find(i=>!blocked.includes(i));if(slot!==undefined){result.bathroomSlots=[slot];result.steamStyle=slot;}}
   return real?result:mergeResident(result,seed,minute,claims);
  }
 
