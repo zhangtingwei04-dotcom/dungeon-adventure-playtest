@@ -33,19 +33,32 @@
    }
    return group;
   });
+  // Room-wide suspended vapor: stays throughout the current visit.
+  const ambient=make(layer,{inset:'0',opacity:'0',transition:'opacity 4.5s ease-out'});
+  make(ambient,{inset:'0',background:'linear-gradient(180deg,rgba(239,238,228,.38),rgba(233,234,226,.24) 48%,rgba(238,238,229,.16))'});
+  for(const [x,y,w,h,d,delay] of [[-10,-14,85,77,16,-4],[38,-12,76,86,20,-10],[-16,28,92,86,22,-15],[34,34,82,76,18,-7]]){
+   const haze=make(ambient,{left:x+'%',top:y+'%',width:w+'%',height:h+'%',background:'radial-gradient(ellipse,rgba(248,247,238,.52),rgba(240,240,232,.28) 39%,transparent 73%)'});
+   haze.className='steam-puff';haze.style.animation='washroomSteamRiseV3 '+d+'s ease-in-out '+delay+'s infinite';
+  }
   const mirror=make(layer,{inset:'0',opacity:'0',transition:'opacity 2s ease'});
   for(const [x,y,w,h] of [[83,310,45,137],[145,319,32,111],[195,328,25,84]])make(mirror,{left:pct(x-w/2,1280),top:pct(y-h/2,720),width:pct(w,1280),height:pct(h,720),background:'radial-gradient(ellipse,rgba(238,236,225,.62),transparent 72%)'});
-  let settings={player:-1,npc:0,residual:0,style:0,temperature:18},wanted=[0,0,0],shown=false;
-  function suspend(){shown=false;layer.style.display='none';for(const g of groups){g.style.transition='none';g.style.opacity='0';}mirror.style.opacity='0';wanted=[0,0,0];}
+  let settings={player:-1,npc:0,residual:0,style:0,temperature:18},wanted=[0,0,0],shown=false,roomMist=0;
+  function suspend(){shown=false;layer.style.display='none';for(const g of groups){g.style.transition='none';g.style.opacity='0';}mirror.style.transition='none';mirror.style.opacity='0';ambient.style.transition='none';ambient.style.opacity='0';wanted=[0,0,0];roomMist=0;settings.player=-1;}
   function update(next){
    settings={...settings,...next};if(!visible()){suspend();return;}
    if(!shown){shown=true;layer.style.display='block';void layer.offsetWidth;}
    const values=targets(settings);
    for(let i=0;i<3;i++){const g=groups[i],rising=values[i]>wanted[i];g.style.transition=reduced()?'none':'opacity '+(rising?'1.1s':'8s')+' ease-out';g.style.opacity=String(clamp(values[i]*.75,0,.91));}
-   mirror.style.opacity=String(clamp(values.reduce((a,b)=>a+b,0)*.12,0,.24));wanted=values;
+   const total=values.reduce((a,b)=>a+b,0);
+   // Accumulate up to a readable cap; never clear ambient vapor on faucet stop.
+   roomMist=Math.max(roomMist,clamp(total*.66,0,.91));
+   ambient.style.transition=reduced()?'none':'opacity 4.5s ease-out';
+   ambient.style.opacity=String(roomMist);
+   mirror.style.transition=reduced()?'none':'opacity 2s ease';
+   mirror.style.opacity=String(clamp(roomMist*.48,0,.43));wanted=values;
   }
   function player(index){update({player:index});}
-  return Object.freeze({update,player,suspend,status:()=>({levels:groups.map(g=>Number(g.style.opacity)),target:[...wanted],hidden:!shown,renderer:'dom-overlay-v3',zIndex:layer.style.zIndex})});
+  return Object.freeze({update,player,suspend,status:()=>({levels:groups.map(g=>Number(g.style.opacity)),target:[...wanted],hidden:!shown,roomMist,renderer:'dom-overlay-v4-enclosed',zIndex:layer.style.zIndex})});
  }
  root.DungeonWashroomSteamV1=Object.freeze({create,targets,advance,temperatureFactor});
 })(window);
