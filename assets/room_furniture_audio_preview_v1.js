@@ -58,6 +58,54 @@
     return {samples,rate};
   }
 
+  // Original, short material sounds; intentionally softer than door and water audio.
+  const lifeProfiles=Object.freeze({
+    'lamp-on':{duration:.21,seed:21,kind:'metal',amp:.17},
+    'lamp-off':{duration:.25,seed:27,kind:'metal',amp:.13},
+    'desk-lamp-on':{duration:.20,seed:35,kind:'metal',amp:.12},
+    'desk-lamp-off':{duration:.24,seed:41,kind:'metal',amp:.10},
+    'cloth-take':{duration:.53,seed:51,kind:'cloth',amp:.21},
+    'cloth-store':{duration:.53,seed:57,kind:'cloth',amp:.23},
+    'shoes-take':{duration:.52,seed:63,kind:'leather',amp:.23},
+    'shoes-store':{duration:.55,seed:69,kind:'leather',amp:.25},
+    'bag-take':{duration:.73,seed:75,kind:'leather',amp:.24},
+    'bag-store':{duration:.92,seed:81,kind:'leather',amp:.27},
+    'drawer-open':{duration:.38,seed:87,kind:'wood',amp:.25},
+    'drawer-close':{duration:.42,seed:93,kind:'wood',amp:.25},
+    'mirror-wipe':{duration:.9,seed:99,kind:'glass',amp:.16},
+    'bed-make':{duration:.62,seed:105,kind:'cloth',amp:.23}
+  });
+  function lifeSamples(id){
+    const p=lifeProfiles[id];if(!p)throw Error('Unknown life sound '+id);
+    const rate=24000,samples=new Float32Array(Math.round(p.duration*rate));
+    let seed=p.seed,low=0,mid=0;
+    for(let i=0;i<samples.length;i++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const n=seed/2147483648-1,t=i/rate,u=t/p.duration;
+      low+=.05*(n-low);mid+=.29*(n-mid);
+      const env=Math.sin(Math.PI*u)**1.25,fold=.68+.32*Math.sin(2*Math.PI*(2.6*u+.6*u*u));
+      let v=0;
+      if(p.kind==='metal'){
+        const d=Math.max(0,t-.025),tap=t>.025?Math.min(1,d/.002)*Math.exp(-d*42):0;
+        v=tap*(.35*(n-mid)+.28*Math.sin(2*Math.PI*790*d)+.17*Math.sin(2*Math.PI*1240*d));
+      }else if(p.kind==='cloth'){
+        v=(mid-low)*env*fold*.85+low*env*.28;
+      }else if(p.kind==='leather'){
+        const at=id.endsWith('store')?p.duration*.72:p.duration*.13,d=t-at;
+        const impact=d>0?Math.min(1,d/.006)*Math.exp(-d*32)*(.55*Math.sin(2*Math.PI*105*d)+.35*low):0;
+        v=(.65*(mid-low)+.44*low)*env*fold+impact*.7;
+      }else if(p.kind==='wood'){
+        const at=id.endsWith('close')?p.duration*.82:p.duration*.12,d=t-at;
+        const impact=d>0?Math.min(1,d/.004)*Math.exp(-d*36)*(.53*Math.sin(2*Math.PI*160*d)+.4*(n-mid)):0;
+        v=(.58*low+.55*(mid-low))*env*fold+impact*.55;
+      }else{
+        const friction=.75+.25*Math.sin(2*Math.PI*3.1*u);
+        v=(.65*(mid-low)+.15*(n-mid))*env*friction;
+      }
+      samples[i]=p.amp*v*Math.min(1,t/.008,(p.duration-t)/.018);
+    }
+    return {samples,rate};
+  }
   function getBuffer(id) {
     if (!buffers.has(id)) {
       const filename = files[id];
@@ -67,7 +115,7 @@
           return response.arrayBuffer();
         })
         .then(bytes => context.decodeAudioData(bytes)) : Promise.resolve().then(() => {
-        const clip = id.startsWith('movement-')
+        const clip = Object.hasOwn(lifeProfiles,id)?lifeSamples(id):id.startsWith('movement-')
           ? root.DungeonMovementAudioV1.synth(id.slice(9))
           : id.startsWith('stall-curtain-')
           ? stallCurtainSamples(id==='stall-curtain-open')
@@ -139,8 +187,10 @@
   }
 
   function play(item, opened) {
-    return playClip(item, item + (opened ? '-open' : '-close'));
+    const id=item==='lamp'||item==='desk-lamp'?item+(opened?'-on':'-off'):item.startsWith('desk-drawer')?'drawer-'+(opened?'open':'close'):item+(opened?'-open':'-close');
+    return playClip(item,id);
   }
+  function playLife(id){if(!Object.hasOwn(lifeProfiles,id))return Promise.resolve(false);return playClip('life:'+id.split('-')[0],id);}
 
   function playCurtain(short) {
     return playClip('curtain', short ? 'curtain-short' : 'curtain-long');
@@ -157,5 +207,5 @@
     if (document.hidden) gate.invalidate();
   });
   root.addEventListener('pagehide', gate.invalidate);
-  root.DungeonRoomFurnitureAudioPreview = Object.freeze({ unlock, play, playCurtain, playStallCurtain, stopStallCurtain, playMovement, stopAll, setEnabled:gate.setEnabled });
+  root.DungeonRoomFurnitureAudioPreview = Object.freeze({ unlock, play, playCurtain, playStallCurtain, stopStallCurtain, playMovement, playLife, lifeSamples, lifeProfiles, stopAll, setEnabled:gate.setEnabled });
 })(window);
