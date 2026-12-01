@@ -9,10 +9,20 @@
  const activities=freeze(['idle','sleep','prepare','wash','shower','return','dress','eat','work','travel','rest']);
  const moods=freeze(['neutral','happy','shy','tired','serious','worried','upset']);
  const places=freeze(['rental-corridor','rental-washroom-entry','rental-washroom','rental-street','town-away']);
+ const genders=freeze(['male','female','unknown']);
+ const genderLabels=freeze({male:'男性',female:'女性',unknown:'性別不明'});
+ const bathPolicies=freeze(['male-window','female-window','free-only','none']);
  const definitions=new Map();
+ function genderLabel(gender){return genders.includes(gender)?genderLabels[gender]:null;}
+ function byGender(gender){return genders.includes(gender)?Array.from(definitions.values()).filter(def=>def.gender===gender):[];}
+ function canUseBath(id,group){
+  const policy=definition(id)?.bathAccess;
+  if(!policy||policy==='none')return false;
+  return group==='all'||(group==='male'&&policy==='male-window')||(group==='female'&&policy==='female-window');
+ }
  function deepFreeze(v){if(v&&typeof v==='object'&&!Object.isFrozen(v)){Object.values(v).forEach(deepFreeze);freeze(v);}return v;}
  function register(def){
-  if(!isMap(def)||!token(def.id)||definitions.has(def.id)||typeof def.name!=='string'||!def.name.trim()||!token(def.home)||!Array.isArray(def.outfits)||!def.outfits.length||!def.outfits.every(token)||new Set(def.outfits).size!==def.outfits.length||!def.outfits.includes(def.initialOutfit))throw Error('Invalid NPC definition');
+  if(!isMap(def)||!token(def.id)||definitions.has(def.id)||typeof def.name!=='string'||!def.name.trim()||!genders.includes(def.gender)||!bathPolicies.includes(def.bathAccess)||!token(def.bodyProfile)||!token(def.home)||!Array.isArray(def.outfits)||!def.outfits.length||!def.outfits.every(token)||new Set(def.outfits).size!==def.outfits.length||!def.outfits.includes(def.initialOutfit))throw Error('Invalid NPC definition');
   const value=deepFreeze(copy(def));definitions.set(value.id,value);return value;
  }
  const definition=id=>definitions.get(id)||null;
@@ -43,6 +53,6 @@
   all.residents[id]=next;return {ok:true,state:copy(next)};
  }
  function atLocation(actor,location){return Array.from(definitions.keys()).map(id=>snapshot(actor,id)).filter(v=>v&&v.state.location===location);}
- root.DungeonNpcCoreV1=freeze({version:'1.0.0',register,definition,definitions:()=>Array.from(definitions.values()),activities,moods,places,valid,ensure,snapshot,update,atLocation});
- root.DungeonEngineV1.register({id:'npc.core',version:'1.0.0',requires:['engine.time']});
+ root.DungeonNpcCoreV1=freeze({version:'1.1.0',register,definition,definitions:()=>Array.from(definitions.values()),genders,genderLabel,byGender,bathPolicies,canUseBath,activities,moods,places,valid,ensure,snapshot,update,atLocation});
+ root.DungeonEngineV1.register({id:'npc.core',version:'1.1.0',requires:['engine.time']});
 })(window);
