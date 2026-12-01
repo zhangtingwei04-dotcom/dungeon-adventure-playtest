@@ -26,6 +26,7 @@
   // Verify registered supplies without rejecting legacy saves that have no location overrides.
   const core=root.DungeonCityOpeningV1,defs=core?.roomSupplies||[];
   if(a.npcV1!==undefined&&!root.DungeonNpcCoreV1?.valid(a.npcV1,a.worldMinutes))return false;
+  if(a.flags.playerFacilityClaimsV1!==undefined&&!root.DungeonNpcCoreV1?.validClaims(a.flags.playerFacilityClaimsV1,a.worldMinutes))return false;
   if(a.flags.washroomEnvironmentV1!==undefined&&!validEnvironment(a.flags.washroomEnvironmentV1,a.worldMinutes))return false;
   if(a.flags.washroomStockV1!==undefined&&(!core?.validWashroomStock(a.flags.washroomStockV1)||a.flags.washroomStockV1.cycle>core.washroomCycle(a.worldMinutes)))return false;
   if(a.flags.autoDressOnWake!==undefined&&typeof a.flags.autoDressOnWake!=='boolean')return false;
