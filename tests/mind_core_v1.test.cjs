@@ -8,7 +8,7 @@ const count=(function runTests(c){
  check(c.schools.length===21,"schools");check(c.schools.flatMap(s=>s.draftMoves).length===63,"moves");check(new Set(c.schools.flatMap(s=>s.draftMoves)).size===63,"unique moves");check(Object.values(c.branches).flat().length===18,"branches");check(c.realms.length===7,"realms");
  for(const [n,num] of [[0,1],[1,6],[2,12],[3,8]])check(c.combinations.filter(x=>x.length===n).length===num,"combos "+n);
  for(const p of c.phases){check(c.efficiency(p,p)===100,"main");check(c.efficiency(p,"燈")===100,"lamp");for(const q of c.phases)check((c.efficiency(p,q)===0)===c.opposite(p,q),"opposite");}
- check(c.efficiency("影","續")===40,"far");check(c.efficiency("滅","續")===75,"adjacent");check(!c.legalPhases(["熱","輝","影"]),"secondary opposition");
+ check(c.efficiency("影","續")===40,"far");check(c.efficiency("滅","續")===75,"adjacent");check(!c.legalPhases(["熾","輝","影"]),"secondary opposition");
  let p=c.createProfile({schoolId:"school-4-0",main:"影",phases:["影","續"]});
  const d={id:"wolf",name:"白夜之狼",materials:["wolf"],allocations:[{phase:"影",branch:"形",share:50},{phase:"續",branch:"循",share:50}]};
  check(c.validateSkill(p,d).errors.includes("OBSERVATION_REQUIRED"),"locked");
@@ -29,13 +29,19 @@ const count=(function runTests(c){
  check(c.validateSkill(pure,{...d,allocations:[{phase:"燈",share:100}]}).effective===100,"pure lamp");
  check(!c.validateProfile({...p,phases:["影","輝"]}).ok,"profile opposition");
  check(!c.validateSkill(p,{...d,allocations:[{phase:"影",share:NaN}]}).ok,"nonfinite");
- check(c.phases.join("")==="輝熱餘影滅續","canonical phases");
+ check(c.phases.join("")==="輝熾餘影滅續","canonical phases");
  check(c.branches.輝.join("")==="界透發"&&!Object.hasOwn(c.branches,"光"),"canonical branches");
- check(c.opposite("輝","影")&&c.efficiency("輝","熱")===75&&c.efficiency("輝","續")===75,"unchanged wheel");
+ check(c.opposite("輝","影")&&c.efficiency("輝","熾")===75&&c.efficiency("輝","續")===75,"unchanged wheel");
  const legacy={schema:1,schoolId:"school-1-1",main:"光",phases:["光"],observations:[],skills:[{id:"legacy",name:"原技能",allocations:[{phase:"光",branch:"發",share:100}],displayPhases:["光"]}]};
  const migrated=c.migrateProfile(legacy);
  check(c.validateProfile(migrated).ok&&migrated.main==="輝"&&migrated.skills[0].allocations[0].phase==="輝"&&migrated.skills[0].displayPhases[0]==="輝"&&legacy.main==="光","legacy migration");
  check(c.schools.find(s=>s.id==="school-1-1").name==="逐光流","stable school");
+ check(c.branches.熾.join("")==="衍煉變"&&!Object.hasOwn(c.branches,"熱"),"canonical heat successor");
+ check(c.opposite("熾","滅")&&c.efficiency("熾","輝")===75&&c.efficiency("熾","餘")===75,"unchanged heat wheel");
+ const oldHeat={schema:1,schoolId:"school-2-0",main:"熱",phases:["熱","光"],observations:[],skills:[{id:"oldHeat",name:"原技能",allocations:[{phase:"熱",branch:"變",share:100}],displayPhases:["熱"]}]};
+ const newHeat=c.migrateProfile(oldHeat);
+ check(c.validateProfile(newHeat).ok&&newHeat.main==="熾"&&newHeat.phases.join("")==="熾輝"&&newHeat.skills[0].allocations[0].phase==="熾"&&newHeat.skills[0].displayPhases[0]==="熾"&&oldHeat.main==="熱","both historical phase keys migrate");
+ check(c.schools.find(s=>s.id==="school-2-0").name==="化焰流","stable heat school");
  return count;
 })(c);
 console.log('Mind core: '+count+' rule assertions + registry check passed');

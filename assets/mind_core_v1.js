@@ -4,22 +4,22 @@
 if(root.DungeonMindCoreV1)throw Error('Duplicate mind core');
 root.DungeonMindCoreV1=(function buildCore(){
  const freeze=x=>{if(x&&typeof x==="object"&&!Object.isFrozen(x)){Object.values(x).forEach(freeze);Object.freeze(x)}return x};
- const phases=freeze(["輝","熱","餘","影","滅","續"]);
- const branches=freeze({輝:["界","透","發"],熱:["衍","煉","變"],餘:["響","痕","殘"],影:["形","幻","映"],滅:["寂","斷","散"],續:["繫","傳","循"]});
+ const phases=freeze(["輝","熾","餘","影","滅","續"]);
+ const branches=freeze({輝:["界","透","發"],熾:["衍","煉","變"],餘:["響","痕","殘"],影:["形","幻","映"],滅:["寂","斷","散"],續:["繫","傳","循"]});
  const realms=freeze(["覺心境","凝象境","顯象境","塑象境","化境","展界境","明我境"]);
  const basics=freeze(["燃","守","斂","流"]);
  const advanced=freeze(["聚","護","隱","附","察","衡","湧"]);
  const groups=[
  ["燈","燼武流","燼擊 踏火 鐵身","明心流","澄心 微察 止念","長明流","不熄 長息 定魂"],
  ["輝","引光流","導輝 流芒 引星","逐光流","穿星 極閃 破曉","展界流","無垠 界標 光環"],
- ["熱","化焰流","燃變 熾化 赤潮","萬化流","百鍊 鑄心 易質","轉輪流","易象 逆流 輪轉"],
+ ["熾","化焰流","燃變 熾化 赤潮","萬化流","百鍊 鑄心 易質","轉輪流","易象 逆流 輪轉"],
  ["餘","留痕流","刻印 藏燼 封痕","拾憶流","溯痕 尋憶 遺念","殘響流","復鳴 餘震 再燃"],
  ["影","塑象流","造象 凝形 擬物","映心流","心映 留影 復景","幻形流","虛界 迷象 障目"],
  ["滅","歸寂流","靜寂 息火 沉默","斷律流","斷弦 離繫 截脈","無相流","歸無 崩象 化塵"],
  ["續","織律流","千繫 結網 交脈","繫命流","長繫 續息 命環","連心流","共鳴 通感 傳意"]];
  const schools=freeze(groups.flatMap((g,i)=>[0,1,2].map(j=>({id:"school-"+i+"-"+j,phase:g[0],name:g[j*2+1],draftMoves:g[j*2+2].split(" ")}))));
  // Historical profile migration is explicit; canonical phase keys use 輝.
- const migratePhase=p=>p==="光"?"輝":p;
+ const migratePhase=p=>p==="光"?"輝":p==="熱"?"熾":p;
  function migrateProfile(p){
   if(!p||typeof p!=="object")throw Error("INVALID_PROFILE");
   const next={...p,main:migratePhase(p.main),phases:Array.isArray(p.phases)?p.phases.map(migratePhase):p.phases,skills:Array.isArray(p.skills)?p.skills.map(s=>({...s,allocations:Array.isArray(s.allocations)?s.allocations.map(a=>({...a,phase:migratePhase(a.phase)})):s.allocations,displayPhases:Array.isArray(s.displayPhases)?s.displayPhases.map(migratePhase):s.displayPhases})):p.skills};
@@ -81,7 +81,7 @@ root.DungeonMindCoreV1=(function buildCore(){
   const skill={id:d.id,name:d.name,schoolId:p.schoolId,allocations:d.allocations.map(a=>({...a})),materials:[...d.materials],sourceId:d.sourceId??null,displayPhases:v.displayPhases,kind:d.sourceId?"adaptation":"original"};
   return {...p,skills:[...p.skills,skill]};
  }
- return freeze({version:"1.1.0",migratePhase,migrateProfile,phases,branches,realms,basics,advanced,schools,combinations,opposite,efficiency,legalPhases,validateProfile,createProfile,observe,validateSkill,createSkill});
+ return freeze({version:"1.2.0",migratePhase,migrateProfile,phases,branches,realms,basics,advanced,schools,combinations,opposite,efficiency,legalPhases,validateProfile,createProfile,observe,validateSkill,createSkill});
 })();
-if(root.DungeonEngineV1)root.DungeonEngineV1.register({id:'mind.core',version:'1.1.0',requires:['engine.registry']});
+if(root.DungeonEngineV1)root.DungeonEngineV1.register({id:'mind.core',version:'1.2.0',requires:['engine.registry']});
 })(window);

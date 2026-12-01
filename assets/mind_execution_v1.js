@@ -4,7 +4,7 @@
  const templates=Object.freeze([
   Object.freeze({id:"reinforce",name:"自身強化",mode:"instant",requires:["燈"],target:"self"}),
   Object.freeze({id:"release",name:"外展衝擊",mode:"instant",requires:["輝"],target:"other"}),
-  Object.freeze({id:"transform",name:"能量轉化",mode:"instant",requires:["熱"],target:"other"}),
+  Object.freeze({id:"transform",name:"能量轉化",mode:"instant",requires:["熾"],target:"other"}),
   Object.freeze({id:"residue",name:"殘留印記",mode:"finite",requires:["餘"],target:"other"}),
   Object.freeze({id:"construct",name:"短暫形體",mode:"finite",requires:["影"],target:"self"}),
   Object.freeze({id:"suppress",name:"力量抑制",mode:"finite",requires:["滅"],target:"other"}),
