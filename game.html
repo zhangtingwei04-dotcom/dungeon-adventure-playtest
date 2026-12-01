@@ -4967,7 +4967,7 @@ if(window.matchMedia('(display-mode: standalone)').matches||navigator.standalone
 const DEV_PREVIEW_MODE=new URLSearchParams(location.search).get('dev-preview')==='1';
 const CITY_NATIVE=window.DungeonRenderResourcesV1.campaignProfile(location.search)==='city';
 const AINO_TRIAL_MODE=CITY_NATIVE?new URLSearchParams(location.search).get('aino-trial'):null;
-const AINO_TRIAL=['meet','wash','bath','after','away','before','reroute','stall-near','departed'].includes(AINO_TRIAL_MODE);
+const AINO_TRIAL=['meet','wash','bath','after','away','before','reroute','stall-near','departed','curtain'].includes(AINO_TRIAL_MODE);
 const BAG_TRIAL=CITY_NATIVE&&!AINO_TRIAL&&new URLSearchParams(location.search).get('bag-trial')==='1';
 const CITY_TRANSIENT=BAG_TRIAL||AINO_TRIAL;
 const cityCore=window.DungeonCityOpeningV1,cityInvest=window.DungeonCityInvestigationV1,citySlot=window.DungeonCityCampaignSaveV1;
@@ -7517,7 +7517,7 @@ function captureCityWashroomEnvironment(){
 }
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=288'+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=289'+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -8330,7 +8330,7 @@ function ainoTrialLinks(host){
  const where={'rental-washroom-entry':'盥洗間前室','rental-washroom':'公共盥洗間','rental-corridor':'二樓走廊','rental-street':'城鎮街道','town-away':'外出'}[routine.location]||'私人房間';
  const status=document.createElement('p');status.textContent='目前 '+gameTime(s.worldMinutes)+'｜艾諾：'+where+(routine.facility?'・'+(routine.facility==='entry-basin'?'前室洗手台':'第'+routine.facility.split('-').at(-1)+'洗手盆'):routine.activity==='shower'?'・第'+(trace.scheduledResident(s.seed,s.worldMinutes,claims).style+1)+'隔間':'')+'｜前室洗手台：'+(state.entryBasinBusy?'有人使用':'空閒')+'｜內側洗手盆：'+[1,2,3].map(n=>'第'+n+' '+(state.innerBasinSlots.includes(n)?'使用中':'空閒')).join('、');section.append(status);
  for(const minutes of [1,5,15]){const b=document.createElement('button');b.type='button';b.className='choice';b.textContent='推進 '+minutes+' 分鐘';b.onclick=()=>{if(cityBusy||activeDialogueSurface())return;$('menuVeil').classList.add('hidden');window.DungeonGameTimeV1.advance(s,minutes,{reason:'aino-trial-step'});sceneActionView={actor:s,scene:s.scene};render();};section.append(b);}
- for(const [mode,label] of [['meet','清晨相遇'],['wash','洗漱中'],['bath','洗澡中'],['after','洗後收拾'],['departed','離開後的霧氣與水漬'],['away','外出不在場'],['before','玩家先洗漱'],['reroute','改用內側洗手盆'],['stall-near','改用其他淋浴隔間']]){
+ for(const [mode,label] of [['meet','清晨相遇'],['wash','洗漱中'],['bath','洗澡中'],['curtain','NPC遮簾開關測試'],['after','洗後收拾'],['departed','離開後的霧氣與水漬'],['away','外出不在場'],['before','玩家先洗漱'],['reroute','改用內側洗手盆'],['stall-near','改用其他淋浴隔間']]){
   const link=document.createElement('a');link.className='choice';link.href='?campaign=city&aino-trial='+mode;link.textContent=label+(mode===AINO_TRIAL_MODE?'（目前）':'');section.append(link);
  }
  const exit=document.createElement('a');exit.className='choice';exit.href='?campaign=city';exit.textContent='退出測試，返回正式旅程';section.append(exit);host.append(section);
@@ -8715,7 +8715,7 @@ function loadCityNative(){
    actor.cityInvestigated[actor.scene]=cityInvest.objects(cityCore,actor.scene).map(v=>v.id);
    return actor;
   }
-  const scenario=({meet:{scene:'rental-corridor',test:(r,m)=>m>=420&&r.canTalk&&r.location==='rental-corridor'},wash:{scene:'rental-washroom-entry',test:(r,m)=>r.location==='rental-washroom-entry'&&r.activity==='wash'&&m>=r.from+2&&m<r.until-1},bath:{scene:'rental-washroom',test:(r,m)=>r.activity==='shower'&&m===r.from+5},after:{scene:'rental-washroom-entry',test:(r,m)=>m>=1380&&r.location==='rental-washroom-entry'&&r.activity==='return'&&m===r.from+1},departed:{scene:'rental-washroom',test:(r,m)=>m>=1410&&r.activity==='sleep'&&m===r.from+1&&trace.scheduledResident(actor.seed,m)?.steamResidual>0},away:{scene:'rental-corridor',test:(r,m)=>m>=600&&r.location==='town-away'}})[AINO_TRIAL_MODE];
+  const scenario=({meet:{scene:'rental-corridor',test:(r,m)=>m>=420&&r.canTalk&&r.location==='rental-corridor'},wash:{scene:'rental-washroom-entry',test:(r,m)=>r.location==='rental-washroom-entry'&&r.activity==='wash'&&m>=r.from+2&&m<r.until-1},bath:{scene:'rental-washroom',test:(r,m)=>r.activity==='shower'&&m===r.from+5},curtain:{scene:'rental-washroom',test:(r,m)=>m>=1380&&r.activity==='prepare'&&m===r.until-1&&core.routineAt('aino',actor.seed,m+1)?.activity==='shower'},after:{scene:'rental-washroom-entry',test:(r,m)=>m>=1380&&r.location==='rental-washroom-entry'&&r.activity==='return'&&m===r.from+1},departed:{scene:'rental-washroom',test:(r,m)=>m>=1410&&r.activity==='sleep'&&m===r.from+1&&trace.scheduledResident(actor.seed,m)?.steamResidual>0},away:{scene:'rental-corridor',test:(r,m)=>m>=600&&r.location==='town-away'}})[AINO_TRIAL_MODE];
   const target=Array.from({length:1440},(_,m)=>m).find(m=>m>=actor.worldMinutes&&scenario.test(core.routineAt('aino',actor.seed,m),m));
   if(target===undefined)throw Error('Aino trial has no valid schedule');
   clock.advance(actor,target-actor.worldMinutes,{reason:'aino-trial'});
