@@ -59,6 +59,12 @@
    result.bathroomSlots=[style,...result.bathroomSlots.filter(s=>s!==style&&!reserved.includes(s))];result.bath=result.bathroomSlots.length;
    result.steamStyle=style;
   }
+  // The existing male-resident preview is the shared visual template only.
+  // Named resident identity and ownership stay in NPC core, independent of art.
+  const phase=bath?'bath':entry&&activity==='return'?'return':'idle';
+  result.props=root.DungeonWashroomNpcPropsV1.withResident(result.props,phase);
+  if(phase==='return')result.hangingWet=Math.max(result.hangingWet,1);
+  else if(!bath&&steamResidual>0&&!result.props.benchTowel)result.hangingWet=Math.max(result.hangingWet,steamResidual);
   result.entryWater=result.entryWater||entryWater;
   if(entry||inner||bath){result.activity=result.bath?'shower':activity;result.visitId=visitId;}
   return result;
