@@ -1185,7 +1185,7 @@
     if(!room||(!curtainAnimating&&city.curtainState(game)==='closed'))observingWindow=false;
     get('scene').dataset.scene = game.scene;
     const entry=get('entryRoom'),traceCore=window.DungeonLifeTracesV1;
-    lifeTraceState=traceCore?.washroomState(game.seed,game.worldMinutes,{entry:game.entryNpcCount??game.flags?.entryNpcCountV1,bath:game.washroomNpcCount??game.flags?.washroomNpcCountV1,luggage:!!city.entryBag(game)},parentPreview?.lifeTraces??'natural')||null;
+    lifeTraceState=traceCore?.washroomState(game.seed,game.worldMinutes,{entry:game.entryNpcCount??game.flags?.entryNpcCountV1,bath:game.washroomNpcCount??game.flags?.washroomNpcCountV1,luggage:!!city.entryBag(game),laundry:city.washroomStock(game).towel===0?'full':'empty'},parentPreview?.lifeTraces??'natural')||null;
     if(entry&&traceCore){entryTraceLayer??=traceCore.mountEntry(entry);entryTraceLayer?.paint(lifeTraceState);}
     const entryNpcs=lifeTraceState?.entry??game.entryNpcCount??game.flags?.entryNpcCountV1??0,bathNpcs=lifeTraceState?.bath??game.washroomNpcCount??game.flags?.washroomNpcCountV1??0;
     syncSharedWashroomLighting(entry,game.scene,entryNpcs,bathNpcs);
