@@ -1189,9 +1189,9 @@
     lifeTraceState=traceCore?.washroomState(game.seed,game.worldMinutes,{claims:window.DungeonNpcCoreV1?.claimsFor(game),entry:game.entryNpcCount??game.flags?.entryNpcCountV1,bath:game.washroomNpcCount??game.flags?.washroomNpcCountV1,luggage:!!city.entryBag(game),laundry:city.washroomStock(game).towel===0?'full':'empty'},parentPreview?.lifeTraces??'natural')||null;
     if(entry&&traceCore){entryTraceLayer??=traceCore.mountEntry(entry);entryTraceLayer?.paint(lifeTraceState);}
     const entryNpcs=lifeTraceState?.entry??game.entryNpcCount??game.flags?.entryNpcCountV1??0,bathNpcs=lifeTraceState?.bath??game.washroomNpcCount??game.flags?.washroomNpcCountV1??0;
-    const innerNpcs=Number(!!lifeTraceState?.innerBasinBusy);
+    const innerNpcs=lifeTraceState?.innerBasinSlots?.length??0;
     syncSharedWashroomLighting(entry,game.scene,entryNpcs,Number(bathNpcs)+innerNpcs);
-    window.DungeonWashroomEffectsV1?.sync(game.scene,thunderSound,game.worldMinutes,city.washroomStock(game),Number(entryNpcs)+Number(bathNpcs)+innerNpcs,lifeTraceState?.props?.benchTowel??null,{bath:Number(bathNpcs),residual:lifeTraceState?.steamResidual??0,floorWet:lifeTraceState?.floorWet??0,style:lifeTraceState?.steamStyle??0,activity:lifeTraceState?.activity,entryWater:lifeTraceState?.entryWater,innerWater:lifeTraceState?.innerWater,slots:lifeTraceState?.bathroomSlots,visitId:lifeTraceState?.visitId,temperature:weather.environmentAt(weather.seedFor(game),game.worldMinutes,game.scene,weather.microControls(game)).actual?.temperature});
+    window.DungeonWashroomEffectsV1?.sync(game.scene,thunderSound,game.worldMinutes,city.washroomStock(game),Number(entryNpcs)+Number(bathNpcs)+innerNpcs,lifeTraceState?.props?.benchTowel??null,{bath:Number(bathNpcs),residual:lifeTraceState?.steamResidual??0,floorWet:lifeTraceState?.floorWet??0,style:lifeTraceState?.steamStyle??0,activity:lifeTraceState?.activity,entryWater:lifeTraceState?.entryWater,innerWater:lifeTraceState?.innerWater,innerWaterSlots:lifeTraceState?.innerWaterSlots,slots:lifeTraceState?.bathroomSlots,visitId:lifeTraceState?.visitId,temperature:weather.environmentAt(weather.seedFor(game),game.worldMinutes,game.scene,weather.microControls(game)).actual?.temperature});
     const viewKey = observingWindow ? 'window-view' : game.scene;
     const transitions = window.DungeonCityTransitionsV1;
     if (!doorTransit && !externalPassage && transitions.sceneFadeAllowed(lastSceneView, viewKey)) transitions.fadeScene(get('scene'));
@@ -1598,7 +1598,9 @@
       if(game.scene==='rental-washroom-entry'){
         const crops={'entry-slide-door':[.30,.16,.40,.63],'entry-bench':[0,.55,.28,.45],'entry-basin':[.75,.56,.25,.44],'entry-mirror':[.86,.14,.13,.45]};const crop=crops[id];if(crop)rect=[crop[0]*960,crop[1]*540,crop[2]*960,crop[3]*540];
       }else if(game.scene==='rental-washroom'){
-        const legacy=!get('washroom').src.includes('art-trial-v1.svg'),box=(legacy?washroomLegacyCrop:washroomCrop)[id];
+        const legacy=!get('washroom').src.includes('art-trial-v1.svg'),m=id.match(/^(washbasin|washroom-mirror)-([123])$/),n=m?Number(m[2]):0;
+        const separate=m&&!legacy?(m[1]==='washbasin'?[[64,390,113,109],[141,376,82,99],[197,365,72,86]]:[[65,184,68,192],[133,215,54,155],[185,234,45,139]])[n-1]:null;
+        const box=separate||(legacy?washroomLegacyCrop:washroomCrop)[m?m[1]:id];
         if(box){const [x,y,w,h]=box;const unit=legacy?960:1280;rect=[x/unit*960,y/(unit*9/16)*540,w/unit*960,h/(unit*9/16)*540];}
       }else{
         let node=null;
@@ -1739,7 +1741,13 @@
             ['wash-area',[[942,169],[1032,123],[1032,506],[942,489]]],
             ['wash-area',[[1073,106],[1238,44],[1238,563],[1073,535]]]
           ];
-          return targets.find(([,poly])=>inside(poly))?.[0]||null;
+          const hit=targets.find(([,poly])=>inside(poly))?.[0]||null;
+          if(!legacy&&['washbasin','washroom-mirror'].includes(hit)){
+           const centers=hit==='washbasin'?[128,187,229]:[100,162,210];
+           const nearest=centers.map((v,i)=>({i,d:Math.abs(px-v)})).sort((a,b)=>a.d-b.d)[0].i+1;
+           return hit+'-'+nearest;
+          }
+          return hit;
         }
         if(game.scene!=='rental-room'||observingWindow)return null;
         const scene=get('scene'),prior=scene.style.pointerEvents,bagPrior=bedsideBag.style.pointerEvents;
