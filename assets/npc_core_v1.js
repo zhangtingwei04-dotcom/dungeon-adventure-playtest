@@ -67,15 +67,41 @@
   let h=2166136261;for(const ch of String(seed??0)+'|'+day+'|'+id)h=Math.imul(h^ch.charCodeAt(0),16777619);
   return ((h>>>0)%11)-5;
  }
- function routineAt(id,seed,now){
+ function baseRoutineAt(id,seed,now){
   const def=definition(id);if(id!=='aino'||!def||!minute(now))return null;
   const day=Math.floor(now/1440),m=now%1440,jitter=dailyShift(seed,day,id);
   const entries=ainoRoutine.map(([start,location,activity,outfit],i)=>({start:i===0?0:start+jitter,location:location==='home'?def.home:location,activity,outfit}));
   const i=entries.findIndex(v=>v.start>m),current=entries[i===-1?entries.length-1:i-1],end=i===-1?1440:entries[i].start;
   return {id,location:current.location,activity:current.activity,outfit:current.outfit,from:day*1440+current.start,until:day*1440+end,canTalk:!['sleep','shower','wash','dress','prepare'].includes(current.activity)&&['rental-corridor','rental-washroom-entry','rental-street'].includes(current.location)};
  }
+ // Player-first claims are completed game-time intervals, shared by all views.
+ const claimKinds=freeze(['entry-basin','washbasin','wash-area','entry-bench']);
+ function validClaims(claims,now=Infinity){
+  return Array.isArray(claims)&&claims.length<=512&&claims.every(v=>v&&claimKinds.includes(v.id)&&minute(v.from)&&minute(v.until)&&v.until>v.from&&v.until-v.from<=20&&v.until<=now&&(v.id==='wash-area'?Number.isInteger(v.stall)&&v.stall>=1&&v.stall<=3:v.stall===null));
+ }
+ function claimsFor(actor){const claims=actor?.flags?.playerFacilityClaimsV1;return validClaims(claims)?claims:[];}
+ function recordClaim(actor,id,duration,stall=null){
+  const from=actor.worldMinutes,claim={id,from,until:from+duration,stall};
+  if(!validClaims([claim]))return false;
+  const previous=claimsFor(actor).filter(v=>v.until>=from-1440);
+  if(previous.length>=512)return false;
+  (actor.flags??={}).playerFacilityClaimsV1=[...previous,claim];return true;
+ }
+ function overlaps(a,from,until){return a.from<until&&a.until>from;}
+ function routineAt(id,seed,now,claims=[]){
+  const r=baseRoutineAt(id,seed,now);if(!r||!validClaims(claims)||!claims.length)return r;
+  if(r.location==='rental-washroom-entry'&&r.activity==='wash'){
+   const conflict=claims.filter(v=>v.id==='entry-basin'&&v.from<r.from&&overlaps(v,r.from,r.until));
+   const start=Math.max(r.from,...conflict.map(v=>v.until));
+   // Wait in the corridor. If fewer than eight minutes remain, skip this visit.
+   if(now<start||r.until-start<8)return {...r,location:'rental-corridor',activity:'idle',canTalk:false};
+   if(start>r.from)return {...r,from:start};
+  }
+  if(r.location==='rental-washroom-entry'&&['prepare','return'].includes(r.activity)&&claims.some(v=>v.id==='entry-bench'&&v.from<r.from&&overlaps(v,r.from,r.until)&&now<v.until))return {...r,location:'rental-corridor',activity:'idle',canTalk:false};
+  return r;
+ }
  function applyRoutine(actor,id,v){
-  const routine=routineAt(id,actor.seed,actor.worldMinutes);if(!routine)return v;
+  const routine=routineAt(id,actor.seed,actor.worldMinutes,claimsFor(actor));if(!routine)return v;
   const next={...v,location:routine.location,activity:routine.activity,outfit:routine.outfit,updatedAt:actor.worldMinutes};
   if(!validResident(id,next,actor.worldMinutes))throw Error('Invalid NPC routine projection');
   return next;
@@ -124,7 +150,7 @@
  function encounterOptions(actor){
   if(!minute(actor?.worldMinutes))return [];
   return Array.from(definitions.keys()).flatMap(id=>{
-   const routine=routineAt(id,actor.seed,actor.worldMinutes);
+   const routine=routineAt(id,actor.seed,actor.worldMinutes,claimsFor(actor));
    if(!routine?.canTalk||routine.location!==actor.scene)return [];
    const known=publicProfile(actor,id);
    return [{id,label:known?.knownFields.includes('name')?known.displayName:'陌生住戶'}];
@@ -145,8 +171,8 @@
   return Array.from(definitions.keys(),id=>publicProfile(actor,id)).filter(v=>v&&(gender===null||v.gender===gender));
  }
  function atLocation(actor,location){return Array.from(definitions.keys()).map(id=>snapshot(actor,id)).filter(v=>v&&v.state.location===location);}
- root.DungeonNpcCoreV1=freeze({version:'1.4.0',encounterOptions,beginConversation,introduce,routineAt,register,definition,definitions:()=>Array.from(definitions.values()),genders,genderLabel,byGender,bathPolicies,canUseBath,encounter,learn,publicProfile,knownPeople,activities,moods,places,valid,ensure,snapshot,update,atLocation});
- root.DungeonEngineV1.register({id:'npc.core',version:'1.4.0',requires:['engine.time']});
+ root.DungeonNpcCoreV1=freeze({version:'1.5.0',claimsFor,validClaims,recordClaim,baseRoutineAt,encounterOptions,beginConversation,introduce,routineAt,register,definition,definitions:()=>Array.from(definitions.values()),genders,genderLabel,byGender,bathPolicies,canUseBath,encounter,learn,publicProfile,knownPeople,activities,moods,places,valid,ensure,snapshot,update,atLocation});
+ root.DungeonEngineV1.register({id:'npc.core',version:'1.5.0',requires:['engine.time']});
  root.DungeonEngineV1.register({id:'npc.schedule',version:'1.0.0',requires:['npc.core']});
  root.DungeonEngineV1.onTime('npc.schedule',actor=>{if(actor.npcV1!==undefined)ensure(actor);});
 })(window);
