@@ -78,7 +78,7 @@
     document.documentElement.style.setProperty('--room-door-duration', doorDuration + 'ms');
     document.documentElement.style.setProperty('--furniture-open-close-duration', '420ms');
   }
-  const audibleFurniture = new Set(['door', 'wardrobe', 'chest']);
+  const audibleFurniture = new Set(['door','wardrobe','chest','lamp','desk-lamp','desk-drawer','desk-drawer-middle','desk-drawer-bottom']);
   function actWithFurnitureAudio(item, key) {
     const audible = furnitureAudio && audibleFurniture.has(item);
     const before = audible && city.isOpen(game, item);
@@ -1160,6 +1160,7 @@
   let heldBagMotion=null;
   function finishBagMotion(){if(heldBagMotion){heldBagMotion.cancel();heldBagMotion=null;}}
   async function animateBagArt(node,taking,entry=false,hold=false){
+    if(thunderSound)void movementAudio?.playLife(taking?'bag-take':'bag-store');
     finishBagMotion();
     if(!node?.animate||node.hidden||!node.getBoundingClientRect().width||reduceMotion.matches||!node.complete||!node.naturalWidth)return;
     const h=get('scene').getBoundingClientRect().height,dy=Math.max(12,h*.105),dx=Math.max(3,h*.022);
@@ -1622,14 +1623,17 @@
           }
         }
       }
+      if(next.sound&&previous?.sound&&previous.scene==='rental-room'&&next.scene==='rental-room'&&previous.flags?.bedMadeV1===false&&next.flags?.bedMadeV1!==false)void furnitureAudio?.playLife('bed-make');
       game={scene:next.scene,seed:next.seed,worldMinutes:next.worldMinutes,washroomNpcCount:next.washroomNpcCount,entryNpcCount:next.entryNpcCount,flags:next.flags,storageV1:next.storageV1,items:next.items??[]};
       observingWindow=next.observe;curtainAnimating=next.curtainAnimating;thunderSound=next.sound;parentPreview=next.preview;selected=null;
       externalPassage=!!options.silentDoor;
       try{render();}finally{externalPassage=false;finishBagMotion();}lastVisualKey=key;visualRevision++;return true;
     },unlockAudio(){weather.unlockAudio();void furnitureAudio?.unlock();},travelBagMotion,finishBagMotion,
       async sleepItemMotion(id,kind,mode){
-        if(game.scene!=='rental-room'||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+        if(game.scene!=='rental-room')return;
         const taking=mode==='take';let node=null,ghost=null;
+        if(kind==='item'&&thunderSound){const material=city.wardrobeItems.find(v=>v.id===id)?.slot==='feet'?'shoes':'cloth';void furnitureAudio?.playLife(material+'-'+(taking?'take':'store'));}
+        if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){if(kind==='bag'&&thunderSound)void movementAudio?.playLife(taking?'bag-take':'bag-store');return;}
         if(kind==='item'){
           node=Array.from(furniture.get('wardrobe')?.querySelectorAll('[data-stored-item]')||[]).find(piece=>piece.dataset.storedItem===id)?.querySelector('img');
         }else if(kind==='bag'){
