@@ -7484,7 +7484,7 @@ function cityEnvironmentPreview(){return {lifeTraces:lifeTracePreview,corridorFa
 let citySleepVisualOverride=null;
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=262'+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=263'+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -7949,6 +7949,11 @@ async function cityMoveTravelBag(id,key){
 }
 function cityAction(id,key,entryConfirmed=false){
  if(cityBusy)return;
+ if(s.scene==='rental-washroom'&&id==='washroom-mirror'&&key==='wipe-mirror'){
+  const effects=cityFrame?.contentWindow?.DungeonWashroomEffectsV1;
+  if(!effects?.wipeMirror?.()){cityObject(id,'鏡面目前不需要擦拭。');return;}
+  cityObject(id,'你擦去了鏡面上的水霧與水珠。');cityActionDialogue('鏡面清晰了一些，空氣中仍瀰漫著水氣。');return;
+ }
  if(['rental-room','rental-washroom-entry'].includes(s.scene)&&(key.startsWith('bag-place:')||key.startsWith('bag-pick:'))){void cityMoveTravelBag(id,key);return;}
  if(s.scene==='rental-washroom-entry'&&id==='entry-slide-door'&&key==='enter-washroom'&&!entryConfirmed){const actor=s,minute=s.worldMinutes,gender=s.appearanceV1?.gender,access=cityCore.washroomAccess(s,0);if(!access.allowed){cityActionDialogue(access.notice+'\n仍可進入使用洗手台與鏡子。',[{label:'僅使用公共清潔區',fn:()=>{if(s===actor&&s.scene==='rental-washroom-entry'&&s.worldMinutes===minute&&s.appearanceV1?.gender===gender)cityAction(id,key,true);}},{label:'暫不進入',fn:()=>{}}]);return;}}
  if((s.scene==='rental-corridor'&&id==='washroom'&&key==='enter-washroom')||(s.scene==='rental-washroom-entry'&&['return','enter-washroom'].includes(key))||(s.scene==='rental-washroom'&&key==='return')){void cityWashroomTravel(id,key);return;}
@@ -8182,6 +8187,10 @@ function renderCityObjectPanel(out){
   if(!access.timeAllowed){const next=document.createElement('div');next.className='city-washroom-next';next.textContent='下次開放：'+access.nextText;list.append(next);}
  }
  if(id==='mirror')renderCityMirrorReflection(list);
+ if(s.scene==='rental-washroom'&&id==='washroom-mirror'){
+  const mist=cityFrame?.contentWindow?.DungeonWashroomEffectsV1?.mirrorStatus?.();
+  if(mist?.available){const note=document.createElement('p');note.className='city-object-description';note.textContent='鏡面凝結著水霧與細小水珠。';list.append(note);}
+ }
  if(selected.feedback&&selected.feedback!==view.text){const feedback=document.createElement('p');feedback.className='city-object-feedback';feedback.textContent=selected.feedback;feedback.setAttribute('role','status');list.append(feedback);}
  const section=document.createElement('div');section.className='city-object-actions';
  const heading=document.createElement('div');heading.className='city-object-actions-heading';heading.textContent='可執行行動';section.append(heading);list.append(section);
@@ -8201,6 +8210,7 @@ function renderCityObjectPanel(out){
   const shown=id==='bed'&&key==='supply-take:travel-bag'?'攜帶旅行袋':label;
   add(shown,()=>cityAction(id,key),key==='leave'?'route':key);
  }
+ if(s.scene==='rental-washroom'&&id==='washroom-mirror'&&cityFrame?.contentWindow?.DungeonWashroomEffectsV1?.mirrorStatus?.()?.available)add('擦拭鏡面',()=>cityAction(id,'wipe-mirror'),'wipe-mirror');
  if(cityObserving&&id==='window')exit={label:'離開窗前',action:()=>{cityObserving=false;cityObject('window');}};
  if(!exit)exit=cityCore.isDrawer(id)?{label:'返回抽屜',action:()=>cityObject('desk-drawers')}:['journal-write','journal-read'].includes(id)?{label:'返回日記',action:()=>cityObject('desk-journal')}:['desk-drawers','desk-notice','desk-journal'].includes(id)?{label:'返回書桌',action:()=>cityObject('desk')}:{label:'返回',action:cityClearSelection};
  if(!cityCore.isBagId(id)&&section.childElementCount===1)section.remove();
