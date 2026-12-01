@@ -4940,7 +4940,10 @@ if(window.matchMedia('(display-mode: standalone)').matches||navigator.standalone
 // Developer-studio preview is intentionally isolated from real play saves.
 const DEV_PREVIEW_MODE=new URLSearchParams(location.search).get('dev-preview')==='1';
 const CITY_NATIVE=window.DungeonRenderResourcesV1.campaignProfile(location.search)==='city';
-const BAG_TRIAL=CITY_NATIVE&&new URLSearchParams(location.search).get('bag-trial')==='1';
+const AINO_TRIAL_MODE=CITY_NATIVE?new URLSearchParams(location.search).get('aino-trial'):null;
+const AINO_TRIAL=['meet','wash','bath','after','away'].includes(AINO_TRIAL_MODE);
+const BAG_TRIAL=CITY_NATIVE&&!AINO_TRIAL&&new URLSearchParams(location.search).get('bag-trial')==='1';
+const CITY_TRANSIENT=BAG_TRIAL||AINO_TRIAL;
 const cityCore=window.DungeonCityOpeningV1,cityInvest=window.DungeonCityInvestigationV1,citySlot=window.DungeonCityCampaignSaveV1;
 const cityJournal=window.DungeonJournalSaveV1.create({key:citySlot.key+'_journal_v1',valid:citySlot.valid,capacity:5});
 let citySaveBlocked=false,cityObserving=false,cityFrame=null,cityBusy=false,cityCurtainAnimating=false;
@@ -5051,7 +5054,7 @@ function syncActualTimeInput(){
  const m=normalizeGameTime()%1440;$('actualTimeInput').value=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 }
 function applyActualTime(){
- if(!CITY_NATIVE||cityBusy||citySaveBlocked||BAG_TRIAL)return;
+ if(!CITY_NATIVE||cityBusy||citySaveBlocked||CITY_TRANSIENT)return;
  const value=$('actualTimeInput').value;
  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)){toast('請輸入有效時間');return;}
  const [h,m]=value.split(':').map(Number),current=normalizeGameTime(),delta=minutesToClock(current,h*60+m);
@@ -7517,7 +7520,7 @@ function cityObject(id,feedback=''){
  if(id==='chair')id='desk';
  const room=s.scene==='rental-room';
  if(cityCore.isBagId(id)&&!(s.scene==='rental-washroom-entry'?cityCore.bagById(s,id)?.location==='entry-bench':s.scene==='rental-room'&&['bed','sleep'].includes(cityCore.bagById(s,id)?.location)))return;
- const view=cityCore.interactionView(s,id,{standalone:room,journalAvailable:!BAG_TRIAL});if(!view)return;
+ const view=cityCore.interactionView(s,id,{standalone:room,journalAvailable:!CITY_TRANSIENT});if(!view)return;
  if(room){
   if(!cityCore.deskContext(id))cityCore.leaveDesk(s);
   const prev=cityRoomSelection();
@@ -7818,7 +7821,7 @@ function renderCitySleepControls(section){
  box.addEventListener('keydown',event=>{if(event.key==='Escape'&&!optionsPanel.hidden){event.preventDefault();event.stopPropagation();optionsPanel.hidden=true;refresh();toggle.focus({preventScroll:true});}});
  refresh();section.append(box);
 }
-function cityJournalAllowed(actor,id){return CITY_NATIVE&&!BAG_TRIAL&&!cityBusy&&actor===s&&cityCore.seatedAtDesk(s)&&cityRoomSelection()?.objectId===id;}
+function cityJournalAllowed(actor,id){return CITY_NATIVE&&!CITY_TRANSIENT&&!cityBusy&&actor===s&&cityCore.seatedAtDesk(s)&&cityRoomSelection()?.objectId===id;}
 function cityJournalEntryLabel(entry){
  return '第 '+entry.slot+' 頁 · '+(entry.empty?'空白日記':window.DungeonGameTimeV1.format(entry.worldMinutes)+' · '+(names[entry.scene]?.[0]||entry.scene));
 }
@@ -7998,7 +8001,7 @@ function cityAction(id,key,entryConfirmed=false){
  if((s.scene==='rental-room'&&id==='door'&&key==='leave')||(s.scene==='rental-corridor'&&id==='return'&&key==='return')){void cityDoor(id,key);return;}
  if(id==='window'&&key.startsWith('curtain-')){void cityCurtain(id,key);return;}
  cityUnlockAudio();
- if(id==='desk'&&key==='journal-view'&&cityCore.seatedAtDesk(s)&&!BAG_TRIAL){cityObject('desk-journal');return;}
+ if(id==='desk'&&key==='journal-view'&&cityCore.seatedAtDesk(s)&&!CITY_TRANSIENT){cityObject('desk-journal');return;}
  if(id==='desk-journal'&&['journal-write-view','journal-read-view'].includes(key)&&cityJournalAllowed(s,id)){cityObject(key==='journal-write-view'?'journal-write':'journal-read');return;}
  if(key==='desk-drawers-view'&&id==='desk'){cityObject('desk-drawers');return;}
  if(key==='desk-notice-view'&&id==='desk'){cityObject('desk-notice');return;}
@@ -8180,7 +8183,7 @@ function renderCityMirrorReflection(list){
 }
 function renderCityObjectPanel(out){
  const selected=cityObjectSelection();if(!selected)return;
- const id=selected.objectId,view=cityCore.interactionView(s,id,{standalone:true,journalAvailable:!BAG_TRIAL});
+ const id=selected.objectId,view=cityCore.interactionView(s,id,{standalone:true,journalAvailable:!CITY_TRANSIENT});
  if(!view||(cityCore.isBagId(id)&&!(s.scene==='rental-washroom-entry'?cityCore.bagById(s,id)?.location==='entry-bench':s.scene==='rental-room'&&['bed','sleep'].includes(cityCore.bagById(s,id)?.location)))){sceneActionView=null;return;}
  const name=(s.scene!=='rental-room'?cityInvest.objects(cityCore,s.scene):cityCore.objects).find(o=>o.id===id)?.name||(cityCore.isBagId(id)?cityCore.bagById(s,id)?.label:id==='bag-place-select'?'選擇旅行袋':id==='wardrobe-items'?'衣物管理':id==='report-notice'?'報到通知':id==='desk-drawers'?'抽屜':id==='desk-notice'?'校方通知':id==='desk-journal'?'個人日記':id==='journal-write'?'撰寫日記':id==='journal-read'?'閱讀日記':cityCore.wardrobeItems.find(i=>'wardrobe-item:'+i.id===id)?.name)||'物件資訊';
  $('sidePanelTitle').textContent=name;$('placeDrawerSummary').textContent='物件互動';$('placeDrawerPanel').setAttribute('aria-label',name);
@@ -8275,6 +8278,15 @@ function cityNpcConversation(id){
  const known=start.profile.knownFields.includes('name');
  openSceneDialogue([{kind:'speech',speaker:known?start.profile.displayName:'陌生住戶',text:known?'啊，是你。你好。':'你好……請問有什麼事嗎？'}],'city-npc',known?[{label:'打個招呼',fn:()=>finish()},{label:'先告辭',fn:()=>finish()}]:[{label:'自我介紹',fn:()=>finish(true)},{label:'先告辭',fn:()=>finish()}]);
 }
+function ainoTrialLinks(host){
+ if(!AINO_TRIAL)return;
+ const section=document.createElement('section');section.className='scene-action-ecology';
+ const note=document.createElement('h3');note.textContent='艾諾測試・不寫入正式存檔';section.append(note);
+ for(const [mode,label] of [['meet','清晨相遇'],['wash','洗漱中'],['bath','洗澡中'],['after','洗後收拾'],['away','外出不在場']]){
+  const link=document.createElement('a');link.className='choice';link.href='?campaign=city&aino-trial='+mode;link.textContent=label+(mode===AINO_TRIAL_MODE?'（目前）':'');section.append(link);
+ }
+ const exit=document.createElement('a');exit.className='choice';exit.href='?campaign=city';exit.textContent='退出測試，返回正式旅程';section.append(exit);host.append(section);
+}
 function renderSceneActionView(out){
  const title='調查／其他行動';
  $('sidePanelTitle').textContent=title;
@@ -8288,7 +8300,7 @@ function renderSceneActionView(out){
   button.textContent=label;button.onclick=fn;parent.appendChild(button);
   return button;
  }
- if(CITY_NATIVE){for(const resident of window.DungeonNpcCoreV1?.encounterOptions(s)||[]){const button=append('與'+resident.label+'交談',()=>guardedAction(()=>cityNpcConversation(resident.id)));button.dataset.npcEncounter=resident.id;button.disabled=cityBusy;}cityCards(list,append);return;}
+ if(CITY_NATIVE){for(const resident of window.DungeonNpcCoreV1?.encounterOptions(s)||[]){const button=append('與'+resident.label+'交談',()=>guardedAction(()=>cityNpcConversation(resident.id)));button.dataset.npcEncounter=resident.id;button.disabled=cityBusy;}cityCards(list,append);ainoTrialLinks(list);return;}
  if(openingExitOnly()){
   const core=window.DungeonWreckComponentsV1;
   const cards=core.parts.map(p=>({name:p.name,assetId:p.assetId,entry:{fn:()=>inspectWreckComponent(p.id)},status:core.taken(s,p.id)?'已拿走':p.event?'劇情線索':'可搜取',action:core.taken(s,p.id)?'查看紀錄':'調查'}));
@@ -8634,6 +8646,15 @@ function validSave(j){return window.DungeonSaveV1.valid(j,names);}
 function load(){try{return window.DungeonSaveV1.read(localStorage,KEY,names);}catch{return null;}}
 function cityInitial(){const a=cityCore.create();return {...initial(),...a,cityCampaign:true,cityInvestigated:{},visits:{'rental-room':1}};}
 function loadCityNative(){
+ if(AINO_TRIAL){
+  const actor=cityInitial(),core=window.DungeonNpcCoreV1,clock=window.DungeonGameTimeV1;
+  const scenario=({meet:{scene:'rental-corridor',test:(r,m)=>m>=420&&r.canTalk&&r.location==='rental-corridor'},wash:{scene:'rental-washroom-entry',test:(r,m)=>r.activity==='wash'&&m>=r.from+2&&m<r.until-1},bath:{scene:'rental-washroom',test:(r,m)=>r.activity==='shower'&&m===r.from+5},after:{scene:'rental-washroom-entry',test:(r,m)=>m>=1380&&r.location==='rental-washroom-entry'&&r.activity==='return'&&m===r.from+1},away:{scene:'rental-corridor',test:(r,m)=>m>=600&&r.location==='town-away'}})[AINO_TRIAL_MODE];
+  const target=Array.from({length:1440},(_,m)=>m).find(m=>m>=actor.worldMinutes&&scenario.test(core.routineAt('aino',actor.seed,m),m));
+  if(target===undefined)throw Error('Aino trial has no valid schedule');
+  clock.advance(actor,target-actor.worldMinutes,{reason:'aino-trial'});
+  actor.scene=scenario.scene;actor.visits[actor.scene]=1;actor.sound=true;
+  return actor;
+ }
  if(BAG_TRIAL){const actor=cityInitial();cityCore.act(actor,'bed','bag-pick:travel-bag');const id=cityCore.addBag(actor,{label:'備用旅行袋'});actor.items.push('空白筆記本','備用墨水瓶');cityCore.act(actor,'travel-bag','supply-store:notebook');cityCore.act(actor,id,'supply-store:ink');return actor;}
  let slot;try{slot=citySlot.load(localStorage);}catch{slot={status:'unavailable'};}
  const fresh=new URLSearchParams(location.search).get('start')==='new';
@@ -8751,7 +8772,7 @@ function renderFeed(){
 }
 const addUnique=(arr,value)=>{if(!arr.includes(value))arr.push(value);};
 function save(){
- if(CITY_NATIVE){if(BAG_TRIAL)return true;let ok=false;try{captureCityWashroomEnvironment();window.DungeonWeatherV1.exposure(s,INDOOR_SCENES.has(s.scene));ok=!citySaveBlocked&&citySlot.write(localStorage,s);}catch{}const notice=$('saveFaultNotice');if(notice)notice.hidden=ok;return ok;}
+ if(CITY_NATIVE){if(CITY_TRANSIENT)return true;let ok=false;try{captureCityWashroomEnvironment();window.DungeonWeatherV1.exposure(s,INDOOR_SCENES.has(s.scene));ok=!citySaveBlocked&&citySlot.write(localStorage,s);}catch{}const notice=$('saveFaultNotice');if(notice)notice.hidden=ok;return ok;}
  const faults=window.DungeonRuntimeFaultsV1,notice=$('saveFaultNotice');
  let ok=false;
  try{window.DungeonWeatherV1?.exposure(s,INDOOR_SCENES.has(s.scene));ok=window.DungeonSaveV1.write(localStorage,KEY,s,names)===true;}
@@ -10199,7 +10220,7 @@ $('travelToggle').onclick=()=>setTravelHud(s.travelHudMode==='expanded'?'compact
 $('travelOpenJournal').onclick=()=>journal('journey');
 $('regionMapBtn').onclick=()=>journal('map');$('journalBtn').onclick=()=>journal('journey');$('mapBtn').onclick=()=>journal('map');$('journalClose').onclick=()=>$('journalVeil').classList.add('hidden');$('hintBtn').onclick=()=>{showHints=!showHints;renderHotspots();toast(showHints?'僅顯示附近可互動位置，不影響主線':'已隱藏互動提示');};$('menuBtn').onclick=()=>{syncWakeDressSetting();syncActualTimeInput();$('menuVeil').classList.remove('hidden');$('soundBtn').textContent='音效：'+(s.sound?'開啟':'關閉');};$('menuClose').onclick=()=>$('menuVeil').classList.add('hidden');$('dialogClose').onclick=closeDialog;
 if(CITY_NATIVE){
- $('actualTimeSettings').hidden=BAG_TRIAL;$('actualTimeApply').onclick=applyActualTime;
+ $('actualTimeSettings').hidden=CITY_TRANSIENT;$('actualTimeApply').onclick=applyActualTime;
  for(const b of document.querySelectorAll('[data-trace-test]'))b.onclick=()=>{if(cityBusy)return;captureCityWashroomEnvironment();lifeTracePreview=b.dataset.traceTest;syncLifeTraceTestControls();$('menuVeil').classList.add('hidden');syncCityScene();};
  for(const b of document.querySelectorAll('[data-stall-test]'))b.onclick=()=>{if(cityBusy||s.scene!=='rental-washroom')return;$('menuVeil').classList.add('hidden');void cityWashInStall('wash-area','wash-body',Number(b.dataset.stallTest),true);};
  const root=document.querySelector('[data-preview-period]')?.parentElement;
@@ -10588,9 +10609,10 @@ function frame(ms){
  }
 }if(CITY_NATIVE){
  $('startVeil').classList.add('hidden');
+ if(AINO_TRIAL){sceneActionView={actor:s,scene:s.scene};$('restartBtn').hidden=true;$('menuStatus').textContent='艾諾獨立測試：不會覆寫正式旅程。';ainoTrialLinks($('menuVeil').querySelector('.panel'));}
  for(const id of ['importBtn','restorePreviousBtn','exportPreviousBtn','exportBtn','battlePlaytestBtn'])if($(id))$(id).hidden=true;
  const home=document.createElement('a');home.className='choice';home.href='./';home.textContent='返回遊戲主選單';$('menuVeil').querySelector('.panel').appendChild(home);
- try{history.replaceState(null,'',location.pathname+'?campaign=city');}catch{}
+ try{history.replaceState(null,'',location.pathname+'?campaign=city'+(AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:''));}catch{}
 }
 requestAnimationFrame(frame);render();
  if(!CITY_NATIVE&&!DEV_PREVIEW_MODE){const launch=new URLSearchParams(location.search).get('launch');if(launch==='new')$('startBtn').click();else if(launch==='continue'&&hasSave)$('continueBtn').click();if(launch==='new'||launch==='continue'){try{const u=new URL(location.href);u.searchParams.delete('launch');history.replaceState(null,'',u.pathname+u.search+u.hash);}catch{}}}
