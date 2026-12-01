@@ -4860,7 +4860,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <!-- Heavy battle visuals load on first encounter or explicit combat test. -->
 <script src="./assets/encounter_motion_v1.js?v=4-body-scale"></script>
 <script src="./assets/battle_playtest_v1.js?v=encounter-motion-v1"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=11-wash-up-8min"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=71-shirt-first"></script><script src="./assets/interior_furniture_v1.js?v=24-washroom"></script><script src="./assets/city_campaign_save_v1.js?v=15-entry-bag"></script><script src="./assets/journal_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=9-entry"></script><script src="./assets/city_transitions_v1.js?v=8-entry-bag"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=11-wash-up-8min"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/city_opening_v1.js?v=71-shirt-first"></script><script src="./assets/interior_furniture_v1.js?v=24-washroom"></script><script src="./assets/city_campaign_save_v1.js?v=16-washroom-environment"></script><script src="./assets/journal_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=9-entry"></script><script src="./assets/city_transitions_v1.js?v=9-washroom-environment"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -7481,10 +7481,14 @@ let cityCorridorFacing='stairs',lifeTracePreview='natural';
  function syncLifeTraceTestControls(){const buttons=document.querySelectorAll('[data-trace-test]');for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.traceTest===lifeTracePreview));const active=[...buttons].find(b=>b.dataset.traceTest===lifeTracePreview);$('lifeTraceTestStatus').textContent='目前：'+(lifeTracePreview==='natural'?'自然運作':active?.textContent||lifeTracePreview);}
 function cityTurnCorridor(){if(cityBusy||s.scene!=='rental-corridor')return;cityCorridorFacing=cityCorridorFacing==='stairs'?'window':'stairs';render();}
 function cityEnvironmentPreview(){return {lifeTraces:lifeTracePreview,corridorFacing:cityCorridorFacing,kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:previewLightMinute()};}
-let citySleepVisualOverride=null;
+let citySleepVisualOverride=null,cityEnvironmentTest=false;
+function captureCityWashroomEnvironment(){
+ if(cityBusy||citySleepVisualOverride||cityEnvironmentTest||lifeTracePreview!=='natural')return false;
+ try{const record=cityFrame?.contentWindow?.DungeonWashroomEffectsV1?.environmentSnapshot?.();if(!citySlot.validEnvironment(record,s.worldMinutes)||record.minute!==s.worldMinutes||record.inside!==(s.scene==='rental-washroom'))return false;s.flags.washroomEnvironmentV1=record;return true;}catch{return false;}
+}
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=272'+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=273'+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -7879,7 +7883,8 @@ async function cityWashInStall(id,key,stall=3,test=false){
  const visual=async(label,fn)=>{try{return await fn();}catch(error){visualErrors.push(label);console.warn('Shower visual: '+label,error);return false;}};
  const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  const caption=text=>{if(!overlay){overlay=document.createElement('div');overlay.setAttribute('role','status');Object.assign(overlay.style,{position:'absolute',left:'50%',bottom:'8%',transform:'translateX(-50%)',zIndex:'11',padding:'6px 13px',border:'1px solid #a48b55',borderRadius:'5px',color:'#eadcc4',background:'#18251fee',pointerEvents:'none'});$('sceneStage').append(overlay);}overlay.textContent=text;};
- cityLock(true);
+ cityLock(true);cityEnvironmentTest=!!test;
+ const environmentBefore=actor.flags.washroomEnvironmentV1?JSON.parse(JSON.stringify(actor.flags.washroomEnvironmentV1)):null;
  try{
   effects=cityFrame?.contentWindow?.DungeonWashroomEffectsV1;
   stage='拿取用品';caption('準備盥洗用品……');
@@ -7902,7 +7907,7 @@ async function cityWashInStall(id,key,stall=3,test=false){
   if(test)result={ok:waterStarted,message:'第'+stall+'間流水測試完成。',reason:'流水演出未能啟動，請重新載入場景。'+(visualErrors.length?'（'+visualErrors.join('、')+'）':'')};
   else {
    result=cityCore.act(actor,id,key);
-   if(result.ok){const saved=save();if(!saved)result.message+=' 存檔未成功，請確認儲存狀態。';await visual('更新用品畫面',()=>syncCityScene());}
+   if(result.ok){if(lifeTracePreview==='natural'){const record=effects?.completeBathEnvironment?.(stall,actor.worldMinutes);actor.flags.washroomEnvironmentV1=citySlot.validEnvironment(record,actor.worldMinutes)?record:citySlot.bathEnvironment(environmentBefore,actor.worldMinutes,stall);}else actor.flags.washroomEnvironmentV1=citySlot.bathEnvironment(environmentBefore,actor.worldMinutes,stall);const saved=save();if(!saved)result.message+=' 存檔未成功，請確認儲存狀態。';await visual('更新用品畫面',()=>syncCityScene());}
   }
   if(result?.ok&&curtainOpened){caption('整理盥洗用品……');await visual('離開隔間',()=>effects?.stallStep?.(true));await visual('歸位遮簾',()=>effects?.stallStep?.(false));}
  }catch(error){console.warn('Shower action: '+stage,error);if(!result)result={ok:false,reason:'盥洗未能完成（'+stage+'）。請重新載入後再試。'};}
@@ -7910,7 +7915,8 @@ async function cityWashInStall(id,key,stall=3,test=false){
   await visual('停止流水',()=>effects?.stop?.(true));
   await visual('歸還用品',()=>effects?.setBathSupplies?.(false));
   await visual('重置遮簾',()=>effects?.resetStall?.());
-  overlay?.remove();cityLock(false);
+  if(test||!result?.ok){try{cityFrame?.contentWindow?.DungeonCitySceneRendererV1?.restoreWashroomEnvironment?.(environmentBefore);}catch(error){console.warn('Restore shower preview',error);}}
+  cityEnvironmentTest=false;overlay?.remove();cityLock(false);
   if(valid()){render();cityActionDialogue(result?.ok?(test?result.message:result.message+' 目前清潔度：'+window.DungeonLifeActionsV1.snapshot(actor).cleanliness+'/100。'):result?.reason||'盥洗行動已取消。');}
  }
 }
@@ -7977,7 +7983,7 @@ function cityAction(id,key,entryConfirmed=false){
   cityLock(true);
   void (async()=>{let ok=false;try{ok=!!(await effects?.wipeMirror?.(index));}catch(error){console.warn('Mirror wipe',error);}finally{cityLock(false);}
    if(actor!==s||s.scene!=='rental-washroom')return;
-   cityObject(id,ok?'你擦去了'+names[index]+'鏡面上的水霧與水珠。':'這面鏡子目前不需要擦拭。');
+   if(ok)save();cityObject(id,ok?'你擦去了'+names[index]+'鏡面上的水霧與水珠。':'這面鏡子目前不需要擦拭。');
   })();return;
  }
  if(['rental-room','rental-washroom-entry'].includes(s.scene)&&(key.startsWith('bag-place:')||key.startsWith('bag-pick:'))){void cityMoveTravelBag(id,key);return;}
@@ -8727,7 +8733,7 @@ function renderFeed(){
 }
 const addUnique=(arr,value)=>{if(!arr.includes(value))arr.push(value);};
 function save(){
- if(CITY_NATIVE){if(BAG_TRIAL)return true;let ok=false;try{window.DungeonWeatherV1.exposure(s,INDOOR_SCENES.has(s.scene));ok=!citySaveBlocked&&citySlot.write(localStorage,s);}catch{}const notice=$('saveFaultNotice');if(notice)notice.hidden=ok;return ok;}
+ if(CITY_NATIVE){if(BAG_TRIAL)return true;let ok=false;try{captureCityWashroomEnvironment();window.DungeonWeatherV1.exposure(s,INDOOR_SCENES.has(s.scene));ok=!citySaveBlocked&&citySlot.write(localStorage,s);}catch{}const notice=$('saveFaultNotice');if(notice)notice.hidden=ok;return ok;}
  const faults=window.DungeonRuntimeFaultsV1,notice=$('saveFaultNotice');
  let ok=false;
  try{window.DungeonWeatherV1?.exposure(s,INDOOR_SCENES.has(s.scene));ok=window.DungeonSaveV1.write(localStorage,KEY,s,names)===true;}
@@ -10176,7 +10182,7 @@ $('travelOpenJournal').onclick=()=>journal('journey');
 $('regionMapBtn').onclick=()=>journal('map');$('journalBtn').onclick=()=>journal('journey');$('mapBtn').onclick=()=>journal('map');$('journalClose').onclick=()=>$('journalVeil').classList.add('hidden');$('hintBtn').onclick=()=>{showHints=!showHints;renderHotspots();toast(showHints?'僅顯示附近可互動位置，不影響主線':'已隱藏互動提示');};$('menuBtn').onclick=()=>{syncWakeDressSetting();syncActualTimeInput();$('menuVeil').classList.remove('hidden');$('soundBtn').textContent='音效：'+(s.sound?'開啟':'關閉');};$('menuClose').onclick=()=>$('menuVeil').classList.add('hidden');$('dialogClose').onclick=closeDialog;
 if(CITY_NATIVE){
  $('actualTimeSettings').hidden=BAG_TRIAL;$('actualTimeApply').onclick=applyActualTime;
- for(const b of document.querySelectorAll('[data-trace-test]'))b.onclick=()=>{if(cityBusy)return;lifeTracePreview=b.dataset.traceTest;syncLifeTraceTestControls();$('menuVeil').classList.add('hidden');syncCityScene();};
+ for(const b of document.querySelectorAll('[data-trace-test]'))b.onclick=()=>{if(cityBusy)return;captureCityWashroomEnvironment();lifeTracePreview=b.dataset.traceTest;syncLifeTraceTestControls();$('menuVeil').classList.add('hidden');syncCityScene();};
  for(const b of document.querySelectorAll('[data-stall-test]'))b.onclick=()=>{if(cityBusy||s.scene!=='rental-washroom')return;$('menuVeil').classList.add('hidden');void cityWashInStall('wash-area','wash-body',Number(b.dataset.stallTest),true);};
  const root=document.querySelector('[data-preview-period]')?.parentElement;
  if(root)root.replaceChildren(...detailedPeriods.map(p=>{const b=document.createElement('button');b.className='choice';b.type='button';b.dataset.previewPeriod=p.id;b.textContent=p.label+' '+String(Math.floor(p.preview/60)).padStart(2,'0')+':'+String(p.preview%60).padStart(2,'0');return b;}));
