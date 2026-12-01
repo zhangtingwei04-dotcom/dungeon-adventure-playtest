@@ -20,16 +20,16 @@
    const motion=reduced()?0:now/1000;
    for(let i=0;i<3;i++){
     const amount=levels[i],cfg=stalls[i];if(amount<.005)continue;
-    for(let j=0;j<5;j++){
-     const p=(motion*.12+j/5+i*.13)%1,fade=Math.sin(Math.PI*p);
-     const w=cfg.w*(.78+p*.85)+25,h=cfg.h*(.13+p*.14)+18;
+    for(let j=0;j<7;j++){
+     const p=(motion*.12+j/7+i*.13)%1,fade=Math.sin(Math.PI*p);
+     const w=cfg.w*(.90+p*.95)+32,h=cfg.h*(.17+p*.17)+22;
      const x=cfg.x+cfg.w*.46+Math.sin(p*6.28+j*2+i)*cfg.w*.18-p*cfg.w*.12;
      const y=cfg.y+cfg.h*(.83-.72*p);
-     ctx.globalAlpha=clamp(amount*.17*fade,0,.23);ctx.drawImage(sprite,x-w/2,y-h/2,w,h);
+     ctx.globalAlpha=clamp(amount*.30*fade,0,.40);ctx.drawImage(sprite,x-w/2,y-h/2,w,h);
     }
    }
    // Subtle condensation confined to the three mirror interiors, not the wall or frame.
-   const total=levels.reduce((a,b)=>a+b,0),fog=clamp(total*.042,0,.095);
+   const total=levels.reduce((a,b)=>a+b,0),fog=clamp(total*.060,0,.13);
    if(fog>.002){for(const [x,y,w,h] of [[83,310,45,137],[145,319,32,111],[195,328,25,84]]){ctx.globalAlpha=fog;ctx.drawImage(sprite,x-w/2,y-h/2,w,h);}}
    ctx.restore();
   }
