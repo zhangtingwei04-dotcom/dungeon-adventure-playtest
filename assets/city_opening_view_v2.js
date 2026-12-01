@@ -1138,6 +1138,27 @@
 
   let lastSceneView = null;
   let lifeTraceState=null,entryTraceLayer=null;
+  let entryPassagePrevious=null,entryNpcDoorEpoch=0,entryNpcDoorActive=false,entryPlayerDoor=false;
+  function setSharedEntryDoor(open,instant=false){const entry=get('entryRoom');if(!entry)return;entry.dataset.instant=String(instant);entry.dataset.open=String(!!open);if(instant){void entry.offsetWidth;entry.dataset.instant='false';}}
+  function cancelNpcEntryDoor(){entryNpcDoorEpoch++;if(entryNpcDoorActive&&!entryPlayerDoor)setSharedEntryDoor(false,true);entryNpcDoorActive=false;}
+  function setPlayerEntryDoorLock(locked){cancelNpcEntryDoor();entryPlayerDoor=!!locked;}
+  async function animateNpcEntryDoor(){
+   if(entryPlayerDoor||entryNpcDoorActive||game.scene!=='rental-washroom-entry'||document.hidden||reduceMotion.matches)return;
+   const own=++entryNpcDoorEpoch;entryNpcDoorActive=true;
+   const valid=()=>own===entryNpcDoorEpoch&&!entryPlayerDoor&&game.scene==='rental-washroom-entry'&&!document.hidden;
+   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+   try{if(thunderSound)void furnitureAudio?.play('door',true);setSharedEntryDoor(true);await wait(920);if(!valid())return;await wait(220);if(!valid())return;if(thunderSound)void furnitureAudio?.play('door',false);setSharedEntryDoor(false);await wait(920);}
+   finally{if(own===entryNpcDoorEpoch){entryNpcDoorActive=false;if(!entryPlayerDoor)setSharedEntryDoor(false,true);}}
+  }
+  function syncNpcEntryDoor(){
+   const preview=parentPreview?.lifeTraces??'natural',core=window.DungeonNpcCoreV1;
+   const location=core?.routineAt('aino',game.seed,game.worldMinutes,core.claimsFor(game))?.location;
+   const next={scene:game.scene,seed:game.seed,minute:game.worldMinutes,location,preview},previous=entryPassagePrevious;entryPassagePrevious=next;
+   if(game.scene!=='rental-washroom-entry'||document.hidden){cancelNpcEntryDoor();return;}
+   if(entryPlayerDoor||externalPassage)return;
+   if(window.DungeonCityTransitionsV1.npcEntryPassage(previous,next))void animateNpcEntryDoor();
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelNpcEntryDoor();entryPassagePrevious=null;}});
   let sharedWashroomOccupied=false,sharedWashroomLit=false,sharedWashroomTimer=null,sharedWashroomScene=null;
   function syncSharedWashroomLighting(entry,sceneId,entryNpcCount,washroomNpcCount){
     const player=sceneId==='rental-washroom-entry'||sceneId==='rental-washroom';
@@ -1188,6 +1209,7 @@
     const entry=get('entryRoom'),traceCore=window.DungeonLifeTracesV1;
     lifeTraceState=traceCore?.washroomState(game.seed,game.worldMinutes,{claims:window.DungeonNpcCoreV1?.claimsFor(game),entry:game.entryNpcCount??game.flags?.entryNpcCountV1,bath:game.washroomNpcCount??game.flags?.washroomNpcCountV1,luggage:!!city.entryBag(game),laundry:city.washroomStock(game).towel===0?'full':'empty'},parentPreview?.lifeTraces??'natural')||null;
     if(entry&&traceCore){entryTraceLayer??=traceCore.mountEntry(entry);entryTraceLayer?.paint(lifeTraceState);}
+    syncNpcEntryDoor();
     const entryNpcs=lifeTraceState?.entry??game.entryNpcCount??game.flags?.entryNpcCountV1??0,bathNpcs=lifeTraceState?.bath??game.washroomNpcCount??game.flags?.washroomNpcCountV1??0;
     const innerNpcs=lifeTraceState?.innerBasinSlots?.length??0;
     syncSharedWashroomLighting(entry,game.scene,entryNpcs,Number(bathNpcs)+innerNpcs);
@@ -1686,7 +1708,8 @@
       animateRentalDoor(open){prepareHallDoors();return animateHallDoor(rentalHallDoorId,open);},
       setWashroomHallDoor(progress){prepareHallDoors();poseHallDoor(washroomHallDoorId,progress);},
       animateWashroomHallDoor(open){prepareHallDoors();return animateHallDoor(washroomHallDoorId,open);},
-      setEntryDoor(open,instant=false){const entry=get('entryRoom');if(!entry)return;entry.dataset.instant=String(instant);entry.dataset.open=String(!!open);if(instant){void entry.offsetWidth;entry.dataset.instant='false';}},
+      setPlayerEntryDoorLock,
+      setEntryDoor(open,instant=false){setSharedEntryDoor(open,instant);},
       async animateEntryDoor(open){this.setEntryDoor(open);if(!reduceMotion.matches)await new Promise(resolve=>setTimeout(resolve,920));},
       passage(swap,doorId=null){const surface=game.scene==='rental-room'?get('room'):game.scene==='rental-corridor'?get('corridor'):game.scene==='rental-washroom-entry'?get('entryRoom'):game.scene==='rental-washroom'?get('washroom'):get('street');
         const facing=parentPreview?.corridorFacing==='stairs'?'stairs':'window';
