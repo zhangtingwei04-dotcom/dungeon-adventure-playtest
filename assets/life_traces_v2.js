@@ -25,14 +25,15 @@
    const manual=Object.hasOwn(presets,preview),chest=manual?preview!=='chestAway':actual.femaleChest!==false,laundry=manual?(preview==='laundryFull'?'full':preview==='laundryAway'?'away':'empty'):['empty','full','away'].includes(actual.laundry)?actual.laundry:'empty';
    const luggage=actual.luggage===true||(manual&&preview==='playerBag');
    const props=root.DungeonWashroomNpcPropsV1.resolve(male,female,luggage,chest);
-   return {entry,bath,wet,style,simulated,preview,props,laundry,steamResidual,steamStyle,floorWet,hangingWet};
+   const bathroomSlots=Array.from({length:Math.min(3,Math.max(0,bath))},(_,i)=>(steamStyle+i)%3);
+   return {entry,bath,wet,style,simulated,preview,props,laundry,steamResidual,steamStyle,floorWet,hangingWet,bathroomSlots,activity:bath?'shower':entry?'prepare':'idle',entryWater:false,visitId:null};
   }
-  if(Object.hasOwn(presets,preview)){const [entry,bath,male,female,wet]=presets[preview];return finish(entry,bath,male,female,wet,true,0,preview==='departed'?.48:0,0,bath?.78:preview==='departed'?.72:0,preview==='departed'?.85:0);}
+  if(Object.hasOwn(presets,preview)){const [entry,bath,male,female,wet]=presets[preview];const result=finish(entry,bath,male,female,wet,true,0,preview==='departed'?.48:0,0,bath?.78:preview==='departed'?.72:0,preview==='departed'?.85:0);if(preview==='wash'||preview==='femaleEntry'){result.activity='wash';result.entryWater=true;}result.visitId='preview:'+preview;return result;}
   const trace=sample(washroom,seed,minute),active=trace.active,elapsed=active?minute-active.from:0;
   const real=Number.isSafeInteger(actual.entry)||Number.isSafeInteger(actual.bath),count=n=>Number.isSafeInteger(n)&&n>0?n:0;
   const entry=real?count(actual.entry):active&&(active.kind==='wash'||elapsed<2||minute>=active.until-2)?1:0;
   const bath=real?count(actual.bath):active&&active.kind==='bath'&&elapsed>=2&&minute<active.until-2?1:0;
-  const isMale=v=>!!v&&hash(seed,'washroom-resident',Math.floor(v.from/20))<.5;
+  const isMale=v=>{if(!v)return false;const m=v.from%1440;if(v.kind==='bath'&&m>=1020&&m<1200)return false;if(v.kind==='bath'&&m>=1200&&m<1380)return true;return hash(seed,'washroom-resident',Math.floor(v.from/20))<.5;};
   let male='initial',female='away';
   if(!real&&active){if(isMale(active))male=bath?'bath':active.kind==='bath'&&elapsed>=2?'return':'entry';else female=bath?'bath':'entry';}
   if(male==='initial'&&!real&&isMale(trace.last))male='washed';
@@ -43,7 +44,10 @@
   const floorWet=bath?.78:lastBath?Math.max(0,1-Math.max(0,minute-lastBath.until)/35)*.78:0;
   const lastMaleBath=!real?trace.visits.filter(v=>v.kind==='bath'&&isMale(v)&&minute>=v.until-2).at(-1):null;
   const hangingWet=lastMaleBath?Math.max(0,1-Math.max(0,minute-lastMaleBath.until+2)/60):0;
-  return finish(entry,bath,male,female,real?(bath?.65:entry?.30:0):trace.wet,!real,active?.style??0,steamResidual,bath?active?.style??0:lastBath?.style??0,floorWet,hangingWet);
+  const result=finish(entry,bath,male,female,real?(bath?.65:entry?.30:0):trace.wet,!real,active?.style??0,steamResidual,bath?active?.style??0:lastBath?.style??0,floorWet,hangingWet);
+  if(real){result.entryWater=entry>0;result.activity=bath?'shower':entry?'wash':'idle';result.visitId='actual:'+entry+':'+bath;}
+  else if(active){result.visitId=String(active.from);result.activity=bath?'shower':active.kind==='wash'?'wash':elapsed<2?'prepare':'return';result.entryWater=entry>0&&(active.kind==='wash'?elapsed>0&&minute<active.until-1:elapsed>=2&&minute<active.until-1);}
+  return result;
  }
  function mountEntry(entry){
   if(!entry)return null;
