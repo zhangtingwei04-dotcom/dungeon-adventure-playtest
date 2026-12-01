@@ -64,7 +64,7 @@
  function sleepVisualSteps(from,to,mode){
   const state=visualCopy(from),steps=[],taking=mode==='take',changing=mode==='change';
   const differs=item=>itemLocation(from,item.id)!==itemLocation(to,item.id);
-  const slotOrder=(item,putOn)=>({feet:putOn?2:0,chest:1,legs:putOn?0:2}[item.slot]??3);
+  const slotOrder=(item,putOn)=>({feet:putOn?2:0,chest:putOn?0:1,legs:putOn?1:2}[item.slot]??3);
   const stores=wardrobeItems.filter(item=>differs(item)&&itemLocation(to,item.id)===storage.home(item)).sort((a,b)=>slotOrder(a,false)-slotOrder(b,false));
   const wears=wardrobeItems.filter(item=>differs(item)&&itemLocation(to,item.id)===storage.equip(item)).sort((a,b)=>slotOrder(a,true)-slotOrder(b,true));
   const carried=changing?wardrobeItems.filter(item=>differs(item)&&itemLocation(to,item.id)==='carried'):[];
