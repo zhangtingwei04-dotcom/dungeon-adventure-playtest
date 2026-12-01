@@ -85,6 +85,38 @@
  const floorRunoff=root.DungeonWaterFlowV1.createRunoff?.({canvas:floorCanvas,reducedMotion:reduced,
   polygon:[[622,478],[800,477],[846,469],[921,492],[941,501],[1048,530],[1073,542],[1251,585],[1280,608],[1280,720],[951,720],[622,478]],
   paths:stalls[2].paths});
+ // NPC channels are independent of player wash actions and never advance the clock.
+ const npcBathAudio=root.DungeonWaterAudioV1?.create({volume:.16,enabled:false}),npcBasinAudio=root.DungeonWaterAudioV1?.create({volume:.12,enabled:false});
+ const npcBasinCanvas=doc.createElement('canvas'),npcFloorCanvas=doc.createElement('canvas');
+ for(const node of [npcBasinCanvas,npcFloorCanvas]){node.width=640;node.height=360;node.hidden=true;node.setAttribute('aria-hidden','true');Object.assign(node.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'3'});}
+ entryBasinRoom?.append(npcBasinCanvas);floorCanvas.before(npcFloorCanvas);
+ const npcFloorAnchor=doc.createComment('npc-floor-home');npcFloorCanvas.before(npcFloorAnchor);
+ const npcBasinFlow=root.DungeonWaterFlowV1.create({canvas:npcBasinCanvas,width:1280,height:720,emitters:[{id:'near',x:1113,y:386,endX:1113,endY:421,width:3,rippleX:12,rippleY:3.2}],reducedMotion:reduced});
+ const npcRunoff=root.DungeonWaterFlowV1.createRunoff?.({canvas:npcFloorCanvas,reducedMotion:reduced,polygon:[[622,478],[800,477],[846,469],[921,492],[941,501],[1048,530],[1073,542],[1251,585],[1280,608],[1280,720],[951,720],[622,478]],paths:stalls[2].paths});
+ let npcState={sceneId:null,sound:false,activity:'idle',entryWater:false,slots:[],visitId:null},npcRunoffIndex=-1,npcTap=false,npcAudioUnlocked=false,npcUnlockPromise=null;
+ function refreshNpc(){
+  const here=basinVisible(),front=entryBasinVisible(),allowed=here&&!doc.hidden;
+  const slots=npcState.slots,slot=slots[0]??-1,flow=allowed&&front&&npcState.entryWater&&!(washUpActive&&mode==='entry');
+  if(flow!==npcTap){npcTap=flow;npcBasinCanvas.hidden=!flow;if(flow)npcBasinFlow.set('near',1);else npcBasinFlow.stopAll({immediate:true});}
+  const floorParent=front&&portal?portal:npcFloorAnchor.parentElement;
+  if(npcFloorCanvas.parentElement!==floorParent){if(front&&portal)portal.append(npcFloorCanvas);else npcFloorAnchor.after(npcFloorCanvas);}
+  const next=allowed&&art.src.includes('art-trial-v1.svg')&&slot>=0?slot:-1;
+  if(next!==npcRunoffIndex){npcRunoffIndex=next;npcRunoff?.stop({immediate:true});if(next>=0)npcRunoff?.start(stalls[next].paths,stalls[next].area);}
+  const sound=allowed&&npcState.sound;
+  npcBathAudio?.setEnabled(sound);npcBasinAudio?.setEnabled(sound);
+  npcBathAudio?.setProfile('bath');npcBasinAudio?.setProfile('basin');
+  npcBathAudio?.setVolume(front?.085:.16);npcBasinAudio?.setVolume(front?.12:.055);
+  npcBathAudio?.setCount(sound?slots.length:0);npcBasinAudio?.setCount(sound&&npcState.entryWater&&!(washUpActive&&mode==='entry')?1:0);
+  if(sound&&npcAudioUnlocked&&(slots.length||npcState.entryWater))void unlockNpcAudio();
+ }
+ function unlockNpcAudio(){if(!npcState.sound||!basinVisible()||doc.hidden)return Promise.resolve(false);npcAudioUnlocked=true;if(npcUnlockPromise)return npcUnlockPromise;npcUnlockPromise=Promise.all([npcBathAudio?.unlock(),npcBasinAudio?.unlock()]).then(v=>v.some(Boolean)).finally(()=>{npcUnlockPromise=null;});return npcUnlockPromise;}
+ function syncNpc(sceneId,sound,mist){
+  const old=npcState,slots=Array.isArray(mist.slots)?[...new Set(mist.slots.filter(i=>Number.isInteger(i)&&i>=0&&i<3))]:[];
+  npcState={sceneId,sound:!!sound,activity:mist.activity||'idle',entryWater:!!mist.entryWater,slots,visitId:mist.visitId??null};
+  refreshNpc();
+  if(sound&&basinVisible()&&old.sceneId===sceneId&&old.activity!==npcState.activity&&old.visitId===npcState.visitId&&npcState.activity==='return')void root.DungeonRoomFurnitureAudioPreview?.playMovement('wood');
+ }
+ function stopNpc(){npcBathAudio?.stop();npcBasinAudio?.stop();npcBasinFlow.stopAll({immediate:true});npcBasinCanvas.hidden=true;npcTap=false;npcRunoff?.stop({immediate:true});npcRunoffIndex=-1;}
  function setup(){const next=entryBasinVisible()?'entry':art.getAttribute('src').includes('art-trial-v1.svg')?'trial':'prototype';
   if(next==='entry'){if(canvas.parentElement!==entryBasinRoom)entryBasinRoom.append(canvas);}else if(canvas.parentElement!==basinAnchor.parentElement)basinAnchor.after(canvas);
   if(water&&mode===next)return;
@@ -99,7 +131,7 @@
  }
 
  // Water visuals follow the faucet only; brushing and rinsing use finite sounds.
- function beginWashUp(options){washUpActive=start(options);return washUpActive;}
+ function beginWashUp(options){washUpActive=start(options);refreshNpc();return washUpActive;}
  function washUpStep(step){
   if(!washUpActive||!basinVisible()||(mode==='entry')!==entryBasinVisible())return false;
   if(step==='close'){water?.stopAll({immediate:false});audio?.click(false);audio?.setCount(0);}
@@ -222,8 +254,8 @@
  }
  function setBathSupplies(value){bathSupplies=!!value;paintSupplies();syncTowel();if(bathSupplies)void prepareSupplies();}
  function suppliesThumbnail(){return suppliesArt&&!suppliesArt.hidden&&suppliesArt.complete&&suppliesArt.naturalWidth?suppliesArt:null;}
- function entryBasinThumbnail(){return entryBasinVisible()&&mode==='entry'&&!canvas.hidden?canvas:null;}
- function thumbnailLayers(){return [towelThumbnail(),suppliesThumbnail(),dampCanvas,floorCanvas,canvas,steamCanvas,roomDarkness].filter(n=>n&&!n.hidden);}
+ function entryBasinThumbnail(){return entryBasinVisible()&&mode==='entry'&&!canvas.hidden?canvas:entryBasinVisible()&&!npcBasinCanvas.hidden?npcBasinCanvas:null;}
+ function thumbnailLayers(){return [towelThumbnail(),suppliesThumbnail(),dampCanvas,floorCanvas,npcFloorCanvas,canvas,steamCanvas,roomDarkness].filter(n=>n&&!n.hidden);}
  function environmentSnapshot(){const state=steam?.snapshot();if(!state)return null;return {...state,lastWet:[...lastWet]};}
  function restoreEnvironment(record,minute=0,inside=false){
   const core=root.DungeonCityCampaignSaveV1;
@@ -238,8 +270,8 @@
   const record=core.bathEnvironment(state,minute,stall);
   restoreEnvironment(record,minute,true);return record;
  }
- function sync(sceneId,sound,minute=0,stock=null,npcOccupants=0,benchTowel=null,mist={}){placeSharedLayers();syncDamp(sceneId,minute,mist);steam?.update({sceneId,minute,npc:mist.bath||0,residual:mist.residual||0,style:mist.style||0,temperature:mist.temperature});npcBenchTowel=typeof benchTowel==='boolean'?benchTowel:null;syncLighting(sceneId,npcOccupants);stockTowel=stock?stock.towel>0:true;stockBottle=stock?stock.bottle>0:true;stockSoap=stock?stock.soap>0:true;syncTowel();stallSoundEnabled=!!sound;if(!stallSoundEnabled)curtainAudio?.stopStallCurtain();if(washUpActive&&basinVisible()&&((mode==='entry')===entryBasinVisible()))return;
+ function sync(sceneId,sound,minute=0,stock=null,npcOccupants=0,benchTowel=null,mist={}){placeSharedLayers();syncDamp(sceneId,minute,mist);steam?.update({sceneId,minute,npc:mist.bath||0,residual:mist.residual||0,style:mist.style||0,temperature:mist.temperature});npcBenchTowel=typeof benchTowel==='boolean'?benchTowel:null;syncLighting(sceneId,npcOccupants);stockTowel=stock?stock.towel>0:true;stockBottle=stock?stock.bottle>0:true;stockSoap=stock?stock.soap>0:true;syncTowel();stallSoundEnabled=!!sound;syncNpc(sceneId,sound,mist);if(!stallSoundEnabled)curtainAudio?.stopStallCurtain();if(washUpActive&&basinVisible()&&((mode==='entry')===entryBasinVisible()))return;
   if(sceneId!=='rental-washroom'||doc.hidden){setBathSupplies(false);stop(true);resetStall();if(portalVisible()){void prepareSupplies();paintSupplies();}return;}audio?.setEnabled(!!sound);void prepareStall();void prepareSupplies();paintSupplies();}
- doc.addEventListener('visibilitychange',()=>{if(doc.hidden){setBathSupplies(false);stop(true);resetStall();}});root.addEventListener('pagehide',()=>{syncLighting(null);setSharedLighting(false,true,null);stop(true);resetStall();clearTowelArt();clearSuppliesArt();});art.addEventListener('error',()=>{stop(true);resetStall();});
- root.DungeonWashroomEffectsV1=Object.freeze({start,stop,beginWashUp,washUpStep,prepareBath,startBath,endBath,steamStatus:()=>steam?.status(),mirrorStatus:()=>steam?.mirrorStatus(),environmentSnapshot,restoreEnvironment,completeBathEnvironment,wipeMirror:index=>{const status=steam?.mirrorStatus();if(status?.panels?.[index]?.available&&visible()&&stallSoundEnabled)void root.DungeonRoomFurnitureAudioPreview?.playLife('mirror-wipe');return steam?.wipeMirror(index);},dampStatus:()=>({player:lastWet.map(t=>residualAt(t,dampMinute)),npc:npcDamp,style:npcDampStyle,hidden:dampCanvas.hidden,minute:dampMinute}),runoffStatus:()=>({stall:selectedStall+1,hidden:floorCanvas.hidden,...floorRunoff?.snapshot()}),sync,setSharedLighting,lightingState:()=>({playerInside,npcCount,lit:sharedLit}),stallStep,resetStall,towelThumbnail,towelPresent,setBathSupplies,suppliesThumbnail,thumbnailLayers,entryBasinThumbnail,basinStatus:()=>({mode,active:washUpActive,emitters:water?.snapshot()||[]})});
+ doc.addEventListener('visibilitychange',()=>{if(doc.hidden){stopNpc();setBathSupplies(false);stop(true);resetStall();}else refreshNpc();});root.addEventListener('pagehide',()=>{stopNpc();syncLighting(null);setSharedLighting(false,true,null);stop(true);resetStall();clearTowelArt();clearSuppliesArt();});art.addEventListener('error',()=>{stop(true);resetStall();});
+ root.DungeonWashroomEffectsV1=Object.freeze({start,stop,unlockNpcAudio,npcStatus:()=>({...npcState,slots:[...npcState.slots]}),beginWashUp,washUpStep,prepareBath,startBath,endBath,steamStatus:()=>steam?.status(),mirrorStatus:()=>steam?.mirrorStatus(),environmentSnapshot,restoreEnvironment,completeBathEnvironment,wipeMirror:index=>{const status=steam?.mirrorStatus();if(status?.panels?.[index]?.available&&visible()&&stallSoundEnabled)void root.DungeonRoomFurnitureAudioPreview?.playLife('mirror-wipe');return steam?.wipeMirror(index);},dampStatus:()=>({player:lastWet.map(t=>residualAt(t,dampMinute)),npc:npcDamp,style:npcDampStyle,hidden:dampCanvas.hidden,minute:dampMinute}),runoffStatus:()=>({stall:selectedStall+1,hidden:floorCanvas.hidden,...floorRunoff?.snapshot()}),sync,setSharedLighting,lightingState:()=>({playerInside,npcCount,lit:sharedLit}),stallStep,resetStall,towelThumbnail,towelPresent,setBathSupplies,suppliesThumbnail,thumbnailLayers,entryBasinThumbnail,basinStatus:()=>({mode,active:washUpActive,emitters:water?.snapshot()||[]})});
 })(window);
