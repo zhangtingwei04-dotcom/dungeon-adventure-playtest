@@ -106,7 +106,7 @@
   {id:"stairs",name:"下樓樓梯",side:"right",order:0,access:"existing",scene:"rental-street"}
  ].map(Object.freeze));
  const actions=Object.freeze({bed:[["rest","稍作休息"]],wardrobe:[["dress","換上日常衣物"],["dress-academy","換上軍校制服"],["undress","換回室內衣著"]],desk:[["read","閱讀校方通知"]],window:[["look","望向街道"]],mirror:[["mirror","整理儀容"]],door:[["leave","走出房間"]],return:[["return","返回出租屋"]]});
- function create(){const equipmentV1={head:null,chest:null,main:null,legs:null,feet:null,neck:null,outer:null,offhand:null,hands:null,bag:null,owned:wardrobeItems.map(item=>item.id),starterOutfitV2:true};const a={seed:20261129,scene:"rental-room",worldMinutes:420,seen:[],notes:[],items:[],flags:{furnitureOpen:{lamp:true,window:true,"desk-lamp":true}},travelLog:[],equipmentV1,storageV1:storage.create(wardrobeItems),reportV1:{notice:"desk",completed:null}};ensureLocks(a);life.ensure(a);events.appendTravel(a,"daily","在出租屋醒來。","今天該看看校方寄來的報到通知。",0);return a}
+ function create(){const equipmentV1={head:null,chest:null,main:null,legs:null,feet:null,neck:null,outer:null,offhand:null,hands:null,bag:null,owned:wardrobeItems.map(item=>item.id),starterOutfitV2:true};const a={seed:20261129,scene:"rental-room",worldMinutes:420,seen:[],notes:[],items:[],flags:{furnitureOpen:{lamp:true,window:true,"desk-lamp":true}},travelLog:[],equipmentV1,storageV1:storage.create(wardrobeItems),reportV1:{notice:"desk",completed:null}};ensureLocks(a);life.ensure(a);root.DungeonNpcCoreV1?.ensure(a);events.appendTravel(a,"daily","在出租屋醒來。","今天該看看校方寄來的報到通知。",0);return a}
  const outfitWorn=equipment.matches;
  const ready=a=>equipment.hasSlots(a,["chest","legs","feet"]);
  const locationGraph=root.DungeonLocationCoreV1.create({
