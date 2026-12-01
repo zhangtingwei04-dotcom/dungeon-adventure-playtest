@@ -7484,7 +7484,7 @@ function cityEnvironmentPreview(){return {lifeTraces:lifeTracePreview,corridorFa
 let citySleepVisualOverride=null;
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=251'+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=252'+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -8069,10 +8069,10 @@ function renderWreckInvestigation(list,actions,targets,append){
 function cityObjectCardData(actor,id,view){
  const art=window.DungeonInteriorFurnitureV1,icons=window.DungeonInteriorInvestigationIconsV1;
  if(actor.scene==='rental-corridor'&&id==='washroom'){const access=cityCore.washroomAccess(actor,1);return {name:'公共盥洗間',status:access.currentText,description:access.reason,image:icons[id]||icons.door,washroom:access};}
- if(actor.scene==='rental-washroom-entry'&&cityCore.isBagId(id)){const bag=cityCore.bagById(actor,id),cap=cityCore.containerSpace(actor,id);return {name:bag.label,status:'袋內 '+cap.used+'/'+cap.limit+' 格',description:'目前放在前室長椅上。',image:'assets/interiors/furniture/travel-bag-v1.svg?v=2-original'};}
+ if(actor.scene==='rental-washroom-entry'&&cityCore.isBagId(id)){const bag=cityCore.bagById(actor,id),cap=cityCore.containerSpace(actor,id);return {name:bag.label,status:'袋內 '+cap.used+'/'+cap.limit+' 格',description:'目前放在前室長椅上。',image:'assets/interiors/furniture/travel-bag-realistic-v2.svg?v=1'};}
  if(actor.scene!=='rental-room'){return {name:cityInvest.objects(cityCore,actor.scene).find(o=>o.id===id)?.name||(id==='report-notice'?'報到須知':'物件資訊'),description:view.text,image:icons[id]||(actor.scene==='rental-corridor'&&id!=='stairs'?icons.door:null)};}
  const open=cityCore.isOpen(actor,id),bag=cityCore.bagById(actor,id),bedside=cityCore.bedBag(actor);
- if(bag){const cap=cityCore.containerSpace(actor,id);return {name:bag.label,status:'袋內 '+cap.used+'/'+cap.limit+' 格',description:bag.location==='sleep'?'睡前暫放於床邊。':'目前放在床邊。',image:'assets/interiors/furniture/travel-bag-v1.svg?v=2-original'};}
+ if(bag){const cap=cityCore.containerSpace(actor,id);return {name:bag.label,status:'袋內 '+cap.used+'/'+cap.limit+' 格',description:bag.location==='sleep'?'睡前暫放於床邊。':'目前放在床邊。',image:'assets/interiors/furniture/travel-bag-realistic-v2.svg?v=1'};}
  if(id==='bag-place-select')return {name:'選擇旅行袋',description:view.text};
  const info={
   wardrobe:{name:'木製衣櫃',status:open?'已打開':'關閉',description:open?'櫃內有 '+cityCore.wardrobeContents(actor).length+' 件衣物。':'收放私人衣物。',image:open?art['wardrobe-open']:art.wardrobe},
@@ -8089,7 +8089,7 @@ function cityObjectCardData(actor,id,view){
   'desk-notice':{name:'校方通知',description:view.text,image:icons.desk||art.desk},
   desk:{name:'木製書桌',status:cityCore.seatedAtDesk(actor)?'坐在書桌前':({desk:'通知在桌上',carried:'通知已攜帶',delivered:'通知已交付'})[actor.reportV1.notice],description:view.text,image:art.desk},
   bed:{name:'木製單人床',status:bedside?bedside.label+' '+cityCore.containerSpace(actor,bedside.id).used+'/'+bedside.capacity+' 格':'床邊無旅行袋',description:view.text+(cityCore.hasSleepPending(actor)?'\n有 '+(cityCore.sleepPending(actor).length+cityCore.sleepBagsPending(actor).length)+' 件睡前裝備尚未取回。':''),image:art.bed},
-  'travel-bag':{name:'旅行袋',status:'袋內 '+cityCore.containerSpace(actor,'travel-bag').used+'/'+cityCore.containerSpace(actor,'travel-bag').limit+' 格',description:actor.items.includes('旅行袋')?'目前隨身攜帶。':'目前放在床邊。',image:'assets/interiors/furniture/travel-bag-v1.svg?v=2-original'},
+  'travel-bag':{name:'旅行袋',status:'袋內 '+cityCore.containerSpace(actor,'travel-bag').used+'/'+cityCore.containerSpace(actor,'travel-bag').limit+' 格',description:actor.items.includes('旅行袋')?'目前隨身攜帶。':'目前放在床邊。',image:'assets/interiors/furniture/travel-bag-realistic-v2.svg?v=1'},
   mirror:{name:'立式鏡子',status:'',description:'查看目前的衣著與身體狀態。',image:icons.mirror},
   'wardrobe-items':{name:'衣物管理',status:cityCore.wardrobeContents(actor).length+' 件存於衣櫃',description:view.text,image:art['wardrobe-open']}
  };
