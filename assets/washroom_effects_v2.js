@@ -122,10 +122,10 @@
  function syncNpc(sceneId,sound,mist){
   const old=npcState,slots=Array.isArray(mist.slots)?[...new Set(mist.slots.filter(i=>Number.isInteger(i)&&i>=0&&i<3))]:[];
   npcState={sceneId,sound:!!sound,activity:mist.activity||'idle',entryWater:!!mist.entryWater,innerWater:!!mist.innerWater,innerWaterSlots:Array.isArray(mist.innerWaterSlots)?mist.innerWaterSlots:[],slots,visitId:mist.visitId??null};
-  refreshNpc();
+  refreshNpc();syncNpcCurtains(old,npcState);
   if(sound&&basinVisible()&&old.sceneId===sceneId&&old.activity!==npcState.activity&&old.visitId===npcState.visitId&&npcState.activity==='return')void root.DungeonRoomFurnitureAudioPreview?.playMovement('wood');
  }
- function stopNpc(){npcBathAudio?.stop();npcBasinAudio?.stop();npcBasinFlow.stopAll({immediate:true});npcBasinCanvas.hidden=true;npcTap=false;npcRunoff?.stop({immediate:true});npcRunoffIndex=-1;}
+ function stopNpc(){clearNpcCurtains();npcBathAudio?.stop();npcBasinAudio?.stop();npcBasinFlow.stopAll({immediate:true});npcBasinCanvas.hidden=true;npcTap=false;npcRunoff?.stop({immediate:true});npcRunoffIndex=-1;}
  function setup(){const next=entryBasinVisible()?'entry':art.getAttribute('src').includes('art-trial-v1.svg')?'trial':'prototype';
   if(next==='entry'){if(canvas.parentElement!==entryBasinRoom)entryBasinRoom.append(canvas);}else if(canvas.parentElement!==basinAnchor.parentElement)basinAnchor.after(canvas);
   if(water&&mode===next)return;
@@ -149,7 +149,7 @@
  }
 
  // Bath audio is independent of basin visuals; unlock during the original tap.
- function prepareBath({sound=true,stall=3}={}){stop(true);if(!visible()||!Number.isInteger(stall)||stall<1||stall>3)return false;resetStall();selectedStall=stall-1;bathArmed=true;audio?.setProfile?.('bath');audio?.setEnabled(sound);if(sound)void audio?.unlock();return true;}
+ function prepareBath({sound=true,stall=3}={}){stop(true);if(!visible()||!Number.isInteger(stall)||stall<1||stall>3)return false;resetStall();selectedStall=stall-1;playerCurtainOwned=true;cancelNpcCurtain(selectedStall);bathArmed=true;audio?.setProfile?.('bath');audio?.setEnabled(sound);if(sound)void audio?.unlock();return true;}
  function startBath(){if(!bathArmed||!visible())return false;steam?.player(selectedStall);beginDamp(selectedStall);const visual=art.src.includes('art-trial-v1.svg')&&floorRunoff?.start(stalls[selectedStall].paths,stalls[selectedStall].area);try{audio?.click(true);audio?.setCount(1);}catch(error){console.warn('Shower audio',error);}return !!visual;}
  function endBath(){if(!bathArmed)return;endDamp();steam?.player(-1);bathArmed=false;floorRunoff?.stop();audio?.click(false);audio?.setCount(0);}
 
@@ -158,40 +158,91 @@
  const ns='http://www.w3.org/2000/svg',xl='http://www.w3.org/1999/xlink';
  let stallSoundEnabled=false;
  const curtainAudio=root.DungeonRoomFurnitureAudioPreview;
- let stallLayer=null,stallRect=null,stallSource='',stallLoad=null,stallAnimation=null,stallResolve=null,stallEpoch=0;
+ let stallLayer=null,stallRect=null,stallSource='',stallLoad=null,stallAnimation=null,stallResolve=null,stallEpoch=0,playerCurtainOwned=false;
+ const npcCurtains=new Map();let curtainSerial=0,curtainArtSource='',curtainArtPromise=null;
  function svgNode(name,attrs,parent){const n=doc.createElementNS(ns,name);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(parent)parent.append(n);return n;}
- function prepareStall(){
-  const src=art.src,index=selectedStall,cfg=stalls[index],key=src+'#stall'+index;if(!src.includes('art-trial-v1.svg'))return Promise.resolve(false);
-  if(stallSource===key&&stallLoad)return stallLoad;
-  stallLayer?.remove();stallLayer=null;stallRect=null;stallSource=key;
-  stallLoad=root.fetch(src,{credentials:'same-origin'}).then(async response=>{
+ function curtainArt(src){
+  if(curtainArtSource===src&&curtainArtPromise)return curtainArtPromise;
+  curtainArtSource=src;
+  curtainArtPromise=root.fetch(src,{credentials:'same-origin'}).then(async response=>{
    if(!response.ok)throw Error('Curtain artwork unavailable');
    const parsed=new DOMParser().parseFromString(await response.text(),'image/svg+xml');
    const read=id=>{const n=parsed.getElementById(id),href=n?.getAttributeNS(xl,'href')||n?.getAttribute('href');if(!href?.startsWith('data:image/webp;base64,'))throw Error('Curtain source missing');return href;};
-   const base=read('base'),cloth=read('curtain-'+(index+1));
-   const preload=src=>new Promise((resolve,reject)=>{const im=new Image();im.onload=resolve;im.onerror=reject;im.src=src;});
-   await Promise.all([preload(base),preload(cloth)]);
+   return {base:read('base'),cloth:stalls.map((_,i)=>read('curtain-'+(i+1)))};
+  }).catch(error=>{if(curtainArtSource===src)curtainArtPromise=null;throw error;});
+  return curtainArtPromise;
+ }
+ async function makeStallLayer(src,index){
+  const cfg=stalls[index],source=await curtainArt(src),base=source.base,cloth=source.cloth[index];
+  const preload=src=>new Promise((resolve,reject)=>{const im=new Image();im.onload=resolve;im.onerror=reject;im.src=src;});
+  await Promise.all([preload(base),preload(cloth)]);
+  const svg=svgNode('svg',{viewBox:[cfg.x,cfg.y,cfg.w,cfg.h].join(' '),preserveAspectRatio:'none','aria-hidden':'true'},null);
+  Object.assign(svg.style,{position:'absolute',left:cfg.x/1280*100+'%',top:cfg.y/720*100+'%',width:cfg.w/1280*100+'%',height:cfg.h/720*100+'%',pointerEvents:'none',zIndex:'2',display:'none',overflow:'hidden'});
+  const suffix='washroom-stall-'+(++curtainSerial),railId=suffix+'-rail',fabricId=suffix+'-fabric';
+  const defs=svgNode('defs',{},svg),rail=svgNode('clipPath',{id:railId},defs),fabric=svgNode('clipPath',{id:fabricId},defs);
+  svgNode('path',{d:'M'+cfg.x+' '+cfg.y+'H'+(cfg.x+cfg.w)+'V'+(cfg.y+Math.max(8,cfg.w*.1))+'L'+cfg.x+' '+(cfg.y+cfg.rail+Math.max(8,cfg.w*.1))+'Z'},rail);
+  const rect=svgNode('rect',{x:cfg.x,y:cfg.y,width:cfg.w,height:cfg.h},fabric);
+  function put(href,x,y,w,h,clip){const n=svgNode('image',{x,y,width:w,height:h,preserveAspectRatio:'none'},svg);n.setAttributeNS(xl,'xlink:href',href);if(clip)n.setAttribute('clip-path','url(#'+clip+')');}
+  put(base,0,0,1280,720);put(cloth,cfg.x,cfg.y,cfg.w,cfg.h,fabricId);put(cloth,cfg.x,cfg.y,cfg.w,cfg.h,railId);
+  return {svg,rect,cfg};
+ }
+ function curtainDuration(open){return reduced()?0:open?1000:1100;}
+ function curtainFrame(rect,cfg,from,to,t){const e=t*t*(3-2*t),x=from+(to-from)*e;rect.setAttribute('x',String(x));rect.setAttribute('width',String(cfg.x+cfg.w-x));}
+ function prepareStall(){
+  const src=art.src,index=selectedStall,key=src+'#stall'+index;if(!src.includes('art-trial-v1.svg'))return Promise.resolve(false);
+  if(stallSource===key&&stallLoad)return stallLoad;
+  stallLayer?.remove();stallLayer=null;stallRect=null;stallSource=key;
+  stallLoad=makeStallLayer(src,index).then(({svg,rect})=>{
    if(stallSource!==key||art.src!==src||selectedStall!==index)return false;
-   const svg=svgNode('svg',{viewBox:[cfg.x,cfg.y,cfg.w,cfg.h].join(' '),preserveAspectRatio:'none','aria-hidden':'true'},null);
-   Object.assign(svg.style,{position:'absolute',left:cfg.x/1280*100+'%',top:cfg.y/720*100+'%',width:cfg.w/1280*100+'%',height:cfg.h/720*100+'%',pointerEvents:'none',zIndex:'2',display:'none',overflow:'hidden'});
-   const defs=svgNode('defs',{},svg),rail=svgNode('clipPath',{id:'washroom-stall-rail-v1'},defs),fabric=svgNode('clipPath',{id:'washroom-stall-fabric-v1'},defs);
-   svgNode('path',{d:'M'+cfg.x+' '+cfg.y+'H'+(cfg.x+cfg.w)+'V'+(cfg.y+Math.max(8,cfg.w*.1))+'L'+cfg.x+' '+(cfg.y+cfg.rail+Math.max(8,cfg.w*.1))+'Z'},rail);
-   stallRect=svgNode('rect',{x:cfg.x,y:cfg.y,width:cfg.w,height:cfg.h},fabric);
-   function put(href,x,y,w,h,clip){const n=svgNode('image',{x,y,width:w,height:h,preserveAspectRatio:'none'},svg);n.setAttributeNS(xl,'xlink:href',href);if(clip)n.setAttribute('clip-path','url(#'+clip+')');}
-   put(base,0,0,1280,720);put(cloth,cfg.x,cfg.y,cfg.w,cfg.h,'washroom-stall-fabric-v1');put(cloth,cfg.x,cfg.y,cfg.w,cfg.h,'washroom-stall-rail-v1');
-   art.after(svg);stallLayer=svg;return true;
+   art.after(svg);stallLayer=svg;stallRect=rect;return true;
   }).catch(()=>false);return stallLoad;
  }
- function resetStall(){stallEpoch++;curtainAudio?.stopStallCurtain();if(stallResolve){stallResolve(false);stallResolve=null;}if(stallAnimation!==null){root.cancelAnimationFrame(stallAnimation);stallAnimation=null;}if(stallLayer)stallLayer.style.display='none';}
+ // Each NPC has an isolated presentation layer. No player controller or game
+ // clock is mutated. Closed is always the resting state, even when occupied.
+ function cancelNpcCurtain(index){
+  const job=npcCurtains.get(index);if(!job)return;
+  job.cancelled=true;if(job.frame!==null)root.cancelAnimationFrame(job.frame);
+  if(job.resolve){job.resolve(false);job.resolve=null;}
+  job.svg?.remove();npcCurtains.delete(index);
+ }
+ function clearNpcCurtains(){for(const index of [...npcCurtains.keys()])cancelNpcCurtain(index);}
+ function npcCurtainAllowed(index){return visible()&&art.src.includes('art-trial-v1.svg')&&!(playerCurtainOwned&&selectedStall===index);}
+ async function animateNpcCurtain(index){
+  if(!npcCurtainAllowed(index)||reduced())return;
+  cancelNpcCurtain(index);const job={cancelled:false,frame:null,resolve:null,svg:null};npcCurtains.set(index,job);
+  const src=art.src,valid=()=>!job.cancelled&&npcCurtains.get(index)===job&&npcCurtainAllowed(index)&&art.src===src;
+  try{
+   const {svg,rect,cfg}=await makeStallLayer(src,index);if(!valid())return;
+   job.svg=svg;art.after(svg);svg.style.display='block';
+   const move=open=>new Promise(resolve=>{
+    if(!valid()){resolve(false);return;}
+    const from=Number(rect.getAttribute('x')),to=open?cfg.x+cfg.w*.8:cfg.x,duration=curtainDuration(open),begin=root.performance.now();
+    if(npcState.sound&&!playerCurtainOwned&&!stallAnimation&&npcCurtains.size===1)void curtainAudio?.playStallCurtain(open);
+    job.resolve=resolve;
+    function frame(now){
+     if(!valid()){job.frame=null;job.resolve=null;resolve(false);return;}
+     const t=duration?Math.min(1,(now-begin)/duration):1;curtainFrame(rect,cfg,from,to,t);
+     if(t<1)job.frame=root.requestAnimationFrame(frame);else{job.frame=null;job.resolve=null;resolve(true);}
+    }frame(begin);
+   });
+   if(await move(true)&&valid())await move(false);
+  }catch(error){console.warn('NPC curtain presentation',error);}
+  finally{if(npcCurtains.get(index)===job)cancelNpcCurtain(index);}
+ }
+ function syncNpcCurtains(old,next){
+  if(!visible()||old.sceneId!==next.sceneId){clearNpcCurtains();return;}
+  const changed=[...new Set([...old.slots,...next.slots])].filter(i=>old.slots.includes(i)!==next.slots.includes(i));
+  for(const i of changed)void animateNpcCurtain(i);
+ }
+ function resetStall(){playerCurtainOwned=false;stallEpoch++;curtainAudio?.stopStallCurtain();if(stallResolve){stallResolve(false);stallResolve=null;}if(stallAnimation!==null){root.cancelAnimationFrame(stallAnimation);stallAnimation=null;}if(stallLayer)stallLayer.style.display='none';}
  function slideStall(open){
   if(!visible()||!stallLayer||!stallRect)return Promise.resolve(false);
-  const cfg=stalls[selectedStall],own=stallEpoch,from=Number(stallRect.getAttribute('x')),to=open?cfg.x+cfg.w*.8:cfg.x,duration=reduced()?0:(open?1000:1100);
+  const cfg=stalls[selectedStall],own=stallEpoch,from=Number(stallRect.getAttribute('x')),to=open?cfg.x+cfg.w*.8:cfg.x,duration=curtainDuration(open);
   stallLayer.style.display='block';
   if(duration&&stallSoundEnabled&&Math.abs(to-from)>1)void curtainAudio?.playStallCurtain(open);
   return new Promise(resolve=>{stallResolve=resolve;const begin=root.performance.now();function frame(now){
    if(own!==stallEpoch||!visible()){curtainAudio?.stopStallCurtain();stallAnimation=null;stallResolve=null;resolve(false);return;}
-   const t=duration?Math.min(1,(now-begin)/duration):1,e=t*t*(3-2*t),x=from+(to-from)*e;
-   stallRect.setAttribute('x',String(x));stallRect.setAttribute('width',String(cfg.x+cfg.w-x));
+   const t=duration?Math.min(1,(now-begin)/duration):1;curtainFrame(stallRect,cfg,from,to,t);
    if(t<1){stallAnimation=root.requestAnimationFrame(frame);}else{stallAnimation=null;stallResolve=null;resolve(true);}
   }frame(begin);});
  }
@@ -200,7 +251,7 @@
   if(stallLayer.style.display==='none'){const cfg=stalls[selectedStall];stallRect.setAttribute('x',String(cfg.x));stallRect.setAttribute('width',String(cfg.w));}
   return slideStall(open);
  }
- art.addEventListener('load',()=>{resetStall();if(visible())void prepareStall();});
+ art.addEventListener('load',()=>{clearNpcCurtains();resetStall();if(visible())void prepareStall();});
  // Towel visibility is derived from saved daily stock, not random time slots.
  let stockTowel=true,npcBenchTowel=null;
  function towelPresent(){return npcBenchTowel===null?stockTowel&&!bathSupplies:npcBenchTowel;}
@@ -279,6 +330,6 @@
  }
  function sync(sceneId,sound,minute=0,stock=null,npcOccupants=0,benchTowel=null,mist={}){placeSharedLayers();syncDamp(sceneId,minute,mist);steam?.update({sceneId,minute,npc:mist.bath||0,residual:mist.residual||0,style:mist.style||0,temperature:mist.temperature});npcBenchTowel=typeof benchTowel==='boolean'?benchTowel:null;syncLighting(sceneId,npcOccupants);stockTowel=stock?stock.towel>0:true;stockBottle=stock?stock.bottle>0:true;stockSoap=stock?stock.soap>0:true;syncTowel();stallSoundEnabled=!!sound;syncNpc(sceneId,sound,mist);if(!stallSoundEnabled)curtainAudio?.stopStallCurtain();if(washUpActive&&basinVisible()&&((mode==='entry')===entryBasinVisible()))return;
   if(sceneId!=='rental-washroom'||doc.hidden){setBathSupplies(false);stop(true);resetStall();if(portalVisible()){void prepareSupplies();paintSupplies();}return;}audio?.setEnabled(!!sound);void prepareStall();void prepareSupplies();paintSupplies();}
- doc.addEventListener('visibilitychange',()=>{if(doc.hidden){stopNpc();setBathSupplies(false);stop(true);resetStall();}else refreshNpc();});root.addEventListener('pagehide',()=>{stopNpc();syncLighting(null);setSharedLighting(false,true,null);stop(true);resetStall();clearTowelArt();clearSuppliesArt();});art.addEventListener('error',()=>{stop(true);resetStall();});
+ doc.addEventListener('visibilitychange',()=>{if(doc.hidden){stopNpc();setBathSupplies(false);stop(true);resetStall();}else refreshNpc();});root.addEventListener('pagehide',()=>{stopNpc();syncLighting(null);setSharedLighting(false,true,null);stop(true);resetStall();clearTowelArt();clearSuppliesArt();});art.addEventListener('error',()=>{clearNpcCurtains();stop(true);resetStall();});
  root.DungeonWashroomEffectsV1=Object.freeze({start,stop,unlockNpcAudio,npcStatus:()=>({...npcState,slots:[...npcState.slots]}),beginWashUp,washUpStep,prepareBath,startBath,endBath,steamStatus:()=>steam?.status(),mirrorStatus:()=>steam?.mirrorStatus(),environmentSnapshot,restoreEnvironment,completeBathEnvironment,wipeMirror:index=>{const status=steam?.mirrorStatus();if(status?.panels?.[index]?.available&&visible()&&stallSoundEnabled)void root.DungeonRoomFurnitureAudioPreview?.playLife('mirror-wipe');return steam?.wipeMirror(index);},dampStatus:()=>({player:lastWet.map(t=>residualAt(t,dampMinute)),npc:npcDamp,style:npcDampStyle,hidden:dampCanvas.hidden,minute:dampMinute}),runoffStatus:()=>({stall:selectedStall+1,hidden:floorCanvas.hidden,...floorRunoff?.snapshot()}),sync,setSharedLighting,lightingState:()=>({playerInside,npcCount,lit:sharedLit}),stallStep,resetStall,towelThumbnail,towelPresent,setBathSupplies,suppliesThumbnail,thumbnailLayers,entryBasinThumbnail,basinStatus:()=>({mode,active:washUpActive,emitters:water?.snapshot()||[]})});
 })(window);
