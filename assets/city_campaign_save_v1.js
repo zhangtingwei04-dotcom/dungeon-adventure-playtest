@@ -2,6 +2,21 @@
 (function(root){'use strict';
  const key='dungeon_city_campaign_v1',backupKey=key+'_backup';
  const map=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+ // Optional environment record; older city saves need no migration or reset.
+ const unit=(v,max)=>Number.isFinite(v)&&v>=0&&v<=max;
+ const stamp=(v,minute)=>v===null||Number.isSafeInteger(v)&&v>=0&&v<=minute;
+ function validEnvironment(v,now=Infinity){
+  return map(v)&&Number.isSafeInteger(v.minute)&&v.minute>=0&&v.minute<=now&&typeof v.inside==='boolean'&&Number.isSafeInteger(v.npc)&&v.npc>=0&&v.npc<=3&&unit(v.roomMist,.91)&&Array.isArray(v.mirrorLevels)&&v.mirrorLevels.length===3&&v.mirrorLevels.every(n=>unit(n,.84))&&['wipedAt','lastWet'].every(key=>Array.isArray(v[key])&&v[key].length===3&&v[key].every(n=>stamp(n,v.minute)));
+ }
+ function emptyEnvironment(minute=0,inside=false){return {minute,inside,npc:0,roomMist:0,mirrorLevels:[0,0,0],wipedAt:[null,null,null],lastWet:[null,null,null]};}
+ function bathEnvironment(previous,minute,stall){
+  const e=validEnvironment(previous,minute)?JSON.parse(JSON.stringify(previous)):emptyEnvironment(minute,true);
+  const elapsed=minute-e.minute;if(!e.inside)e.roomMist=Math.max(0,e.roomMist-elapsed*.91/30);
+  e.minute=minute;e.inside=true;e.roomMist=Math.max(e.roomMist,.7128);
+  e.wipedAt.fill(null);e.mirrorLevels=e.mirrorLevels.map(v=>Math.min(.84,Math.max(v,e.roomMist*.95)));
+  if(Number.isInteger(stall)&&stall>=1&&stall<=3)e.lastWet[stall-1]=minute;
+  return e;
+ }
  function valid(a){
   if(!map(a)||!['rental-room','rental-corridor','rental-street','rental-washroom','rental-washroom-entry'].includes(a.scene)||!Number.isSafeInteger(a.worldMinutes)||a.worldMinutes<0||
    !map(a.flags)||!map(a.flags.furnitureOpen)||!map(a.equipmentV1)||!map(a.storageV1?.locations)||!map(a.reportV1)||
@@ -10,6 +25,7 @@
   if(a.locksV1!==undefined&&(!map(a.locksV1)||Object.values(a.locksV1).some(v=>typeof v!=='boolean')||(a.locksV1.rental_room_door===true&&a.flags.furnitureOpen.door===true)))return false;
   // Verify registered supplies without rejecting legacy saves that have no location overrides.
   const core=root.DungeonCityOpeningV1,defs=core?.roomSupplies||[];
+  if(a.flags.washroomEnvironmentV1!==undefined&&!validEnvironment(a.flags.washroomEnvironmentV1,a.worldMinutes))return false;
   if(a.flags.washroomStockV1!==undefined&&(!core?.validWashroomStock(a.flags.washroomStockV1)||a.flags.washroomStockV1.cycle>core.washroomCycle(a.worldMinutes)))return false;
   if(a.flags.autoDressOnWake!==undefined&&typeof a.flags.autoDressOnWake!=='boolean')return false;
   if(a.flags.sleepOutfitV1!==undefined){
@@ -77,5 +93,5 @@
    if(raw!==next)storage.setItem(key,next);return true;
   }catch{return false;}
  }
- root.DungeonCityCampaignSaveV1=Object.freeze({key,backupKey,valid,load,write});
+ root.DungeonCityCampaignSaveV1=Object.freeze({key,backupKey,valid,load,write,validEnvironment,emptyEnvironment,bathEnvironment});
 })(window);
