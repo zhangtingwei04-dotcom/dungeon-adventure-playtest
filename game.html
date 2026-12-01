@@ -4524,6 +4524,32 @@ html.stage-locked #app[data-city-native=true] #placeDrawerList .city-object-pane
 #app[data-city-native=true] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-object-actions-heading{display:none}
 #app[data-city-native=true] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-object-actions button.city-action-row{min-height:40px!important}
 </style>
+<style id="city-facility-segments-v2">
+#app[data-city-native=true] #placeDrawerList .city-object-actions .city-facility-grid{
+ display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:0!important;
+ width:100%!important;min-width:0!important;margin:0!important;padding:0!important;
+ border:1px solid #a48c5e;border-radius:7px;overflow:hidden;align-items:stretch;justify-items:stretch;
+ box-sizing:border-box;
+}
+html #app[data-city-native=true] #placeDrawerList .city-facility-grid > button.choice{
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ width:100%!important;min-width:0!important;max-width:none!important;
+ margin:0!important;min-height:40px!important;padding:7px 2px!important;
+ border:0!important;border-radius:0!important;box-shadow:none!important;
+ background:linear-gradient(180deg,#365547,#28463a 48%,#1c352c)!important;
+ color:#f0e2c2!important;font-size:var(--city-text-action,14px)!important;line-height:1.2!important;
+ text-align:center!important;white-space:nowrap!important;box-sizing:border-box!important;
+}
+html #app[data-city-native=true] #placeDrawerList .city-facility-grid > button.choice + button.choice{
+ border-left:1px solid #a48c5e!important;
+}
+html #app[data-city-native=true] #placeDrawerList .city-facility-grid > button.choice:disabled{
+ background:#19342e!important;color:#a49f8e!important;opacity:1!important;cursor:default!important;
+}
+html #app[data-city-native=true] #placeDrawerList .city-facility-grid > button.choice:not(:disabled):active{
+ background:#4b6452!important;
+}
+</style>
 </head>
 <body>
 <div id="app"><div id="worldFrame" aria-hidden="true">
@@ -8239,10 +8265,10 @@ function renderCityObjectPanel(out){
  const facilities=cityCore.facilitySlots(s,id);
  if(facilities.length){
   heading.textContent=id==='washbasin'?'洗漱 · 8分鐘':id==='wash-area'?'洗澡 · 20分鐘':'整理儀容';
-  const row=document.createElement('div');row.className='city-facility-grid';Object.assign(row.style,{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:'6px',width:'100%'});
+  const row=document.createElement('div');row.className='city-facility-grid';
   for(const f of facilities){
    const btn=document.createElement('button');btn.type='button';btn.className='choice';btn.textContent=f.label;btn.disabled=cityBusy||!f.enabled;
-   btn.dataset.facilityBusy=String(f.busy);Object.assign(btn.style,{minWidth:'0',padding:'10px 3px',fontSize:'inherit',textAlign:'center',whiteSpace:'nowrap',opacity:f.busy?'.55':'1'});
+   btn.dataset.facilityBusy=String(f.busy);
    if(f.enabled)btn.onclick=()=>guardedAction(()=>{const current=cityCore.facilitySlots(s,id).find(v=>v.slot===f.slot);if(!current?.enabled){cityObject(id);return;}if(id==='wash-area')void cityWashInStall(f.target,f.key,f.slot);else if(id==='washbasin')void cityWashAtBasin(f.target,f.key);else cityAction(f.target,f.key);});
    row.append(btn);
   }
