@@ -31,10 +31,11 @@
   const now=at(minute);if(!now)return null;
   const entry=now.location==='rental-washroom-entry',inner=now.location==='rental-washroom'&&now.activity==='wash',bath=now.location==='rental-washroom'&&now.activity==='shower'&&core.canUseBath('aino','all');
   let last=null,probe=now;
-  if(!bath)for(let n=0;n<5&&probe&&probe.from>0&&minute-probe.from<35;n++){
+  if(!bath)for(let n=0;n<12&&probe&&probe.from>0&&minute-probe.from<=80;n++){
    probe=at(probe.from-1);if(probe?.activity==='shower'&&probe.location==='rental-washroom'){last=probe;break;}
   }
   const age=last?Math.max(0,minute-last.until):Infinity;
+  const towelWet=bath?0:Math.max(0,1-age/60);
   const visit=bath?now:last;
   const unavailable=visit?claims.filter(v=>v.id==='wash-area'&&v.from<visit.from&&v.until>visit.from).map(v=>v.stall-1):[];
   const other=visit?sample(washroom,seed,visit.from).active:null;
@@ -43,7 +44,7 @@
    const occupied=[other.style,(other.style+1)%3,(other.style+2)%3].find(s=>!blocked.includes(s));if(occupied!==undefined)unavailable.push(occupied);
   }
   const style=[2,1,0].find(s=>!unavailable.includes(s))??2;
-  return {id:'aino',entry,inner,bath,basin:inner?Number(now.facility?.split('-').at(-1))||1:null,activity:now.activity,innerWater:inner&&minute>now.from&&minute<now.until-1,entryWater:entry&&now.activity==='wash'&&minute>now.from&&minute<now.until-1,style,steamResidual:Math.max(0,1-age/18),floorWet:bath?.78:Math.max(0,1-age/35)*.78,wet:bath?.65:entry&&now.activity==='wash'?.30:Math.max(0,1-age/35)*.75,visitId:'aino:'+(bath?now.from-5:entry&&now.activity==='return'?now.from-25:now.from)};
+  return {id:'aino',entry,inner,bath,basin:inner?Number(now.facility?.split('-').at(-1))||1:null,activity:now.activity,towelWet,innerWater:inner&&minute>now.from&&minute<now.until-1,entryWater:entry&&now.activity==='wash'&&minute>now.from&&minute<now.until-1,style,steamResidual:Math.max(0,1-age/18),floorWet:bath?.78:Math.max(0,1-age/35)*.78,wet:bath?.65:entry&&now.activity==='wash'?.30:Math.max(0,1-age/35)*.75,visitId:'aino:'+(bath?now.from-5:entry&&now.activity==='return'?now.from-25:now.from)};
  }
  function mergeResident(result,seed,minute,claims=[]){
   const resident=scheduledResident(seed,minute,claims);if(!resident)return result;
@@ -61,10 +62,9 @@
   }
   // The existing male-resident preview is the shared visual template only.
   // Named resident identity and ownership stay in NPC core, independent of art.
-  const phase=bath?'bath':entry&&activity==='return'?'return':'idle';
+  const phase=bath?'bath':resident.towelWet>0?'return':'idle';
   result.props=root.DungeonWashroomNpcPropsV1.withResident(result.props,phase);
-  if(phase==='return')result.hangingWet=Math.max(result.hangingWet,1);
-  else if(!bath&&steamResidual>0&&!result.props.benchTowel)result.hangingWet=Math.max(result.hangingWet,steamResidual);
+  if(!result.props.benchTowel)result.hangingWet=Math.max(result.hangingWet,resident.towelWet);
   result.entryWater=result.entryWater||entryWater;
   if(entry||inner||bath){result.activity=result.bath?'shower':activity;result.visitId=visitId;}
   return result;
