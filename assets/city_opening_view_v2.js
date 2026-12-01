@@ -1505,7 +1505,42 @@
       const draw=(node)=>{if(node.tagName==='IMG'&&(!node.complete||!node.naturalWidth))return;const r=node.getBoundingClientRect();if(!r.width||!r.height)return;let opacity=1;for(let el=node;el&&el!==get('scene');el=el.parentElement){const cs=getComputedStyle(el);if(cs.display==='none'||cs.visibility==='hidden'||el.hidden)return;opacity*=Number(cs.opacity);}if(opacity<.01)return;g.save();g.globalAlpha=opacity;try{const filter=getComputedStyle(node).filter;if(filter&&filter!=='none')g.filter=filter;g.drawImage(node,(r.left-bounds.left)*width/bounds.width,(r.top-bounds.top)*height/bounds.height,r.width*width/bounds.width,r.height*height/bounds.height);}finally{g.restore();}};
       if(game.scene==='rental-corridor')return corridorThumbnail(g,width,height)&&mark();
       if(game.scene==='rental-washroom-entry'){const room=get('entryRoom'),base=room?.querySelector('.entry-base'),dark=room?.querySelector('.entry-dark');if(!base?.complete||!base.naturalWidth)return false;g.clearRect(0,0,width,height);draw(base);if(dark?.complete&&dark.naturalWidth)draw(dark);for(const prop of room.querySelectorAll('.entry-prop'))draw(prop);for(const node of entryTraceLayer?.layers()||[])draw(node);return mark();}
-      if(game.scene==='rental-washroom'){const base=get('washroom');if(!base?.complete||!base.naturalWidth)return false;g.clearRect(0,0,width,height);draw(base);for(const node of window.DungeonWashroomEffectsV1?.thumbnailLayers?.()||[])draw(node);return mark();}
+      if(game.scene==='rental-washroom'){
+        const base=get('washroom');if(!base?.complete||!base.naturalWidth)return false;
+        g.clearRect(0,0,width,height);draw(base);
+        for(const node of window.DungeonWashroomEffectsV1?.thumbnailLayers?.()||[])draw(node);
+        // Steam uses DOM gradients, not the legacy hidden canvas. Sample the same
+        // live overlay opacity and geometry into the small information thumbnail.
+        const steam=get('washroomSteamOverlay');
+        if(steam&&getComputedStyle(steam).display!=='none'){
+          g.save();
+          try{
+            for(const node of steam.querySelectorAll('div')){
+              const bg=node.style.background;if(!bg||!bg.includes('gradient('))continue;
+              const rect=node.getBoundingClientRect();if(!rect.width||!rect.height)continue;
+              let alpha=1;
+              for(let el=node;el&&el!==steam;el=el.parentElement)alpha*=Number(getComputedStyle(el).opacity);
+              if(alpha<.01)continue;
+              const x=(rect.left-bounds.left)*width/bounds.width,y=(rect.top-bounds.top)*height/bounds.height,w=rect.width*width/bounds.width,h=rect.height*height/bounds.height;
+              const stops=[...bg.matchAll(/(rgba?\([^)]+\)|transparent)(?:\s+(\d+(?:\.\d+)?)%)?/g)];
+              if(stops.length<2)continue;
+              g.save();g.globalAlpha=alpha;
+              try{
+                g.translate(x,y);g.scale(w,h);
+                const radial=bg.startsWith('radial-gradient');
+                const gradient=radial?g.createRadialGradient(.5,.5,0,.5,.5,Math.SQRT1_2):g.createLinearGradient(0,0,0,1);
+                let last=0;
+                for(let i=0;i<stops.length;i++){
+                  const match=stops[i],offset=Math.max(last,Math.min(1,match[2]===undefined?i/(stops.length-1):Number(match[2])/100));
+                  gradient.addColorStop(offset,match[1]);last=offset;
+                }
+                g.fillStyle=gradient;g.fillRect(0,0,1,1);
+              }finally{g.restore();}
+            }
+          }finally{g.restore();}
+        }
+        return mark();
+      }
       if(game.scene!=='rental-room'){
         const svg=get('street');
         const copy=svg.cloneNode(true);copy.setAttribute('width','960');copy.setAttribute('height','540');
