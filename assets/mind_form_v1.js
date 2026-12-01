@@ -4,7 +4,7 @@
  const forms=freeze([
  {id:"beast",name:"燈獸",requires:[["影","形"],["續","循"]],mode:"entity",actions:["move","sense","attack"],cost:5,upkeep:5},
  {id:"tool",name:"燈器",requires:[["影","形"]],mode:"finite",actions:["useTool"],cost:5,duration:3},
- {id:"zone",name:"燈域",requires:[["光","界"]],mode:"finite",actions:["markArea"],cost:5,duration:3},
+ {id:"zone",name:"燈域",requires:[["輝","界"]],mode:"finite",actions:["markArea"],cost:5,duration:3},
  {id:"illusion",name:"幻象",requires:[["影","幻"]],mode:"finite",actions:["alterPerception"],cost:4,duration:2},
  {id:"link",name:"燈鏈",requires:[["續","繫"]],mode:"sustain",actions:["maintainLink"],cost:4,upkeep:2},
  {id:"puppet",name:"燈偶",requires:[["影","形"],["續","繫"]],mode:"sustain",actions:["commandMove","commandInteract"],cost:5,upkeep:3}

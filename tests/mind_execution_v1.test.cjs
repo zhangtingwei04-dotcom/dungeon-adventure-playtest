@@ -16,7 +16,7 @@ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');cons
  r=e.activate(e.createState(),p,"wolf","construct",{cost:10,duration:2});check(r.ok&&r.state.energy===90,"finite");s=e.advance(r.state).state;check(s.active[0].remaining===1&&s.energy===90,"finite no upkeep");s=e.advance(s).state;check(s.active.length===0,"expiry");
  r=e.activate(e.createState(),p,"wolf","link");s=e.release(r.state,r.effect.id).state;check(s.active.length===0&&s.energy===80,"release no refund");
  check(!e.release(s,"missing").ok,"unknown release");
- let a=c.createProfile({schoolId:"school-1-0",main:"光",phases:["光"]});a=c.createSkill(a,{id:"ray",name:"光",allocations:[{phase:"光",share:100}],materials:[]});
+ let a=c.createProfile({schoolId:"school-1-0",main:"輝",phases:["輝"]});a=c.createSkill(a,{id:"ray",name:"輝",allocations:[{phase:"輝",share:100}],materials:[]});
  r=e.activate(e.createState(),a,"ray","release",{cost:10});check(r.ok&&r.effect.power===10&&r.state.active.length===0,"instant");
  let bad={...p,phases:["影"]};check(!e.inspect(bad,"wolf","beast").ok,"revalidation");
  check(!e.activate(e.createState(),p,"wolf","beast",{cost:NaN}).ok,"nonfinite");
