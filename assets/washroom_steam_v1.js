@@ -11,40 +11,41 @@
   return levels.map(x=>clamp(x*temperatureFactor(temperature),0,1.35));
  }
  function advance(value,target,dt){return target+(value-target)*Math.exp(-Math.max(0,dt)/(target>value?1.7:6.5));}
+ // DOM mist is independent of canvas paint timing and uses a dedicated scene overlay.
  function create({canvas,stalls,visible,reduced}){
-  const ctx=canvas.getContext('2d'),levels=[0,0,0];let settings={player:-1,npc:0,residual:0,style:0,temperature:18},frame=null,last=null,drawn=0;
-  const sprite=canvas.ownerDocument.createElement('canvas');sprite.width=96;sprite.height=96;const s=sprite.getContext('2d');
-  if(s){const g=s.createRadialGradient(48,48,0,48,48,47);g.addColorStop(0,'rgba(242,239,226,.82)');g.addColorStop(.35,'rgba(240,237,225,.49)');g.addColorStop(.72,'rgba(237,236,229,.12)');g.addColorStop(1,'rgba(237,236,229,0)');s.fillStyle=g;s.fillRect(0,0,96,96);}
-  function paint(now){
-   if(!ctx||!s)return;ctx.clearRect(0,0,640,360);ctx.save();ctx.scale(.5,.5);
-   const motion=reduced()?0:now/1000;
-   for(let i=0;i<3;i++){
-    const amount=levels[i],cfg=stalls[i];if(amount<.005)continue;
-    for(let j=0;j<7;j++){
-     const p=(motion*.12+j/7+i*.13)%1,fade=Math.sin(Math.PI*p);
-     const w=cfg.w*(.90+p*.95)+32,h=cfg.h*(.17+p*.17)+22;
-     const x=cfg.x+cfg.w*.46+Math.sin(p*6.28+j*2+i)*cfg.w*.18-p*cfg.w*.12;
-     const y=cfg.y+cfg.h*(.83-.72*p);
-     ctx.globalAlpha=clamp(amount*.30*fade,0,.40);ctx.drawImage(sprite,x-w/2,y-h/2,w,h);
-    }
+  const doc=canvas.ownerDocument,layer=doc.createElement('div');
+  layer.id='washroomSteamOverlay';layer.setAttribute('aria-hidden','true');
+  Object.assign(layer.style,{position:'absolute',inset:'0',overflow:'hidden',pointerEvents:'none',zIndex:'7',display:'none'});
+  canvas.hidden=true;canvas.parentElement.append(layer);
+  const css=doc.createElement('style');css.textContent='@keyframes washroomSteamRiseV3{0%{transform:translate(2%,12%) scale(.88);opacity:.28}40%{opacity:1}100%{transform:translate(-10%,-32%) scale(1.24);opacity:.18}}@media(prefers-reduced-motion:reduce){#washroomSteamOverlay .steam-puff{animation:none!important}}';layer.append(css);
+  const pct=(n,d)=>n/d*100+'%';
+  const make=(parent,style)=>{const n=doc.createElement('div');Object.assign(n.style,{position:'absolute',pointerEvents:'none',...style});parent.append(n);return n;};
+  const groups=stalls.map((cfg,i)=>{
+   const group=make(layer,{inset:'0',opacity:'0',transition:'opacity 1.2s ease-out'});
+   const plume=(x,y,w,h,background)=>make(group,{left:pct(x-w/2,1280),top:pct(y-h/2,720),width:pct(w,1280),height:pct(h,720),background});
+   const cx=cfg.x+cfg.w*.42;
+   // A broad stationary vapor body guarantees visibility even with reduced motion.
+   plume(cx,cfg.y+cfg.h*.48,cfg.w*2.0+46,cfg.h*.89,'radial-gradient(ellipse,rgba(248,244,231,.75) 0%,rgba(243,239,227,.46) 33%,rgba(232,231,224,.18) 57%,transparent 75%)');
+   // Separate soft wisps rise above and drift sideways out of the curtain.
+   for(let j=0;j<5;j++){
+    const puff=plume(cx+(j%2?-.19:.17)*cfg.w,cfg.y+cfg.h*(.20+j*.125),cfg.w*(1.45+j*.12)+30,cfg.h*.32+26,'radial-gradient(ellipse,rgba(251,248,239,.79) 0%,rgba(241,238,228,.43) 36%,rgba(235,234,225,.10) 61%,transparent 76%)');
+    puff.className='steam-puff';puff.style.animation='washroomSteamRiseV3 '+(5.5+j*.7)+'s ease-in-out '+(-j*1.35-i*.6)+'s infinite';
    }
-   // Subtle condensation confined to the three mirror interiors, not the wall or frame.
-   const total=levels.reduce((a,b)=>a+b,0),fog=clamp(total*.060,0,.13);
-   if(fog>.002){for(const [x,y,w,h] of [[83,310,45,137],[145,319,32,111],[195,328,25,84]]){ctx.globalAlpha=fog;ctx.drawImage(sprite,x-w/2,y-h/2,w,h);}}
-   ctx.restore();
+   return group;
+  });
+  const mirror=make(layer,{inset:'0',opacity:'0',transition:'opacity 2s ease'});
+  for(const [x,y,w,h] of [[83,310,45,137],[145,319,32,111],[195,328,25,84]])make(mirror,{left:pct(x-w/2,1280),top:pct(y-h/2,720),width:pct(w,1280),height:pct(h,720),background:'radial-gradient(ellipse,rgba(238,236,225,.62),transparent 72%)'});
+  let settings={player:-1,npc:0,residual:0,style:0,temperature:18},wanted=[0,0,0],shown=false;
+  function suspend(){shown=false;layer.style.display='none';for(const g of groups){g.style.transition='none';g.style.opacity='0';}mirror.style.opacity='0';wanted=[0,0,0];}
+  function update(next){
+   settings={...settings,...next};if(!visible()){suspend();return;}
+   if(!shown){shown=true;layer.style.display='block';void layer.offsetWidth;}
+   const values=targets(settings);
+   for(let i=0;i<3;i++){const g=groups[i],rising=values[i]>wanted[i];g.style.transition=reduced()?'none':'opacity '+(rising?'1.1s':'8s')+' ease-out';g.style.opacity=String(clamp(values[i]*.75,0,.91));}
+   mirror.style.opacity=String(clamp(values.reduce((a,b)=>a+b,0)*.12,0,.24));wanted=values;
   }
-  function tick(now){frame=null;if(!visible()){canvas.hidden=true;last=null;return;}
-   const dt=last===null?0:clamp((now-last)/1000,0,.3);last=now;const wanted=targets(settings);
-   for(let i=0;i<3;i++)levels[i]=advance(levels[i],wanted[i],dt);
-   const on=levels.some(x=>x>.006)||wanted.some(x=>x>.006);
-   canvas.hidden=!on;
-   if(on){if(now-drawn>=40){paint(now);drawn=now;}frame=root.requestAnimationFrame(tick);}
-   else{ctx?.clearRect(0,0,640,360);last=null;}
-  }
-  function update(next){settings={...settings,...next};if(!visible()){suspend();return;}if(frame===null&&(levels.some(x=>x>.006)||targets(settings).some(x=>x>.006)))frame=root.requestAnimationFrame(tick);}
-  function suspend(){if(frame!==null)root.cancelAnimationFrame(frame);frame=null;last=null;canvas.hidden=true;levels.fill(0);ctx?.clearRect(0,0,640,360);}
   function player(index){update({player:index});}
-  return Object.freeze({update,player,suspend,status:()=>({levels:[...levels],target:targets(settings),hidden:canvas.hidden})});
+  return Object.freeze({update,player,suspend,status:()=>({levels:groups.map(g=>Number(g.style.opacity)),target:[...wanted],hidden:!shown,renderer:'dom-overlay-v3',zIndex:layer.style.zIndex})});
  }
  root.DungeonWashroomSteamV1=Object.freeze({create,targets,advance,temperatureFactor});
 })(window);
