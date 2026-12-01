@@ -1137,7 +1137,7 @@
   }
 
   let lastSceneView = null;
-  let lifeTraceState=null,entryTraceLayer=null;
+  let lifeTraceState=null,entryTraceLayer=null,npcPersonalLayer=null;
   let sharedWashroomOccupied=false,sharedWashroomLit=false,sharedWashroomTimer=null,sharedWashroomScene=null;
   function syncSharedWashroomLighting(entry,sceneId,entryNpcCount,washroomNpcCount){
     const player=sceneId==='rental-washroom-entry'||sceneId==='rental-washroom';
@@ -1191,6 +1191,7 @@
     const entryNpcs=lifeTraceState?.entry??game.entryNpcCount??game.flags?.entryNpcCountV1??0,bathNpcs=lifeTraceState?.bath??game.washroomNpcCount??game.flags?.washroomNpcCountV1??0;
     const innerNpcs=lifeTraceState?.innerBasinSlots?.length??0;
     syncSharedWashroomLighting(entry,game.scene,entryNpcs,Number(bathNpcs)+innerNpcs);
+    if(entry&&window.DungeonNpcPersonalArtV1){npcPersonalLayer??=window.DungeonNpcPersonalArtV1.create({entry,inner:get('washroom'),legacy:()=>!get('washroom').src.includes('art-trial-v1.svg')});npcPersonalLayer.paint(window.DungeonNpcCoreV1?.itemsAt(game,game.scene)||[],game.scene,entry.dataset.entryLit==='true');}
     window.DungeonWashroomEffectsV1?.sync(game.scene,thunderSound,game.worldMinutes,city.washroomStock(game),Number(entryNpcs)+Number(bathNpcs)+innerNpcs,lifeTraceState?.props?.benchTowel??null,{bath:Number(bathNpcs),residual:lifeTraceState?.steamResidual??0,floorWet:lifeTraceState?.floorWet??0,style:lifeTraceState?.steamStyle??0,activity:lifeTraceState?.activity,entryWater:lifeTraceState?.entryWater,innerWater:lifeTraceState?.innerWater,innerWaterSlots:lifeTraceState?.innerWaterSlots,slots:lifeTraceState?.bathroomSlots,visitId:lifeTraceState?.visitId,temperature:weather.environmentAt(weather.seedFor(game),game.worldMinutes,game.scene,weather.microControls(game)).actual?.temperature});
     const viewKey = observingWindow ? 'window-view' : game.scene;
     const transitions = window.DungeonCityTransitionsV1;
@@ -1538,7 +1539,7 @@
         }
       };
       if(game.scene==='rental-corridor')return corridorThumbnail(g,width,height)&&mark();
-      if(game.scene==='rental-washroom-entry'){const room=get('entryRoom'),base=room?.querySelector('.entry-base'),dark=room?.querySelector('.entry-dark');if(!base?.complete||!base.naturalWidth)return false;g.clearRect(0,0,width,height);draw(base);if(dark?.complete&&dark.naturalWidth)draw(dark);for(const prop of room.querySelectorAll('.entry-prop'))draw(prop);for(const node of entryTraceLayer?.layers()||[])draw(node);const opening=room.querySelector('.entry-opening'),live=opening?.querySelector('.entry-live-room');
+      if(game.scene==='rental-washroom-entry'){const room=get('entryRoom'),base=room?.querySelector('.entry-base'),dark=room?.querySelector('.entry-dark');if(!base?.complete||!base.naturalWidth)return false;g.clearRect(0,0,width,height);draw(base);if(dark?.complete&&dark.naturalWidth)draw(dark);for(const prop of room.querySelectorAll('.entry-prop'))draw(prop);for(const node of npcPersonalLayer?.layers()||[])draw(node);for(const node of entryTraceLayer?.layers()||[])draw(node);const opening=room.querySelector('.entry-opening'),live=opening?.querySelector('.entry-live-room');
         if(live){
           const rect=opening.getBoundingClientRect();
           g.save();try{
@@ -1559,6 +1560,7 @@
       if(game.scene==='rental-washroom'){
         const base=get('washroom');if(!base?.complete||!base.naturalWidth)return false;
         g.clearRect(0,0,width,height);draw(base);
+        for(const node of npcPersonalLayer?.layers()||[])draw(node);
         for(const node of window.DungeonWashroomEffectsV1?.thumbnailLayers?.()||[])draw(node);
         drawSteam();
         return mark();
@@ -1595,7 +1597,9 @@
       }
       if(objectPreviewCache.has(id))return objectPreviewCache.get(id);
       let rect=null;
-      if(game.scene==='rental-washroom-entry'){
+      const personalNode=npcPersonalLayer?.layers().find(n=>n.dataset.npcPersonalProp===id);
+      if(personalNode){const r=personalNode.getBoundingClientRect();rect=[(r.left-bounds.left)/bounds.width*960,(r.top-bounds.top)/bounds.height*540,r.width/bounds.width*960,r.height/bounds.height*540];}
+      else if(game.scene==='rental-washroom-entry'){
         const crops={'entry-slide-door':[.30,.16,.40,.63],'entry-bench':[0,.55,.28,.45],'entry-basin':[.75,.56,.25,.44],'entry-mirror':[.86,.14,.13,.45]};const crop=crops[id];if(crop)rect=[crop[0]*960,crop[1]*540,crop[2]*960,crop[3]*540];
       }else if(game.scene==='rental-washroom'){
         const legacy=!get('washroom').src.includes('art-trial-v1.svg'),m=id.match(/^(washbasin|washroom-mirror)-([123])$/),n=m?Number(m[2]):0;
@@ -1697,6 +1701,7 @@
         }
         return window.DungeonCityTransitionsV1.passage(get('scene'),surface,focus,swap);},
       hitTest(x,y){
+        if(['rental-washroom-entry','rental-washroom'].includes(game.scene)){const item=npcPersonalLayer?.hit(x,y);if(item)return item;}
         if(game.scene==='rental-corridor'){
           const hall=get('corridor'),r=hall.getBoundingClientRect(),facing=hall.dataset.facing;
           if(!r.width||!r.height||!hallDoorGeometry[facing])return null;
