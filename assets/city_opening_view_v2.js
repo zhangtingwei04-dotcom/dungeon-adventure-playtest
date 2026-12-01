@@ -477,7 +477,7 @@
   bedsideBag.className='furniture';bedsideBag.dataset.item='bedside-bag';
   bedsideBag.style.pointerEvents='none';bedsideBag.setAttribute('aria-hidden','true');
   const bedsideBagArt=document.createElement('img');
-  bedsideBagArt.src='assets/interiors/furniture/travel-bag-v1.svg?v=2-original';bedsideBagArt.alt='';
+  bedsideBagArt.src='assets/interiors/furniture/travel-bag-realistic-v2.svg?v=1';bedsideBagArt.alt='';
   bedsideBag.append(bedsideBagArt);get('furniture').append(bedsideBag);
   function renderFurniture() {
     const bed=placements.find(p=>p.id==='bed');
