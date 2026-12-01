@@ -25,6 +25,7 @@
   if(a.locksV1!==undefined&&(!map(a.locksV1)||Object.values(a.locksV1).some(v=>typeof v!=='boolean')||(a.locksV1.rental_room_door===true&&a.flags.furnitureOpen.door===true)))return false;
   // Verify registered supplies without rejecting legacy saves that have no location overrides.
   const core=root.DungeonCityOpeningV1,defs=core?.roomSupplies||[];
+  if(a.npcV1!==undefined&&!root.DungeonNpcCoreV1?.valid(a.npcV1,a.worldMinutes))return false;
   if(a.flags.washroomEnvironmentV1!==undefined&&!validEnvironment(a.flags.washroomEnvironmentV1,a.worldMinutes))return false;
   if(a.flags.washroomStockV1!==undefined&&(!core?.validWashroomStock(a.flags.washroomStockV1)||a.flags.washroomStockV1.cycle>core.washroomCycle(a.worldMinutes)))return false;
   if(a.flags.autoDressOnWake!==undefined&&typeof a.flags.autoDressOnWake!=='boolean')return false;
@@ -83,7 +84,7 @@
   if((done!==null)!==(a.reportV1.notice==='delivered'))return false;
   return true;
  }
- function parse(raw){try{const d=JSON.parse(raw);return d?.format==='dungeon-city-campaign-v1'&&valid(d.state)?(root.DungeonCityOpeningV1?.ensureLocks(d.state)||d.state):null;}catch{return null;}}
+ function parse(raw){try{const d=JSON.parse(raw);if(d?.format!=='dungeon-city-campaign-v1'||!valid(d.state))return null;const a=d.state;root.DungeonCityOpeningV1?.ensureLocks(a);root.DungeonNpcCoreV1?.ensure(a);return a;}catch{return null;}}
  function load(storage){try{const raw=storage.getItem(key);if(raw===null)return {status:'empty',state:null};const state=parse(raw);return state?{status:'ok',state}:{status:'invalid',state:null};}catch{return {status:'unavailable',state:null};}}
  function write(storage,state,{replace=false}={}){
   if(!valid(state))return false;
