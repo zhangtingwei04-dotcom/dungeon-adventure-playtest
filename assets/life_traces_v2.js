@@ -11,7 +11,7 @@
   }
   const active=visits.find(v=>t<v.until)||null,last=visits.filter(v=>t>=v.until).at(-1)||null;
   const age=last?t-last.until:Infinity,wet=Math.max(active?.kind==='bath'?.65:active?.kind==='wash'?.30:0,last?Math.max(0,1-age/(last.kind==='bath'?35:18))*(last.kind==='bath'?.75:.4):0);
-  return {active,last,wet,age,slot};
+  return {active,last,wet,age,slot,visits};
  }
  const washroom=Object.freeze({id:'rental-washroom-life',interval:20,period(minute){
   if(minute>=300&&minute<1020)return {kind:'wash',chance:.23,min:4,max:8};
@@ -21,13 +21,13 @@
  // Existing visit timing is retained. Only the visual identity of simulated visits is derived from the seed.
  function washroomState(seed,minute,actual={},preview='natural'){
   const presets={empty:[0,0,'initial','away',0],wash:[1,0,'entry','away',.30],bath:[0,1,'bath','away',.65],departed:[0,0,'washed','away',.75],dry:[0,0,'washed','away',0],femaleEntry:[1,0,'initial','entry',0],femaleBath:[0,1,'initial','bath',.65],forgotten:[0,0,'initial','forgotten',0],chestAway:[0,0,'initial','away',0],laundryFull:[0,0,'initial','away',0],laundryAway:[0,0,'initial','away',0],playerBag:[0,0,'initial','away',0]};
-  function finish(entry,bath,male,female,wet,simulated,style=0,steamResidual=0,steamStyle=style,floorWet=0){
+  function finish(entry,bath,male,female,wet,simulated,style=0,steamResidual=0,steamStyle=style,floorWet=0,hangingWet=0){
    const manual=Object.hasOwn(presets,preview),chest=manual?preview!=='chestAway':actual.femaleChest!==false,laundry=manual?(preview==='laundryFull'?'full':preview==='laundryAway'?'away':'empty'):['empty','full','away'].includes(actual.laundry)?actual.laundry:'empty';
    const luggage=actual.luggage===true||(manual&&preview==='playerBag');
    const props=root.DungeonWashroomNpcPropsV1.resolve(male,female,luggage,chest);
-   return {entry,bath,wet,style,simulated,preview,props,laundry,steamResidual,steamStyle,floorWet};
+   return {entry,bath,wet,style,simulated,preview,props,laundry,steamResidual,steamStyle,floorWet,hangingWet};
   }
-  if(Object.hasOwn(presets,preview)){const [entry,bath,male,female,wet]=presets[preview];return finish(entry,bath,male,female,wet,true,0,preview==='departed'?.48:0,0,bath?.78:preview==='departed'?.72:0);}
+  if(Object.hasOwn(presets,preview)){const [entry,bath,male,female,wet]=presets[preview];return finish(entry,bath,male,female,wet,true,0,preview==='departed'?.48:0,0,bath?.78:preview==='departed'?.72:0,preview==='departed'?.85:0);}
   const trace=sample(washroom,seed,minute),active=trace.active,elapsed=active?minute-active.from:0;
   const real=Number.isSafeInteger(actual.entry)||Number.isSafeInteger(actual.bath),count=n=>Number.isSafeInteger(n)&&n>0?n:0;
   const entry=real?count(actual.entry):active&&(active.kind==='wash'||elapsed<2||minute>=active.until-2)?1:0;
@@ -41,7 +41,9 @@
   const lastBath=!real&&(active?.kind==='bath'&&!bath&&elapsed>=2?{until:active.until-2,style:active.style}:trace.last?.kind==='bath'?trace.last:null);
   const steamResidual=lastBath?Math.max(0,1-Math.max(0,minute-lastBath.until)/18):0;
   const floorWet=bath?.78:lastBath?Math.max(0,1-Math.max(0,minute-lastBath.until)/35)*.78:0;
-  return finish(entry,bath,male,female,real?(bath?.65:entry?.30:0):trace.wet,!real,active?.style??0,steamResidual,bath?active?.style??0:lastBath?.style??0,floorWet);
+  const lastMaleBath=!real?trace.visits.filter(v=>v.kind==='bath'&&isMale(v)&&minute>=v.until-2).at(-1):null;
+  const hangingWet=lastMaleBath?Math.max(0,1-Math.max(0,minute-lastMaleBath.until+2)/60):0;
+  return finish(entry,bath,male,female,real?(bath?.65:entry?.30:0):trace.wet,!real,active?.style??0,steamResidual,bath?active?.style??0:lastBath?.style??0,floorWet,hangingWet);
  }
  function mountEntry(entry){
   if(!entry)return null;
@@ -53,7 +55,7 @@
   make('basketFull');make('basketEmpty','assets/interiors/washroom/entry-laundry-empty-game-v1.svg?v=1');
   for(const id of ['hangingTowel','femalePouch','sinkTowel','luggage'])make(id);
   let previous='',latest=null,ready=false;
-  const show=()=>{if(!ready||!latest)return;for(const name of ['femaleChest','hangingTowel','femalePouch','sinkTowel','luggage'])nodes[name].hidden=!latest.props[name];nodes.basketFull.hidden=latest.laundry!=='full';nodes.basketEmpty.hidden=latest.laundry!=='empty';};
+  const show=()=>{if(!ready||!latest)return;for(const name of ['femaleChest','hangingTowel','femalePouch','sinkTowel','luggage'])nodes[name].hidden=!latest.props[name];nodes.basketFull.hidden=latest.laundry!=='full';nodes.basketEmpty.hidden=latest.laundry!=='empty';const wet=Math.max(0,Math.min(1,latest.hangingWet||0));nodes.hangingTowel.style.filter=wet>.01?'brightness('+(1-.23*wet)+') saturate('+(1+.12*wet)+')':'';};
   const ns='http://www.w3.org/2000/svg';
   function crop(source,ids,part){
    const d=source.cloneNode(true),g=d.querySelector('#props g');if(!g)throw Error('Missing prop mask');
