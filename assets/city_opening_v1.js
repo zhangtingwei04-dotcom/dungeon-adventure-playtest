@@ -317,7 +317,7 @@
   const view=inspectRaw(a,id);if(!view)return view;
   const location=id==='washroom-cabinet'?'cabinet:aino':id;
   const items=npc?.itemsAt(a,a.scene,location)||[];
-  if(items.length)view.text+='\n此處另有住戶的'+items.map(v=>v.name).join('、')+'。';
+  if(items.some(v=>v.status==='placed'))view.text+='\n這裡有其他住戶暫放的私人物品。';
   const occupied=objectOccupancy(a,id);
   if(occupied.busy)return {...view,text:occupied.reason,actions:[]};
   const actions=view.actions.filter(([key])=>!objectOccupancy(a,id,key).busy);
