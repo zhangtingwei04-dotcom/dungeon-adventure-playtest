@@ -1163,7 +1163,7 @@
     if(!room||(!curtainAnimating&&city.curtainState(game)==='closed'))observingWindow=false;
     get('scene').dataset.scene = game.scene;
     const entry=get('entryRoom'),traceCore=window.DungeonLifeTracesV1;
-    lifeTraceState=traceCore?.washroomState(game.seed,game.worldMinutes,{entry:game.entryNpcCount??game.flags?.entryNpcCountV1,bath:game.washroomNpcCount??game.flags?.washroomNpcCountV1},parentPreview?.lifeTraces??'natural')||null;
+    lifeTraceState=traceCore?.washroomState(game.seed,game.worldMinutes,{entry:game.entryNpcCount??game.flags?.entryNpcCountV1,bath:game.washroomNpcCount??game.flags?.washroomNpcCountV1,luggage:!!city.entryBag(game)},parentPreview?.lifeTraces??'natural')||null;
     if(entry&&traceCore){entryTraceLayer??=traceCore.mountEntry(entry);entryTraceLayer?.paint(lifeTraceState);}
     const entryNpcs=lifeTraceState?.entry??game.entryNpcCount??game.flags?.entryNpcCountV1??0,bathNpcs=lifeTraceState?.bath??game.washroomNpcCount??game.flags?.washroomNpcCountV1??0;
     syncSharedWashroomLighting(entry,game.scene,entryNpcs,bathNpcs);
@@ -1273,7 +1273,7 @@
         if(key.startsWith('drawer-view:')){select(key.slice(12));return;}
         if(key==='bag-view'||key.startsWith('bag-view:')){const bag=key==='bag-view'?city.bedBag(game):city.bagById(game,key.slice(9));if(bag)select(bag.id);return;}
         if(key==='bag-place-select'){select('bag-place-select');return;}
-        if(key==='bag-back'){select('bed');return;}
+        if(key==='bag-back'){select(game.scene==='rental-washroom-entry'?'entry-bench':'bed');return;}
         if(key==='notice-back'){select('desk');return;}
         if(key==='report-back'){select(selected==='report-notice'?'report-office':null);return;}
         if(key==='notice-view'){select('report-notice');return;}
@@ -1290,7 +1290,7 @@
         get('status').textContent = result.ok
           ? result.message + (result.minutes ? '（' + result.minutes + '分鐘）' : '')
           : result.reason;
-        if(result.ok&&(key.startsWith('bag-place:')||key.startsWith('bag-pick:')))selected='bed';
+        if(result.ok&&(key.startsWith('bag-place:')||key.startsWith('bag-pick:')))selected=game.scene==='rental-washroom-entry'?'entry-bench':'bed';
         if(result.ok&&key==='read')selected='report-notice';
         if(result.ok&&key==='look'){observingWindow=true;editor.open=false;}
         if(result.ok&&city.isDrawer(selected)&&key==='close')selected='desk-drawers';
