@@ -4860,7 +4860,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <!-- Heavy battle visuals load on first encounter or explicit combat test. -->
 <script src="./assets/encounter_motion_v1.js?v=4-body-scale"></script>
 <script src="./assets/battle_playtest_v1.js?v=encounter-motion-v1"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=11-wash-up-8min"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/npc_core_v1.js?v=4-aino-routine"></script><script src="./assets/npc_catalog_v1.js?v=2-unknown"></script><script src="./assets/city_opening_v1.js?v=72-npc-core"></script><script src="./assets/interior_furniture_v1.js?v=24-washroom"></script><script src="./assets/city_campaign_save_v1.js?v=17-npc-core"></script><script src="./assets/journal_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=9-entry"></script><script src="./assets/city_transitions_v1.js?v=9-washroom-environment"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=11-wash-up-8min"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/npc_core_v1.js?v=5-encounter"></script><script src="./assets/npc_catalog_v1.js?v=2-unknown"></script><script src="./assets/city_opening_v1.js?v=72-npc-core"></script><script src="./assets/interior_furniture_v1.js?v=24-washroom"></script><script src="./assets/city_campaign_save_v1.js?v=17-npc-core"></script><script src="./assets/journal_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=9-entry"></script><script src="./assets/city_transitions_v1.js?v=9-washroom-environment"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -7488,7 +7488,7 @@ function captureCityWashroomEnvironment(){
 }
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=278'+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=279'+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -8258,6 +8258,23 @@ function renderCityObjectPanel(out){
  }
  out.append(list);
 }
+
+function cityNpcConversation(id){
+ const actor=s,minute=actor.worldMinutes,scene=actor.scene,core=window.DungeonNpcCoreV1;
+ const start=core.beginConversation(actor,id,minute);
+ if(!start.ok){render();cityActionDialogue(start.reason);return;}
+ save();
+ const stillHere=()=>s===actor&&s.scene===scene&&s.worldMinutes===minute&&core.encounterOptions(s).some(v=>v.id===id);
+ const finish=(introduce=false)=>{
+  if(!stillHere()){render();cityActionDialogue('對方似乎已經離開了。');return;}
+  const learned=introduce&&core.introduce(actor,id,minute);
+  window.DungeonGameTimeV1.advance(actor,1,{reason:'npc-conversation'});
+  save();render();
+  if(learned)openSceneDialogue([{kind:'speech',speaker:core.publicProfile(actor,id).displayName,text:'我叫艾諾。你也是住在這裡的嗎？以後見面再聊吧。'}],'city-npc',[{label:'繼續',fn:()=>{},tapToContinue:true}]);
+ };
+ const known=start.profile.knownFields.includes('name');
+ openSceneDialogue([{kind:'speech',speaker:known?start.profile.displayName:'陌生住戶',text:known?'啊，是你。你好。':'你好……請問有什麼事嗎？'}],'city-npc',known?[{label:'打個招呼',fn:()=>finish()},{label:'先告辭',fn:()=>finish()}]:[{label:'自我介紹',fn:()=>finish(true)},{label:'先告辭',fn:()=>finish()}]);
+}
 function renderSceneActionView(out){
  const title='調查／其他行動';
  $('sidePanelTitle').textContent=title;
@@ -8271,7 +8288,7 @@ function renderSceneActionView(out){
   button.textContent=label;button.onclick=fn;parent.appendChild(button);
   return button;
  }
- if(CITY_NATIVE){cityCards(list,append);return;}
+ if(CITY_NATIVE){for(const resident of window.DungeonNpcCoreV1?.encounterOptions(s)||[]){const button=append('與'+resident.label+'交談',()=>guardedAction(()=>cityNpcConversation(resident.id)));button.dataset.npcEncounter=resident.id;button.disabled=cityBusy;}cityCards(list,append);return;}
  if(openingExitOnly()){
   const core=window.DungeonWreckComponentsV1;
   const cards=core.parts.map(p=>({name:p.name,assetId:p.assetId,entry:{fn:()=>inspectWreckComponent(p.id)},status:core.taken(s,p.id)?'已拿走':p.event?'劇情線索':'可搜取',action:core.taken(s,p.id)?'查看紀錄':'調查'}));
