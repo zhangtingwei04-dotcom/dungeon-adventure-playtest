@@ -4860,7 +4860,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <!-- Heavy battle visuals load on first encounter or explicit combat test. -->
 <script src="./assets/encounter_motion_v1.js?v=4-body-scale"></script>
 <script src="./assets/battle_playtest_v1.js?v=encounter-motion-v1"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=11-wash-up-8min"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/npc_core_v1.js?v=9-personal-items"></script><script src="./assets/npc_catalog_v1.js?v=2-unknown"></script><script src="./assets/washroom_npc_props_v1.js?v=3-shared-resident"></script><script src="./assets/life_traces_v2.js?v=13-drying"></script><script src="./assets/city_opening_v1.js?v=77-shared-resident"></script><script src="./assets/interior_furniture_v1.js?v=24-washroom"></script><script src="./assets/city_campaign_save_v1.js?v=18-player-claims"></script><script src="./assets/journal_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=10-three-basins"></script><script src="./assets/city_transitions_v1.js?v=9-washroom-environment"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=11-wash-up-8min"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/npc_core_v1.js?v=9-personal-items"></script><script src="./assets/npc_catalog_v1.js?v=2-unknown"></script><script src="./assets/washroom_npc_props_v1.js?v=3-shared-resident"></script><script src="./assets/life_traces_v2.js?v=13-drying"></script><script src="./assets/city_opening_v1.js?v=78-facility-grid"></script><script src="./assets/interior_furniture_v1.js?v=24-washroom"></script><script src="./assets/city_campaign_save_v1.js?v=18-player-claims"></script><script src="./assets/journal_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=11-facility-grid"></script><script src="./assets/city_transitions_v1.js?v=9-washroom-environment"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -7491,7 +7491,7 @@ function captureCityWashroomEnvironment(){
 }
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=287'+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=288'+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -7518,6 +7518,7 @@ function cityClearSelection(){
 }
 function cityObject(id,feedback=''){
  if(id==='chair')id='desk';
+ if(s.scene==='rental-washroom')id=id.replace(/^(washbasin|washroom-mirror)-[123]$/,'$1');
  const room=s.scene==='rental-room';
  if(cityCore.isBagId(id)&&!(s.scene==='rental-washroom-entry'?cityCore.bagById(s,id)?.location==='entry-bench':s.scene==='rental-room'&&['bed','sleep'].includes(cityCore.bagById(s,id)?.location)))return;
  const view=cityCore.interactionView(s,id,{standalone:room,journalAvailable:!CITY_TRANSIENT});if(!view)return;
@@ -7994,7 +7995,7 @@ function cityAction(id,key,entryConfirmed=false){
  if(['rental-room','rental-washroom-entry'].includes(s.scene)&&(key.startsWith('bag-place:')||key.startsWith('bag-pick:'))){void cityMoveTravelBag(id,key);return;}
  if(s.scene==='rental-washroom-entry'&&id==='entry-slide-door'&&key==='enter-washroom'&&!entryConfirmed){const actor=s,minute=s.worldMinutes,gender=s.appearanceV1?.gender,access=cityCore.washroomAccess(s,0);if(!access.allowed){cityActionDialogue(access.notice+'\n仍可進入使用洗手台與鏡子。',[{label:'僅使用公共清潔區',fn:()=>{if(s===actor&&s.scene==='rental-washroom-entry'&&s.worldMinutes===minute&&s.appearanceV1?.gender===gender)cityAction(id,key,true);}},{label:'暫不進入',fn:()=>{}}]);return;}}
  if((s.scene==='rental-corridor'&&id==='washroom'&&key==='enter-washroom')||(s.scene==='rental-washroom-entry'&&['return','enter-washroom'].includes(key))||(s.scene==='rental-washroom'&&key==='return')){void cityWashroomTravel(id,key);return;}
- if(s.scene==='rental-washroom'&&id==='wash-area'&&key==='wash-body'){const occupied=cityCore.objectOccupancy(s,id).slots;const available=[1,2,3].filter(n=>!cityCore.objectOccupancy(s,id,key,n).busy);const labels=['','第一間（內側）','第二間（中間）','第三間（外側）'];cityActionDialogue(available.length?'選擇要使用的淋浴隔間。'+(occupied.length?'\n使用中：'+occupied.map(n=>labels[n+1]).join('、'):''):'目前所有淋浴隔間都有人使用。',available.map(n=>({label:labels[n],fn:()=>void cityWashInStall(id,key,n)})).concat({label:'返回',fn:()=>{}}));return;}
+ if(s.scene==='rental-washroom'&&['wash-area','washbasin'].includes(id)&&['wash-body','wash-up'].includes(key)){cityObject(id);return;}
  if(((s.scene==='rental-washroom'&&/^washbasin(-[123])?$/.test(id))||(s.scene==='rental-washroom-entry'&&id==='entry-basin'))&&key==='wash-up'){void cityWashAtBasin(id,key);return;}
  if(id==='bed'&&key==='sleep'){cityStartSelectedSleep();return;}
  if(id==='bed'&&key==='sleep-dress'){void citySleepDress();return;}
@@ -8235,6 +8236,18 @@ function renderCityObjectPanel(out){
  if(selected.feedback&&selected.feedback!==view.text){const feedback=document.createElement('p');feedback.className='city-object-feedback';feedback.textContent=selected.feedback;feedback.setAttribute('role','status');list.append(feedback);}
  const section=document.createElement('div');section.className='city-object-actions';
  const heading=document.createElement('div');heading.className='city-object-actions-heading';heading.textContent='可執行行動';section.append(heading);list.append(section);
+ const facilities=cityCore.facilitySlots(s,id);
+ if(facilities.length){
+  heading.textContent=id==='washbasin'?'洗漱 · 8分鐘':id==='wash-area'?'洗澡 · 20分鐘':'整理儀容';
+  const row=document.createElement('div');row.className='city-facility-grid';Object.assign(row.style,{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:'6px',width:'100%'});
+  for(const f of facilities){
+   const btn=document.createElement('button');btn.type='button';btn.className='choice';btn.textContent=f.label;btn.disabled=cityBusy||!f.enabled;
+   btn.dataset.facilityBusy=String(f.busy);Object.assign(btn.style,{minWidth:'0',padding:'10px 3px',fontSize:'inherit',textAlign:'center',whiteSpace:'nowrap',opacity:f.busy?'.55':'1'});
+   if(f.enabled)btn.onclick=()=>guardedAction(()=>{const current=cityCore.facilitySlots(s,id).find(v=>v.slot===f.slot);if(!current?.enabled){cityObject(id);return;}if(id==='wash-area')void cityWashInStall(f.target,f.key,f.slot);else if(id==='washbasin')void cityWashAtBasin(f.target,f.key);else cityAction(f.target,f.key);});
+   row.append(btn);
+  }
+  section.append(row);
+ }
  function add(label,action,kind='object'){const button=document.createElement('button');button.type='button';button.className='choice';paintCityAction(button,label,kind);button.disabled=cityBusy;button.onclick=()=>guardedAction(action);(kind==='back'?list:section).append(button);}
  // A child panel or open container has exactly one exit to its parent.
  let exit=null;
@@ -8247,6 +8260,7 @@ function renderCityObjectPanel(out){
  if(['journal-write','journal-read'].includes(id))renderCityJournalPages(section,id);
  if(id==='bed'&&actionPanel.visible.some(([key])=>key==='sleep'))renderCitySleepControls(section);
  for(const [key,label] of actionPanel.visible){
+  if(facilities.length&&['wash-up','wash-body','mirror'].includes(key))continue;
   if(id==='bed'&&key==='sleep')continue;
   const shown=id==='bed'&&key==='supply-take:travel-bag'?'攜帶旅行袋':label;
   add(shown,()=>cityAction(id,key),key==='leave'?'route':key);
