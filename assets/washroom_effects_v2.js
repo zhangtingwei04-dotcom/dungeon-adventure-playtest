@@ -36,7 +36,7 @@
  ];
  let selectedStall=2;
  const steamCanvas=doc.createElement('canvas');steamCanvas.width=640;steamCanvas.height=360;steamCanvas.hidden=true;steamCanvas.setAttribute('aria-hidden','true');Object.assign(steamCanvas.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'3'});roomDarkness.before(steamCanvas);
- const steam=root.DungeonWashroomSteamV1?.create({canvas:steamCanvas,stalls,visible:()=>visible()&&art.src.includes('art-trial-v1.svg'),reduced});
+ const steam=root.DungeonWashroomSteamV1?.create({canvas:steamCanvas,stalls,visible,reduced});
  const floorRunoff=root.DungeonWaterFlowV1.createRunoff?.({canvas:floorCanvas,reducedMotion:reduced,
   polygon:[[622,478],[800,477],[846,469],[921,492],[941,501],[1048,530],[1073,542],[1251,585],[1280,608],[1280,720],[951,720],[622,478]],
   paths:stalls[2].paths});
