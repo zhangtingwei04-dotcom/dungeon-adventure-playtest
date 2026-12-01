@@ -224,8 +224,22 @@
  function suppliesThumbnail(){return suppliesArt&&!suppliesArt.hidden&&suppliesArt.complete&&suppliesArt.naturalWidth?suppliesArt:null;}
  function entryBasinThumbnail(){return entryBasinVisible()&&mode==='entry'&&!canvas.hidden?canvas:null;}
  function thumbnailLayers(){return [towelThumbnail(),suppliesThumbnail(),dampCanvas,floorCanvas,canvas,steamCanvas,roomDarkness].filter(n=>n&&!n.hidden);}
+ function environmentSnapshot(){const state=steam?.snapshot();if(!state)return null;return {...state,lastWet:[...lastWet]};}
+ function restoreEnvironment(record,minute=0,inside=false){
+  const core=root.DungeonCityCampaignSaveV1;
+  if(!core)return false;
+  const state=core.validEnvironment(record,minute)?record:core.emptyEnvironment(minute,inside);
+  steam?.restore(state);for(let i=0;i<3;i++)lastWet[i]=state.lastWet[i];dampMinute=state.minute;wetStall=-1;return true;
+ }
+ function completeBathEnvironment(stall,minute){
+  if(!Number.isInteger(stall)||stall<1||stall>3||!Number.isSafeInteger(minute)||minute<0)return null;
+  const state=environmentSnapshot(),core=root.DungeonCityCampaignSaveV1;
+  if(!core)return null;
+  const record=core.bathEnvironment(state,minute,stall);
+  restoreEnvironment(record,minute,true);return record;
+ }
  function sync(sceneId,sound,minute=0,stock=null,npcOccupants=0,benchTowel=null,mist={}){placeSharedLayers();syncDamp(sceneId,minute,mist);steam?.update({sceneId,minute,npc:mist.bath||0,residual:mist.residual||0,style:mist.style||0,temperature:mist.temperature});npcBenchTowel=typeof benchTowel==='boolean'?benchTowel:null;syncLighting(sceneId,npcOccupants);stockTowel=stock?stock.towel>0:true;stockBottle=stock?stock.bottle>0:true;stockSoap=stock?stock.soap>0:true;syncTowel();stallSoundEnabled=!!sound;if(!stallSoundEnabled)curtainAudio?.stopStallCurtain();if(washUpActive&&basinVisible()&&((mode==='entry')===entryBasinVisible()))return;
   if(sceneId!=='rental-washroom'||doc.hidden){setBathSupplies(false);stop(true);resetStall();if(portalVisible()){void prepareSupplies();paintSupplies();}return;}audio?.setEnabled(!!sound);void prepareStall();void prepareSupplies();paintSupplies();}
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden){setBathSupplies(false);stop(true);resetStall();}});root.addEventListener('pagehide',()=>{syncLighting(null);setSharedLighting(false,true,null);stop(true);resetStall();clearTowelArt();clearSuppliesArt();});art.addEventListener('error',()=>{stop(true);resetStall();});
- root.DungeonWashroomEffectsV1=Object.freeze({start,stop,beginWashUp,washUpStep,prepareBath,startBath,endBath,steamStatus:()=>steam?.status(),mirrorStatus:()=>steam?.mirrorStatus(),wipeMirror:index=>{const status=steam?.mirrorStatus();if(status?.panels?.[index]?.available&&visible()&&stallSoundEnabled)void root.DungeonRoomFurnitureAudioPreview?.playLife('mirror-wipe');return steam?.wipeMirror(index);},dampStatus:()=>({player:lastWet.map(t=>residualAt(t,dampMinute)),npc:npcDamp,style:npcDampStyle,hidden:dampCanvas.hidden,minute:dampMinute}),runoffStatus:()=>({stall:selectedStall+1,hidden:floorCanvas.hidden,...floorRunoff?.snapshot()}),sync,setSharedLighting,lightingState:()=>({playerInside,npcCount,lit:sharedLit}),stallStep,resetStall,towelThumbnail,towelPresent,setBathSupplies,suppliesThumbnail,thumbnailLayers,entryBasinThumbnail,basinStatus:()=>({mode,active:washUpActive,emitters:water?.snapshot()||[]})});
+ root.DungeonWashroomEffectsV1=Object.freeze({start,stop,beginWashUp,washUpStep,prepareBath,startBath,endBath,steamStatus:()=>steam?.status(),mirrorStatus:()=>steam?.mirrorStatus(),environmentSnapshot,restoreEnvironment,completeBathEnvironment,wipeMirror:index=>{const status=steam?.mirrorStatus();if(status?.panels?.[index]?.available&&visible()&&stallSoundEnabled)void root.DungeonRoomFurnitureAudioPreview?.playLife('mirror-wipe');return steam?.wipeMirror(index);},dampStatus:()=>({player:lastWet.map(t=>residualAt(t,dampMinute)),npc:npcDamp,style:npcDampStyle,hidden:dampCanvas.hidden,minute:dampMinute}),runoffStatus:()=>({stall:selectedStall+1,hidden:floorCanvas.hidden,...floorRunoff?.snapshot()}),sync,setSharedLighting,lightingState:()=>({playerInside,npcCount,lit:sharedLit}),stallStep,resetStall,towelThumbnail,towelPresent,setBathSupplies,suppliesThumbnail,thumbnailLayers,entryBasinThumbnail,basinStatus:()=>({mode,active:washUpActive,emitters:water?.snapshot()||[]})});
 })(window);
