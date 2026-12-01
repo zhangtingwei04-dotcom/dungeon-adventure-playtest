@@ -13,6 +13,15 @@
  const genderLabels=freeze({male:'男性',female:'女性',unknown:'性別不明'});
  const bathPolicies=freeze(['male-window','female-window','free-only','none']);
  const definitions=new Map();
+ // Knowledge is explicit evidence, not an automatic function of affinity.
+ const knowledgeFields=freeze(['name','age','education','role','gender']);
+ const knowledgeSources=freeze(['introduction','conversation','document']);
+ function knowable(def,field){return knowledgeFields.includes(field)&&(field!=='gender'||def.gender!=='unknown')&&(field!=='role'||def.background?.roleStatus==='confirmed')&&fact(def,field)!=null;}
+ function fact(def,field){switch(field){case 'name':return def.name;case 'age':return def.age;case 'education':return def.background?.education;case 'role':return def.background?.role;case 'gender':return def.gender;default:return null;}}
+ function emptyKnowledge(){return {encounteredAt:null,facts:{}};}
+ function validKnowledge(def,k,now){
+  return isMap(k)&&(k.encounteredAt===null||minute(k.encounteredAt)&&k.encounteredAt<=now)&&isMap(k.facts)&&Object.entries(k.facts).every(([field,e])=>knowable(def,field)&&isMap(e)&&knowledgeSources.includes(e.source)&&minute(e.at)&&e.at<=now&&k.encounteredAt!==null&&e.at>=k.encounteredAt)&&Object.keys(k).every(key=>['encounteredAt','facts'].includes(key));
+ }
  function genderLabel(gender){return genders.includes(gender)?genderLabels[gender]:null;}
  function byGender(gender){return genders.includes(gender)?Array.from(definitions.values()).filter(def=>def.gender===gender):[];}
  function canUseBath(id,group){
@@ -28,11 +37,11 @@
  const definition=id=>definitions.get(id)||null;
  const locationValid=(def,location)=>location===def.home||places.includes(location);
  function fresh(def,at){
-  return {location:def.home,activity:'idle',outfit:def.initialOutfit,vitality:100,cleanliness:100,satiety:100,mood:'neutral',relationship:{met:false,affinity:0,conversations:0,lastTalk:null},updatedAt:at};
+  return {location:def.home,activity:'idle',outfit:def.initialOutfit,vitality:100,cleanliness:100,satiety:100,mood:'neutral',knowledge:emptyKnowledge(),relationship:{met:false,affinity:0,conversations:0,lastTalk:null},updatedAt:at};
  }
  function validResident(id,v,now){
   const def=definition(id),r=v?.relationship;
-  return !!def&&isMap(v)&&locationValid(def,v.location)&&activities.includes(v.activity)&&def.outfits.includes(v.outfit)&&['vitality','cleanliness','satiety'].every(k=>unit(v[k]))&&moods.includes(v.mood)&&minute(v.updatedAt)&&v.updatedAt<=now&&isMap(r)&&typeof r.met==='boolean'&&Number.isFinite(r.affinity)&&r.affinity>=-100&&r.affinity<=100&&Number.isSafeInteger(r.conversations)&&r.conversations>=0&&(r.lastTalk===null||minute(r.lastTalk)&&r.lastTalk<=v.updatedAt)&&(!r.met?r.conversations===0&&r.lastTalk===null:true)&&(r.conversations===0?r.lastTalk===null:r.met&&r.lastTalk!==null);
+  return !!def&&isMap(v)&&locationValid(def,v.location)&&activities.includes(v.activity)&&def.outfits.includes(v.outfit)&&['vitality','cleanliness','satiety'].every(k=>unit(v[k]))&&moods.includes(v.mood)&&minute(v.updatedAt)&&v.updatedAt<=now&&(v.knowledge===undefined||validKnowledge(def,v.knowledge,now))&&isMap(r)&&typeof r.met==='boolean'&&Number.isFinite(r.affinity)&&r.affinity>=-100&&r.affinity<=100&&Number.isSafeInteger(r.conversations)&&r.conversations>=0&&(r.lastTalk===null||minute(r.lastTalk)&&r.lastTalk<=v.updatedAt)&&(!r.met?r.conversations===0&&r.lastTalk===null:true)&&(r.conversations===0?r.lastTalk===null:r.met&&r.lastTalk!==null);
  }
  function valid(data,now){
   return minute(now)&&isMap(data)&&data.version===1&&isMap(data.residents)&&Object.entries(data.residents).every(([id,v])=>validResident(id,v,now));
@@ -42,6 +51,7 @@
   if(actor.npcV1===undefined)actor.npcV1={version:1,residents:{}};
   if(!valid(actor.npcV1,actor.worldMinutes))throw Error('Invalid NPC save');
   for(const [id,def] of definitions)if(!Object.hasOwn(actor.npcV1.residents,id))actor.npcV1.residents[id]=fresh(def,actor.worldMinutes);
+  for(const [id,v] of Object.entries(actor.npcV1.residents))if(v.knowledge===undefined)v.knowledge=emptyKnowledge();
   return actor.npcV1;
  }
  function snapshot(actor,id){const def=definition(id);if(!def)return null;const state=actor?.npcV1?.residents?.[id];return validResident(id,state,actor.worldMinutes)?{profile:copy(def),state:copy(state)}:null;}
@@ -52,7 +62,33 @@
   if(!validResident(id,next,actor.worldMinutes))return {ok:false,reason:'Invalid NPC state'};
   all.residents[id]=next;return {ok:true,state:copy(next)};
  }
+ function encounter(actor,id){
+  if(!definition(id))return false;
+  const v=ensure(actor).residents[id];
+  if(v.knowledge.encounteredAt===null)v.knowledge.encounteredAt=actor.worldMinutes;
+  return true;
+ }
+ function learn(actor,id,field,source){
+  const def=definition(id);
+  if(!def||!knowable(def,field)||!knowledgeSources.includes(source))return false;
+  const v=ensure(actor).residents[id];
+  if(v.knowledge.encounteredAt===null)return false;
+  if(!Object.hasOwn(v.knowledge.facts,field))v.knowledge.facts[field]={source,at:actor.worldMinutes};
+  return true;
+ }
+ // UI must use this allowlisted view, not the internal snapshot.
+ function publicProfile(actor,id){
+  const data=snapshot(actor,id);if(!data)return null;
+  const {profile:def,state:v}=data,k=v.knowledge||emptyKnowledge();
+  if(k.encounteredAt===null)return null;
+  const known=field=>Object.hasOwn(k.facts,field)&&knowable(def,field)?fact(def,field):null;
+  const gender=known('gender')||'unknown';
+  return {id,displayName:known('name')||'陌生人',gender,genderLabel:genderLabel(gender),age:known('age'),education:known('education'),role:known('role'),encounteredAt:k.encounteredAt,knownFields:Object.keys(k.facts).filter(field=>knowable(def,field)),relationship:{met:v.relationship.met,affinity:v.relationship.affinity,conversations:v.relationship.conversations}};
+ }
+ function knownPeople(actor,gender=null){
+  return Array.from(definitions.keys(),id=>publicProfile(actor,id)).filter(v=>v&&(gender===null||v.gender===gender));
+ }
  function atLocation(actor,location){return Array.from(definitions.keys()).map(id=>snapshot(actor,id)).filter(v=>v&&v.state.location===location);}
- root.DungeonNpcCoreV1=freeze({version:'1.1.0',register,definition,definitions:()=>Array.from(definitions.values()),genders,genderLabel,byGender,bathPolicies,canUseBath,activities,moods,places,valid,ensure,snapshot,update,atLocation});
- root.DungeonEngineV1.register({id:'npc.core',version:'1.1.0',requires:['engine.time']});
+ root.DungeonNpcCoreV1=freeze({version:'1.2.0',register,definition,definitions:()=>Array.from(definitions.values()),genders,genderLabel,byGender,bathPolicies,canUseBath,encounter,learn,publicProfile,knownPeople,activities,moods,places,valid,ensure,snapshot,update,atLocation});
+ root.DungeonEngineV1.register({id:'npc.core',version:'1.2.0',requires:['engine.time']});
 })(window);
