@@ -482,7 +482,7 @@
   function renderFurniture() {
     const bed=placements.find(p=>p.id==='bed');
     if(bed){
-      layout.position(bedsideBag,{x:bed.x+bed.width*bed.scale*.57,y:bed.y-3,width:9,scale:bed.scale,angle:0,z:bed.z+1});
+      layout.position(bedsideBag,{x:bed.x+bed.width*bed.scale*.57+0.625,y:bed.y-3+0.833333,width:11.88,scale:bed.scale,angle:0,z:bed.z+1});
       bedsideBag.style.display=!!city.bedBag(game)?'block':'none';
     }
     for (const item of placements) {
