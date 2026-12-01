@@ -1742,11 +1742,6 @@
             ['wash-area',[[1073,106],[1238,44],[1238,563],[1073,535]]]
           ];
           const hit=targets.find(([,poly])=>inside(poly))?.[0]||null;
-          if(!legacy&&['washbasin','washroom-mirror'].includes(hit)){
-           const centers=hit==='washbasin'?[128,187,229]:[100,162,210];
-           const nearest=centers.map((v,i)=>({i,d:Math.abs(px-v)})).sort((a,b)=>a.d-b.d)[0].i+1;
-           return hit+'-'+nearest;
-          }
           return hit;
         }
         if(game.scene!=='rental-room'||observingWindow)return null;
