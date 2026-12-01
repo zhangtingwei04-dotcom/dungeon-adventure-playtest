@@ -21,13 +21,13 @@
  // Existing visit timing is retained. Only the visual identity of simulated visits is derived from the seed.
  function washroomState(seed,minute,actual={},preview='natural'){
   const presets={empty:[0,0,'initial','away',0],wash:[1,0,'entry','away',.30],bath:[0,1,'bath','away',.65],departed:[0,0,'washed','away',.75],dry:[0,0,'washed','away',0],femaleEntry:[1,0,'initial','entry',0],femaleBath:[0,1,'initial','bath',.65],forgotten:[0,0,'initial','forgotten',0],chestAway:[0,0,'initial','away',0],laundryFull:[0,0,'initial','away',0],laundryAway:[0,0,'initial','away',0],playerBag:[0,0,'initial','away',0]};
-  function finish(entry,bath,male,female,wet,simulated,style=0){
+  function finish(entry,bath,male,female,wet,simulated,style=0,steamResidual=0,steamStyle=style){
    const manual=Object.hasOwn(presets,preview),chest=manual?preview!=='chestAway':actual.femaleChest!==false,laundry=manual?(preview==='laundryFull'?'full':preview==='laundryAway'?'away':'empty'):['empty','full','away'].includes(actual.laundry)?actual.laundry:'empty';
    const luggage=actual.luggage===true||(manual&&preview==='playerBag');
    const props=root.DungeonWashroomNpcPropsV1.resolve(male,female,luggage,chest);
-   return {entry,bath,wet,style,simulated,preview,props,laundry};
+   return {entry,bath,wet,style,simulated,preview,props,laundry,steamResidual,steamStyle};
   }
-  if(Object.hasOwn(presets,preview)){const [entry,bath,male,female,wet]=presets[preview];return finish(entry,bath,male,female,wet,true);}
+  if(Object.hasOwn(presets,preview)){const [entry,bath,male,female,wet]=presets[preview];return finish(entry,bath,male,female,wet,true,0,preview==='departed'?.48:0,0);}
   const trace=sample(washroom,seed,minute),active=trace.active,elapsed=active?minute-active.from:0;
   const real=Number.isSafeInteger(actual.entry)||Number.isSafeInteger(actual.bath),count=n=>Number.isSafeInteger(n)&&n>0?n:0;
   const entry=real?count(actual.entry):active&&(active.kind==='wash'||elapsed<2||minute>=active.until-2)?1:0;
@@ -38,7 +38,9 @@
   if(male==='initial'&&!real&&isMale(trace.last))male='washed';
   if(['initial','entry','bath','return','washed'].includes(actual.male))male=actual.male;
   if(['away','entry','bath','forgotten'].includes(actual.female))female=actual.female;
-  return finish(entry,bath,male,female,real?(bath?.65:entry?.30:0):trace.wet,!real,active?.style??0);
+  const lastBath=!real&&(active?.kind==='bath'&&!bath&&elapsed>=2?{until:active.until-2,style:active.style}:trace.last?.kind==='bath'?trace.last:null);
+  const steamResidual=lastBath?Math.max(0,1-Math.max(0,minute-lastBath.until)/18):0;
+  return finish(entry,bath,male,female,real?(bath?.65:entry?.30:0):trace.wet,!real,active?.style??0,steamResidual,bath?active?.style??0:lastBath?.style??0);
  }
  function mountEntry(entry){
   if(!entry)return null;
