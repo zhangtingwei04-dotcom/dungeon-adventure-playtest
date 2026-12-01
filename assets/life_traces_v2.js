@@ -39,13 +39,14 @@
   const {entry,bath,activity,entryWater,style,steamResidual,floorWet,wet,visitId}=resident;
   result.scheduledResidents=entry||bath?[{id:resident.id,activity,location:entry?'rental-washroom-entry':'rental-washroom'}]:[];
   result.entry+=Number(entry);result.bath+=Number(bath);
+  result.entryBasinBusy=!!result.entryBasinBusy||(entry&&activity==='wash');
   result.wet=Math.max(result.wet,wet);
   result.steamResidual=Math.max(result.steamResidual,steamResidual);
   if(floorWet>result.floorWet){result.floorWet=floorWet;result.steamStyle=style;}
   if(bath){
-   const available=[style,(style+1)%3,(style+2)%3].find(s=>!result.bathroomSlots.includes(s));
-   if(available!==undefined)result.bathroomSlots.push(available);
-   result.steamStyle=available??style;
+   const ambient=result.bathroomSlots.length;
+   result.bathroomSlots=[style,...[0,1,2].filter(s=>s!==style).slice(0,ambient)];
+   result.steamStyle=style;
   }
   result.entryWater=result.entryWater||entryWater;
   if(entry||bath){result.activity=result.bath?'shower':activity;result.visitId=visitId;}
@@ -59,9 +60,9 @@
    const luggage=actual.luggage===true||(manual&&preview==='playerBag');
    const props=root.DungeonWashroomNpcPropsV1.resolve(male,female,luggage,chest);
    const bathroomSlots=Array.from({length:Math.min(3,Math.max(0,bath))},(_,i)=>(steamStyle+i)%3);
-   return {entry,bath,wet,style,simulated,preview,props,laundry,steamResidual,steamStyle,floorWet,hangingWet,bathroomSlots,activity:bath?'shower':entry?'prepare':'idle',entryWater:false,visitId:null};
+   return {entry,bath,wet,style,simulated,preview,props,laundry,steamResidual,steamStyle,floorWet,hangingWet,bathroomSlots,activity:bath?'shower':entry?'prepare':'idle',entryWater:false,entryBasinBusy:false,visitId:null};
   }
-  if(Object.hasOwn(presets,preview)){const [entry,bath,male,female,wet]=presets[preview];const result=finish(entry,bath,male,female,wet,true,0,preview==='departed'?.48:0,0,bath?.78:preview==='departed'?.72:0,preview==='departed'?.85:0);if(preview==='wash'||preview==='femaleEntry'){result.activity='wash';result.entryWater=true;}result.visitId='preview:'+preview;return result;}
+  if(Object.hasOwn(presets,preview)){const [entry,bath,male,female,wet]=presets[preview];const result=finish(entry,bath,male,female,wet,true,0,preview==='departed'?.48:0,0,bath?.78:preview==='departed'?.72:0,preview==='departed'?.85:0);if(preview==='wash'||preview==='femaleEntry'){result.activity='wash';result.entryWater=true;result.entryBasinBusy=true;}result.visitId='preview:'+preview;return result;}
   const trace=sample(washroom,seed,minute),active=trace.active,elapsed=active?minute-active.from:0;
   const real=Number.isSafeInteger(actual.entry)||Number.isSafeInteger(actual.bath),count=n=>Number.isSafeInteger(n)&&n>0?n:0;
   const entry=real?count(actual.entry):active&&(active.kind==='wash'||elapsed<2||minute>=active.until-2)?1:0;
@@ -78,9 +79,32 @@
   const lastMaleBath=!real?trace.visits.filter(v=>v.kind==='bath'&&isMale(v)&&minute>=v.until-2).at(-1):null;
   const hangingWet=lastMaleBath?Math.max(0,1-Math.max(0,minute-lastMaleBath.until+2)/60):0;
   const result=finish(entry,bath,male,female,real?(bath?.65:entry?.30:0):trace.wet,!real,active?.style??0,steamResidual,bath?active?.style??0:lastBath?.style??0,floorWet,hangingWet);
-  if(real){result.entryWater=entry>0;result.activity=bath?'shower':entry?'wash':'idle';result.visitId='actual:'+entry+':'+bath;}
-  else if(active){result.visitId=String(active.from);result.activity=bath?'shower':active.kind==='wash'?'wash':elapsed<2?'prepare':'return';result.entryWater=entry>0&&(active.kind==='wash'?elapsed>0&&minute<active.until-1:elapsed>=2&&minute<active.until-1);}
+  if(real){result.entryBasinBusy=entry>0;result.entryWater=entry>0;result.activity=bath?'shower':entry?'wash':'idle';result.visitId='actual:'+entry+':'+bath;}
+  else if(active){result.entryBasinBusy=entry>0&&active.kind==='wash';result.visitId=String(active.from);result.activity=bath?'shower':active.kind==='wash'?'wash':elapsed<2?'prepare':'return';result.entryWater=entry>0&&(active.kind==='wash'?elapsed>0&&minute<active.until-1:elapsed>=2&&minute<active.until-1);}
   return real?result:mergeResident(result,seed,minute);
+ }
+
+ // Common resource reservations, derived from world state, never from DOM/audio.
+ // Add claims for new NPC activities here; a resource releases when its activity ends.
+ function occupancy(actor,id,{stall=null,duration=0}={}){
+  const scene=actor?.scene,minute=actor?.worldMinutes;
+  if(!Number.isSafeInteger(minute)||minute<0)return {busy:false,reason:'',slots:[]};
+  if(!['rental-washroom-entry','rental-washroom'].includes(scene))return {busy:false,reason:'',slots:[]};
+  const actual={entry:actor.entryNpcCount??actor.flags?.entryNpcCountV1,bath:actor.washroomNpcCount??actor.flags?.washroomNpcCountV1};
+  const state=washroomState(actor.seed,minute,actual),resident=scheduledResident(actor.seed,minute);
+  const slots=[...state.bathroomSlots];
+  const basin=scene==='rental-washroom-entry'&&['entry-basin','entry-mirror'].includes(id);
+  const bench=scene==='rental-washroom-entry'&&id==='entry-bench';
+  const shower=scene==='rental-washroom'&&id==='wash-area';
+  let busy=basin&&state.entryBasinBusy||bench&&resident?.entry&&['prepare','return'].includes(resident.activity)||shower&&(stall===null?slots.length>=3:slots.includes(stall-1));
+  // Named residents retain a fixed shower stall throughout the visit. A player
+  // action may not start if its full duration would overlap that reservation.
+  if(!busy&&duration>0)for(let t=minute+1;t<minute+duration;t++){
+   const future=scheduledResident(actor.seed,t);
+   if(basin&&future?.entry&&future.activity==='wash'||shower&&stall!==null&&future?.bath&&future.style===stall-1){busy=true;break;}
+  }
+  const label=basin?(id==='entry-mirror'?'鏡子':'洗手台'):bench?'置物長椅':shower?(stall===null?'盥洗隔間':'這個淋浴隔間'):'物件';
+  return {busy:!!busy,reason:busy?label+'目前有人使用，或即將被占用，請稍後再試。':'',slots};
  }
  function mountEntry(entry){
   if(!entry)return null;
@@ -125,5 +149,5 @@
 
   return Object.freeze({paint,layers:()=>[water]});
  }
- root.DungeonLifeTracesV1=Object.freeze({sample,washroom,washroomState,mountEntry,scheduledResident});
+ root.DungeonLifeTracesV1=Object.freeze({sample,washroom,washroomState,mountEntry,scheduledResident,occupancy});
 })(window);
