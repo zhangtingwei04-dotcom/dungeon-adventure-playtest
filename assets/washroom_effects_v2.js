@@ -1,0 +1,180 @@
+/* Washroom presentation adapter: no gameplay time or save mutations. */
+(function(root){'use strict';
+ const doc=root.document,scene=doc.getElementById('scene'),art=doc.getElementById('washroom');
+ if(!scene||!art||!root.DungeonWaterFlowV1)return;
+ let water=null,mode=null,token=0,active=false,bathArmed=false,washUpActive=false;
+ const audio=root.DungeonWaterAudioV1?.create(),canvas=doc.createElement('canvas');
+ canvas.width=1280;canvas.height=720;canvas.hidden=true;canvas.setAttribute('aria-hidden','true');
+ Object.assign(canvas.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'3'});
+ art.after(canvas);
+ const floorCanvas=doc.createElement('canvas');floorCanvas.width=1280;floorCanvas.height=720;floorCanvas.hidden=true;floorCanvas.setAttribute('aria-hidden','true');Object.assign(floorCanvas.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'3'});art.after(floorCanvas);
+ const reduced=()=>root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const visible=()=>scene.dataset.scene==='rental-washroom'&&!doc.hidden;
+ // Occupancy-based lighting is visual only: no game clock or save changes.
+ const roomDarkness=doc.createElement('canvas');roomDarkness.width=1;roomDarkness.height=1;roomDarkness.hidden=true;roomDarkness.setAttribute('aria-hidden','true');
+ Object.assign(roomDarkness.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'4',opacity:'.86'});
+ const darkContext=roomDarkness.getContext('2d');if(darkContext){darkContext.fillStyle='#081113';darkContext.fillRect(0,0,1,1);}
+ art.after(roomDarkness);
+ let playerInside=false,npcCount=0,sharedLit=false;
+ function setSharedLighting(lit,instant=false,sceneId=scene.dataset.scene){
+  sharedLit=!!lit;
+  const show=sceneId==='rental-washroom';
+  if(!show){roomDarkness.hidden=true;return;}
+  const entering=roomDarkness.hidden;roomDarkness.hidden=false;
+  roomDarkness.style.transition=instant||entering||reduced()?'none':'opacity .62s ease-out';
+  roomDarkness.style.opacity=sharedLit?'0':'.86';
+  if(instant||entering){void roomDarkness.offsetWidth;roomDarkness.style.transition=reduced()?'none':'opacity .62s ease-out';}
+ }
+ function syncLighting(sceneId,occupants=0){
+  playerInside=sceneId==='rental-washroom'||sceneId==='rental-washroom-entry';
+  npcCount=Number.isSafeInteger(occupants)&&occupants>0?occupants:0;
+ }
+ const stalls=[
+  {x:848,y:177,w:64,h:290,rail:37,area:{source:[880,473],drain:[711,534],ripple:25,outline:[[844,469],[878,475],[912,484],[925,511],[902,544],[849,576],[784,586],[749,568],[710,538],[674,513],[657,497],[709,484],[783,480],[822,477]]},paths:[[878,466,830,485,698,530,32],[895,470,853,512,730,553,25],[859,465,811,480,682,519,19],[880,470,879,511,966,548,18]]},
+  {x:942,y:123,w:90,h:383,rail:46,area:{source:[982,512],drain:[995,554],ripple:31,outline:[[942,504],[977,507],[1017,515],[1053,535],[1063,566],[1033,601],[982,623],[909,638],[844,625],[808,604],[769,579],[746,555],[783,536],[841,529],[891,510]]},paths:[[976,505,976,530,995,554,40],[1004,508,1039,541,1010,555,30],[951,502,889,532,750,568,24],[984,511,920,566,806,610,24]]},
+  {x:1073,y:44,w:165,h:519,rail:62,area:{source:[1160,570],drain:[995,554],ripple:42,outline:[[1073,548],[1120,557],[1183,570],[1232,581],[1257,608],[1273,658],[1250,697],[1192,711],[1111,716],[1030,706],[956,687],[905,660],[869,629],[861,602],[895,578],[947,553],[996,541],[1037,540]]},paths:[[1188,573,1120,607,996,555,49],[1152,562,1083,583,996,555,39],[1224,580,1148,624,1008,556,33],[1100,549,1060,552,995,554,23],[1202,584,1090,654,872,654,32]]}
+ ];
+ let selectedStall=2;
+ const floorRunoff=root.DungeonWaterFlowV1.createRunoff?.({canvas:floorCanvas,reducedMotion:reduced,
+  polygon:[[622,478],[800,477],[846,469],[921,492],[941,501],[1048,530],[1073,542],[1251,585],[1280,608],[1280,720],[951,720],[622,478]],
+  paths:stalls[2].paths});
+ function setup(){const next=art.getAttribute('src').includes('art-trial-v1.svg')?'trial':'prototype';if(water&&mode===next)return;
+  water?.destroy();mode=next;
+  const s=5/6;
+  const emitter=next==='trial'?{id:'near',x:128.18417528394644,y:100+396*s,endX:128.18417528394644,endY:100+416*s,width:3.5*s,rippleX:10*s,rippleY:3*s}:{id:'near',x:435*4/3,y:266*4/3,endX:435*4/3,endY:298*4/3,width:3,rippleX:9,rippleY:3};
+  water=root.DungeonWaterFlowV1.create({canvas,width:1280,height:720,emitters:[emitter],reducedMotion:reduced});
+ }
+ function stop(immediate=true){token++;active=false;bathArmed=false;washUpActive=false;floorRunoff?.stop({immediate:true});water?.stopAll({immediate});if(immediate){audio?.stop();canvas.hidden=true;}else{audio?.click(false);audio?.setCount(0);}}
+ function start({sound=true}={}){if(!visible()||!art.complete||!art.naturalWidth)return false;stop(true);setup();const own=++token;active=true;canvas.hidden=false;water.set('near',1);
+  audio?.setProfile?.('basin');audio?.setEnabled(sound);if(sound&&audio){audio.setCount(1);void audio.unlock().then(ok=>{if(ok&&token===own&&active&&visible())audio.click(true);});}return true;
+ }
+
+ // Water visuals follow the faucet only; brushing and rinsing use finite sounds.
+ function beginWashUp(options){washUpActive=start(options);return washUpActive;}
+ function washUpStep(step){
+  if(!washUpActive||!visible())return false;
+  if(step==='close'){water?.stopAll({immediate:false});audio?.click(false);audio?.setCount(0);}
+  else if(step==='brush'||step==='rinse'){audio?.playHygiene?.(step);}
+  else if(step==='fill'){canvas.hidden=false;water?.set('near',1);audio?.click(true);audio?.setCount(1);}
+  else return false;
+  return true;
+ }
+
+ // Bath audio is independent of basin visuals; unlock during the original tap.
+ function prepareBath({sound=true,stall=3}={}){stop(true);if(!visible()||!Number.isInteger(stall)||stall<1||stall>3)return false;resetStall();selectedStall=stall-1;bathArmed=true;audio?.setProfile?.('bath');audio?.setEnabled(sound);if(sound)void audio?.unlock();return true;}
+ function startBath(){if(!bathArmed||!visible())return false;const visual=art.src.includes('art-trial-v1.svg')&&floorRunoff?.start(stalls[selectedStall].paths,stalls[selectedStall].area);try{audio?.click(true);audio?.setCount(1);}catch(error){console.warn('Shower audio',error);}return !!visual;}
+ function endBath(){if(!bathArmed)return;bathArmed=false;floorRunoff?.stop();audio?.click(false);audio?.setCount(0);}
+
+ // The original artwork depicts closed stalls. Temporarily reveal the nearest stall
+ // using its own base and curtain pixels; never alter other furnishings or save data.
+ const ns='http://www.w3.org/2000/svg',xl='http://www.w3.org/1999/xlink';
+ let stallSoundEnabled=false;
+ const curtainAudio=root.DungeonRoomFurnitureAudioPreview;
+ let stallLayer=null,stallRect=null,stallSource='',stallLoad=null,stallAnimation=null,stallResolve=null,stallEpoch=0;
+ function svgNode(name,attrs,parent){const n=doc.createElementNS(ns,name);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(parent)parent.append(n);return n;}
+ function prepareStall(){
+  const src=art.src,index=selectedStall,cfg=stalls[index],key=src+'#stall'+index;if(!src.includes('art-trial-v1.svg'))return Promise.resolve(false);
+  if(stallSource===key&&stallLoad)return stallLoad;
+  stallLayer?.remove();stallLayer=null;stallRect=null;stallSource=key;
+  stallLoad=root.fetch(src,{credentials:'same-origin'}).then(async response=>{
+   if(!response.ok)throw Error('Curtain artwork unavailable');
+   const parsed=new DOMParser().parseFromString(await response.text(),'image/svg+xml');
+   const read=id=>{const n=parsed.getElementById(id),href=n?.getAttributeNS(xl,'href')||n?.getAttribute('href');if(!href?.startsWith('data:image/webp;base64,'))throw Error('Curtain source missing');return href;};
+   const base=read('base'),cloth=read('curtain-'+(index+1));
+   const preload=src=>new Promise((resolve,reject)=>{const im=new Image();im.onload=resolve;im.onerror=reject;im.src=src;});
+   await Promise.all([preload(base),preload(cloth)]);
+   if(stallSource!==key||art.src!==src||selectedStall!==index)return false;
+   const svg=svgNode('svg',{viewBox:[cfg.x,cfg.y,cfg.w,cfg.h].join(' '),preserveAspectRatio:'none','aria-hidden':'true'},null);
+   Object.assign(svg.style,{position:'absolute',left:cfg.x/1280*100+'%',top:cfg.y/720*100+'%',width:cfg.w/1280*100+'%',height:cfg.h/720*100+'%',pointerEvents:'none',zIndex:'2',display:'none',overflow:'hidden'});
+   const defs=svgNode('defs',{},svg),rail=svgNode('clipPath',{id:'washroom-stall-rail-v1'},defs),fabric=svgNode('clipPath',{id:'washroom-stall-fabric-v1'},defs);
+   svgNode('path',{d:'M'+cfg.x+' '+cfg.y+'H'+(cfg.x+cfg.w)+'V'+(cfg.y+Math.max(8,cfg.w*.1))+'L'+cfg.x+' '+(cfg.y+cfg.rail+Math.max(8,cfg.w*.1))+'Z'},rail);
+   stallRect=svgNode('rect',{x:cfg.x,y:cfg.y,width:cfg.w,height:cfg.h},fabric);
+   function put(href,x,y,w,h,clip){const n=svgNode('image',{x,y,width:w,height:h,preserveAspectRatio:'none'},svg);n.setAttributeNS(xl,'xlink:href',href);if(clip)n.setAttribute('clip-path','url(#'+clip+')');}
+   put(base,0,0,1280,720);put(cloth,cfg.x,cfg.y,cfg.w,cfg.h,'washroom-stall-fabric-v1');put(cloth,cfg.x,cfg.y,cfg.w,cfg.h,'washroom-stall-rail-v1');
+   art.after(svg);stallLayer=svg;return true;
+  }).catch(()=>false);return stallLoad;
+ }
+ function resetStall(){stallEpoch++;curtainAudio?.stopStallCurtain();if(stallResolve){stallResolve(false);stallResolve=null;}if(stallAnimation!==null){root.cancelAnimationFrame(stallAnimation);stallAnimation=null;}if(stallLayer)stallLayer.style.display='none';}
+ function slideStall(open){
+  if(!visible()||!stallLayer||!stallRect)return Promise.resolve(false);
+  const cfg=stalls[selectedStall],own=stallEpoch,from=Number(stallRect.getAttribute('x')),to=open?cfg.x+cfg.w*.8:cfg.x,duration=reduced()?0:(open?1000:1100);
+  stallLayer.style.display='block';
+  if(duration&&stallSoundEnabled&&Math.abs(to-from)>1)void curtainAudio?.playStallCurtain(open);
+  return new Promise(resolve=>{stallResolve=resolve;const begin=root.performance.now();function frame(now){
+   if(own!==stallEpoch||!visible()){curtainAudio?.stopStallCurtain();stallAnimation=null;stallResolve=null;resolve(false);return;}
+   const t=duration?Math.min(1,(now-begin)/duration):1,e=t*t*(3-2*t),x=from+(to-from)*e;
+   stallRect.setAttribute('x',String(x));stallRect.setAttribute('width',String(cfg.x+cfg.w-x));
+   if(t<1){stallAnimation=root.requestAnimationFrame(frame);}else{stallAnimation=null;stallResolve=null;resolve(true);}
+  }frame(begin);});
+ }
+ async function stallStep(open){
+  const own=stallEpoch;if(!visible()||!await prepareStall()||own!==stallEpoch||!visible())return false;
+  if(stallLayer.style.display==='none'){const cfg=stalls[selectedStall];stallRect.setAttribute('x',String(cfg.x));stallRect.setAttribute('width',String(cfg.w));}
+  return slideStall(open);
+ }
+ art.addEventListener('load',()=>{resetStall();if(visible())void prepareStall();});
+ // Towel visibility is derived from saved daily stock, not random time slots.
+ let stockTowel=true,npcBenchTowel=null;
+ function towelPresent(){return npcBenchTowel===null?stockTowel&&!bathSupplies:npcBenchTowel;}
+
+ let towelArt=null,towelUrl=null,towelSource='',towelLoad=null,wantsTowel=true;const entryInside=doc.querySelector('#entryRoom .entry-inside'),entryInsideBase=entryInside?.getAttribute('src');
+ function syncEntryTowel(){if(!entryInside||!entryInsideBase)return;const src=!wantsTowel&&towelArt?.complete&&towelArt.naturalWidth?towelUrl:entryInsideBase;if(entryInside.getAttribute('src')!==src)entryInside.src=src;}
+ function clearTowelArt(){if(entryInside&&entryInsideBase)entryInside.src=entryInsideBase;if(towelUrl)URL.revokeObjectURL(towelUrl);towelUrl=null;towelArt?.remove();towelArt=null;towelLoad=null;towelSource='';}
+ function syncTowel(){
+  wantsTowel=towelPresent();
+  syncEntryTowel();if(!['rental-washroom','rental-washroom-entry'].includes(scene.dataset.scene)||!art.src.includes('art-trial-v1.svg')){if(towelArt)towelArt.hidden=true;return;}
+  if(towelSource!==art.src){clearTowelArt();towelSource=art.src;}
+  if(towelArt){towelArt.hidden=!visible()||wantsTowel||!towelArt.complete||!towelArt.naturalWidth;syncEntryTowel();return;}
+  if(towelLoad)return;
+  const src=towelSource;
+  towelLoad=root.fetch(src,{credentials:'same-origin'}).then(async r=>{
+   if(!r.ok)throw Error('Bench artwork unavailable');const parsed=new DOMParser().parseFromString(await r.text(),'image/svg+xml');
+   const yes=parsed.getElementById('bench-with-towel'),no=parsed.getElementById('bench-no-towel');if(!yes||!no)throw Error('Bench variants unavailable');
+   yes.setAttribute('display','none');no.removeAttribute('display');
+   if(towelSource!==src||art.src!==src)return;
+   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(parsed)],{type:'image/svg+xml'}));
+   const img=doc.createElement('img');img.alt='';img.setAttribute('aria-hidden','true');img.hidden=true;Object.assign(img.style,{position:'absolute',inset:'0',width:'100%',height:'100%',objectFit:'fill',pointerEvents:'none',zIndex:'1'});
+   img.addEventListener('load',()=>{if(towelArt===img){img.hidden=wantsTowel||!visible();syncEntryTowel();}},{once:true});
+   img.addEventListener('error',()=>{if(towelArt===img)clearTowelArt();},{once:true});
+   towelArt=img;towelUrl=url;art.after(img);img.src=url;
+  }).catch(()=>{if(towelSource===src)towelLoad=null;});
+ }
+ function towelThumbnail(){return towelArt&&!towelArt.hidden&&towelArt.complete&&towelArt.naturalWidth?towelArt:null;}
+ // Temporary visual checkout of one towel and soap; no inventory or save mutations.
+ let suppliesArt=null,suppliesUrl=null,suppliesSource='',suppliesLoad=null,bathSupplies=false,stockBottle=true,stockSoap=true,suppliesTemplate=null,suppliesKey='';
+ function clearSuppliesArt(){if(suppliesUrl)URL.revokeObjectURL(suppliesUrl);suppliesArt?.remove();suppliesArt=null;suppliesUrl=null;suppliesSource='';suppliesLoad=null;suppliesTemplate=null;suppliesKey='';}
+ function paintSupplies(){
+  if(!suppliesTemplate||!visible()) {if(suppliesArt)suppliesArt.hidden=true;return;}
+  const hidden=[...(!stockTowel||bathSupplies?['player-towel']:[]),...(!stockBottle||bathSupplies?['player-bottle']:[]),...(!stockSoap||bathSupplies?['player-soap']:[])];
+  const key=hidden.join(',');
+  if(!key){if(suppliesArt)suppliesArt.hidden=true;suppliesKey='';return;}
+  if(suppliesKey===key&&suppliesArt){suppliesArt.hidden=!suppliesArt.complete||!suppliesArt.naturalWidth;return;}
+  const overlay=doc.createElementNS(ns,'svg');overlay.setAttribute('xmlns',ns);overlay.setAttribute('xmlns:xlink',xl);overlay.setAttribute('viewBox','0 0 1280 720');overlay.setAttribute('width','1280');overlay.setAttribute('height','720');
+  const copy=doc.importNode(suppliesTemplate,true);for(const id of hidden)copy.querySelector('[data-cabinet-item="'+id+'"]')?.setAttribute('display','none');overlay.append(copy);
+  const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(overlay)],{type:'image/svg+xml'}));
+  const img=doc.createElement('img');img.alt='';img.setAttribute('aria-hidden','true');img.hidden=true;Object.assign(img.style,{position:'absolute',inset:'0',width:'100%',height:'100%',objectFit:'fill',pointerEvents:'none',zIndex:'2'});
+  const oldArt=suppliesArt,oldUrl=suppliesUrl;suppliesArt=img;suppliesUrl=url;suppliesKey=key;art.after(img);
+  img.addEventListener('load',()=>{if(suppliesArt===img){img.hidden=!visible()||!suppliesKey;}oldArt?.remove();if(oldUrl)URL.revokeObjectURL(oldUrl);},{once:true});
+  img.addEventListener('error',()=>{if(suppliesArt===img){img.remove();URL.revokeObjectURL(url);suppliesArt=null;suppliesUrl=null;suppliesKey='';}oldArt?.remove();if(oldUrl)URL.revokeObjectURL(oldUrl);},{once:true});
+  img.src=url;
+ }
+ function prepareSupplies(){
+  if(!visible()||!art.src.includes('art-trial-v1.svg'))return Promise.resolve(false);
+  if(suppliesSource!==art.src){clearSuppliesArt();suppliesSource=art.src;}
+  if(suppliesLoad)return suppliesLoad;
+  const src=suppliesSource;
+  suppliesLoad=root.fetch(src,{credentials:'same-origin'}).then(async r=>{
+   if(!r.ok)throw Error('Cabinet artwork unavailable');
+   const parsed=new DOMParser().parseFromString(await r.text(),'image/svg+xml'),node=parsed.getElementById('cabinet');
+   if(!node||!node.querySelector('[data-cabinet-item="player-towel"]')||suppliesSource!==src||art.src!==src)return false;
+   suppliesTemplate=node;paintSupplies();return true;
+  }).catch(()=>{if(suppliesSource===src)suppliesLoad=null;return false;});
+  return suppliesLoad;
+ }
+ function setBathSupplies(value){bathSupplies=!!value;paintSupplies();syncTowel();if(bathSupplies)void prepareSupplies();}
+ function suppliesThumbnail(){return suppliesArt&&!suppliesArt.hidden&&suppliesArt.complete&&suppliesArt.naturalWidth?suppliesArt:null;}
+ function thumbnailLayers(){return [towelThumbnail(),suppliesThumbnail(),floorCanvas,canvas,roomDarkness].filter(n=>n&&!n.hidden);}
+ function sync(sceneId,sound,minute=0,stock=null,npcOccupants=0,benchTowel=null){npcBenchTowel=typeof benchTowel==='boolean'?benchTowel:null;syncLighting(sceneId,npcOccupants);stockTowel=stock?stock.towel>0:true;stockBottle=stock?stock.bottle>0:true;stockSoap=stock?stock.soap>0:true;syncTowel();stallSoundEnabled=!!sound;if(!stallSoundEnabled)curtainAudio?.stopStallCurtain();if(sceneId!=='rental-washroom'||doc.hidden){setBathSupplies(false);stop(true);resetStall();return;}audio?.setEnabled(!!sound);void prepareStall();void prepareSupplies();paintSupplies();}
+ doc.addEventListener('visibilitychange',()=>{if(doc.hidden){setBathSupplies(false);stop(true);resetStall();}});root.addEventListener('pagehide',()=>{syncLighting(null);setSharedLighting(false,true,null);stop(true);resetStall();clearTowelArt();clearSuppliesArt();});art.addEventListener('error',()=>{stop(true);resetStall();});
+ root.DungeonWashroomEffectsV1=Object.freeze({start,stop,beginWashUp,washUpStep,prepareBath,startBath,endBath,runoffStatus:()=>({stall:selectedStall+1,hidden:floorCanvas.hidden,...floorRunoff?.snapshot()}),sync,setSharedLighting,lightingState:()=>({playerInside,npcCount,lit:sharedLit}),stallStep,resetStall,towelThumbnail,towelPresent,setBathSupplies,suppliesThumbnail,thumbnailLayers});
+})(window);
