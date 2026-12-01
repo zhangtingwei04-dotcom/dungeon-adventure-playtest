@@ -1,0 +1,87 @@
+/* Deterministic world-time life traces; no inventory, save or clock mutations. */
+(function(root){'use strict';
+ const hash=(seed,id,n,salt=0)=>{let h=2166136261;for(const ch of String(seed??0)+'|'+id+'|'+n+'|'+salt){h=Math.imul(h^ch.charCodeAt(0),16777619);}h^=h>>>16;h=Math.imul(h,0x7feb352d);h^=h>>>15;return (h>>>0)/4294967296;};
+ function sample(profile,seed,minute){
+  const t=Math.max(0,Math.floor(Number(minute)||0)),span=profile.interval||20,slot=Math.floor(t/span),visits=[];
+  for(let i=Math.max(0,slot-4);i<=slot;i++){
+   const start=i*span,phase=profile.period(start%1440);
+   if(hash(seed,profile.id,i)>phase.chance)continue;
+   const from=start+Math.floor(hash(seed,profile.id,i,1)*4),until=Math.min(start+span,from+phase.min+Math.floor(hash(seed,profile.id,i,2)*(phase.max-phase.min+1)));
+   if(t>=from)visits.push({from,until,kind:phase.kind,style:Math.floor(hash(seed,profile.id,i,3)*3)});
+  }
+  const active=visits.find(v=>t<v.until)||null,last=visits.filter(v=>t>=v.until).at(-1)||null;
+  const age=last?t-last.until:Infinity,wet=Math.max(active?.kind==='bath'?.65:active?.kind==='wash'?.30:0,last?Math.max(0,1-age/(last.kind==='bath'?35:18))*(last.kind==='bath'?.75:.4):0);
+  return {active,last,wet,age,slot};
+ }
+ const washroom=Object.freeze({id:'rental-washroom-life',interval:20,period(minute){
+  if(minute>=300&&minute<1020)return {kind:'wash',chance:.23,min:4,max:8};
+  if(minute>=1020&&minute<1380)return {kind:'bath',chance:.78,min:11,max:18};
+  return {kind:'bath',chance:.22,min:7,max:14};
+ }});
+ // Existing visit timing is retained. Only the visual identity of simulated visits is derived from the seed.
+ function washroomState(seed,minute,actual={},preview='natural'){
+  const presets={empty:[0,0,'initial','away',0],wash:[1,0,'entry','away',.30],bath:[0,1,'bath','away',.65],departed:[0,0,'washed','away',.75],dry:[0,0,'washed','away',0],femaleEntry:[1,0,'initial','entry',0],femaleBath:[0,1,'initial','bath',.65],forgotten:[0,0,'initial','forgotten',0],chestAway:[0,0,'initial','away',0],laundryFull:[0,0,'initial','away',0],laundryAway:[0,0,'initial','away',0],playerBag:[0,0,'initial','away',0]};
+  function finish(entry,bath,male,female,wet,simulated,style=0){
+   const manual=Object.hasOwn(presets,preview),chest=manual?preview!=='chestAway':actual.femaleChest!==false,laundry=manual?(preview==='laundryFull'?'full':preview==='laundryAway'?'away':'empty'):['empty','full','away'].includes(actual.laundry)?actual.laundry:'empty';
+   const luggage=manual?preview==='playerBag':actual.luggage===true;
+   const props=root.DungeonWashroomNpcPropsV1.resolve(male,female,luggage,chest);
+   return {entry,bath,wet,style,simulated,preview,props,laundry};
+  }
+  if(Object.hasOwn(presets,preview)){const [entry,bath,male,female,wet]=presets[preview];return finish(entry,bath,male,female,wet,true);}
+  const trace=sample(washroom,seed,minute),active=trace.active,elapsed=active?minute-active.from:0;
+  const real=Number.isSafeInteger(actual.entry)||Number.isSafeInteger(actual.bath),count=n=>Number.isSafeInteger(n)&&n>0?n:0;
+  const entry=real?count(actual.entry):active&&(active.kind==='wash'||elapsed<2||minute>=active.until-2)?1:0;
+  const bath=real?count(actual.bath):active&&active.kind==='bath'&&elapsed>=2&&minute<active.until-2?1:0;
+  const isMale=v=>!!v&&hash(seed,'washroom-resident',Math.floor(v.from/20))<.5;
+  let male='initial',female='away';
+  if(!real&&active){if(isMale(active))male=bath?'bath':active.kind==='bath'&&elapsed>=2?'return':'entry';else female=bath?'bath':'entry';}
+  if(male==='initial'&&!real&&isMale(trace.last))male='washed';
+  if(['initial','entry','bath','return','washed'].includes(actual.male))male=actual.male;
+  if(['away','entry','bath','forgotten'].includes(actual.female))female=actual.female;
+  return finish(entry,bath,male,female,real?(bath?.65:entry?.30:0):trace.wet,!real,active?.style??0);
+ }
+ function mountEntry(entry){
+  if(!entry)return null;
+  const doc=entry.ownerDocument,layer=doc.createElement('div');layer.className='entry-traces';layer.setAttribute('aria-hidden','true');
+  const water=doc.createElement('canvas');water.width=1280;water.height=720;water.className='trace-water';layer.append(water);entry.insertBefore(layer,entry.querySelector('.entry-opening'));
+  const fixed=entry.querySelector('[data-entry-prop="original-decor"]'),door=entry.querySelector('.entry-opening'),nodes={},urls=[];
+  const make=(name,src)=>{const img=doc.createElement('img');img.className='entry-prop entry-npc-prop';img.alt='';img.setAttribute('aria-hidden','true');img.hidden=true;img.dataset.entryProp=name;entry.insertBefore(img,door);nodes[name]=img;if(src)img.src=src;return img;};
+  make('femaleChest','assets/interiors/washroom/entry-chest-game-v1.svg?v=1');
+  make('basketFull');make('basketEmpty','assets/interiors/washroom/entry-laundry-empty-game-v1.svg?v=1');
+  for(const id of ['hangingTowel','femalePouch','sinkTowel','luggage'])make(id);
+  let previous='',latest=null,ready=false;
+  const show=()=>{if(!ready||!latest)return;for(const name of ['femaleChest','hangingTowel','femalePouch','sinkTowel','luggage'])nodes[name].hidden=!latest.props[name];nodes.basketFull.hidden=latest.laundry!=='full';nodes.basketEmpty.hidden=latest.laundry!=='empty';};
+  const ns='http://www.w3.org/2000/svg';
+  function crop(source,ids,part){
+   const d=source.cloneNode(true),g=d.querySelector('#props g');if(!g)throw Error('Missing prop mask');
+   for(const p of [...g.querySelectorAll('polygon')])if(!ids.includes(p.id))p.remove();
+   if(part==='basket')g.querySelector('#basket-chest').setAttribute('points','137,727 153,716 178,708 200,699 223,695 245,699 261,709 267,732 267,779 257,793 222,819 191,842 148,848 137,832');
+   if(part==='bag'){g.replaceChildren();const p=d.createElementNS(ns,'polygon');p.setAttribute('points','171,575 181,547 197,526 197,515 205,503 221,496 240,489 244,484 255,480 272,484 285,488 302,485 313,488 320,498 320,512 329,526 337,548 343,576 335,595 315,608 284,615 245,618 209,616 185,609 173,596');g.append(p);}
+   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(d)],{type:'image/svg+xml'}));urls.push(url);return url;
+  }
+  const load=(img,src)=>new Promise((resolve,reject)=>{img.addEventListener('load',resolve,{once:true});img.addEventListener('error',reject,{once:true});img.src=src;});
+  root.fetch('assets/interiors/washroom/entry-original-cropped-decor-v2.svg').then(async r=>{
+   if(!r.ok)throw Error('Missing original artwork');const source=new DOMParser().parseFromString(await r.text(),'image/svg+xml');if(source.querySelector('parsererror'))throw Error('Invalid SVG');
+   const jobs=[['basketFull',['basket-chest'],'basket'],['hangingTowel',['hanging-towel']],['femalePouch',['hanging-pouch']],['sinkTowel',['hand-towel']],['luggage',[],'bag']];
+   const fixedUrl=crop(source,['upper-left','upper-right-plant','jars','towels','vase','bottle-soap']);
+   await Promise.all([...jobs.map(([key,ids,part])=>load(nodes[key],crop(source,ids,part))),...['femaleChest','basketEmpty'].map(key=>{const img=nodes[key];return img.complete&&img.naturalWidth?Promise.resolve():load(img,img.src);})]);
+   if(fixed)await load(fixed,fixedUrl);ready=true;show();
+  }).catch(e=>console.warn('Washroom prop layers unavailable; original art retained',e));
+  root.addEventListener('pagehide',e=>{if(!e.persisted)urls.forEach(URL.revokeObjectURL);});
+  function paint(state){
+   if(!state)return;latest=state;show();const key=JSON.stringify(state);if(key===previous)return;previous=key;
+   const g=water.getContext('2d');g.clearRect(0,0,1280,720);if(state.wet<=.01){water.hidden=true;return;}water.hidden=false;
+   const wet=state.wet;g.save();g.globalAlpha=wet*.38;
+   for(const [x,y,rx,ry,a] of [[958,558,13,4,.4],[935,563,9,3,.6],[914,568,15,4,.5],[969,576,8,3,.3],[887,554,5,2,.6]]){
+    g.fillStyle='rgba(45,36,29,'+a+')';g.beginPath();g.ellipse(x,y,rx,ry,-.10,0,Math.PI*2);g.fill();g.strokeStyle='rgba(215,210,184,.25)';g.lineWidth=.8;g.stroke();
+   }
+   for(const [x,y,angle] of [[909,551,-.6],[884,565,-.8],[855,548,-.8],[827,562,-.7]]){
+    g.save();g.translate(x,y);g.rotate(angle);g.scale(1,.56);g.fillStyle='rgba(50,39,30,.70)';g.beginPath();g.ellipse(0,0,4.5,10,0,0,Math.PI*2);g.ellipse(0,9,3.2,5,0,0,Math.PI*2);g.fill();g.restore();
+   }
+   g.restore();
+  }
+
+  return Object.freeze({paint,layers:()=>[water]});
+ }
+ root.DungeonLifeTracesV1=Object.freeze({sample,washroom,washroomState,mountEntry});
+})(window);
