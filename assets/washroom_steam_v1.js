@@ -43,18 +43,20 @@
   // Three glass surfaces in the actual washbasin source image, excluding the wood frames.
   const mapGlass=([x,y])=>{const u=x*261.6333333333333/334;return [u>65?65+(u-65)*1.061027292761485:u,100+y*609.1666666666666/731];};
   const glass=[[[97,153],[144,166],[144,315],[97,318]],[[184,182],[216,193],[216,314],[184,315]],[[242,201],[263,209],[263,312],[242,312]]].map(poly=>poly.map(mapGlass));
-  const mirrorCtx=canvas.getContext('2d');let wipedAt=null,mirrorLevel=0,mirrorGoal=0,mirrorTimer=null,mirrorTickAt=0;
+  const mirrorCtx=canvas.getContext('2d');let wipedAt=[null,null,null],mirrorLevels=[0,0,0],mirrorGoals=[0,0,0],mirrorTimer=null,mirrorTickAt=0,wipe=null;
   // A clear mirror takes about six seconds of visible shower presentation to fog fully.
   const moveMirror=(level,goal,seconds)=>level<goal?Math.min(goal,level+Math.max(0,seconds)*.84/6):Math.max(goal,level-Math.max(0,seconds)*.84/9);
   const mirrorTarget=(mist,minute,wiped)=>clamp(mist*.95,0,.84)*(wiped===null||minute===null?1:clamp((minute-wiped)/8));
   function paintMirror(){
-   canvas.hidden=!viewing()||legacy()||mirrorLevel<.015;
+   canvas.hidden=!viewing()||legacy()||!mirrorLevels.some(v=>v>=.015);
    if(!mirrorCtx)return;
    const g=mirrorCtx;g.clearRect(0,0,canvas.width,canvas.height);if(canvas.hidden)return;
    g.save();g.scale(canvas.width/1280,canvas.height/720);
    try{glass.forEach((poly,i)=>{
+    const mirrorLevel=mirrorLevels[i];if(mirrorLevel<.015)return;
     const xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y;
     g.save();g.beginPath();poly.forEach(([px,py],j)=>j?g.lineTo(px,py):g.moveTo(px,py));g.closePath();g.clip();
+    if(wipe?.index===i){const edge=x+w*wipe.progress;g.beginPath();g.rect(edge,y,w*(1-wipe.progress),h);g.clip();}
     const fog=g.createLinearGradient(x,y,x+w,y+h);
     fog.addColorStop(0,'rgba(229,236,226,'+(.83*mirrorLevel)+')');fog.addColorStop(.55,'rgba(210,221,215,'+(.60*mirrorLevel)+')');fog.addColorStop(1,'rgba(230,236,228,'+(.38*mirrorLevel)+')');
     g.fillStyle=fog;g.fillRect(x,y,w,h);
@@ -72,35 +74,46 @@
    });}finally{g.restore();}
   }
   function stopMirrorTimer(){if(mirrorTimer!==null){root.clearInterval(mirrorTimer);mirrorTimer=null;}}
+  function finishWipe(ok=true){
+   if(!wipe)return;
+   const {index,resolve}=wipe;wipe=null;
+   if(ok){wipedAt[index]=lastMinute;mirrorLevels[index]=0;mirrorGoals[index]=0;}
+   resolve(ok);
+  }
+  const mirrorMoving=()=>!!wipe||mirrorLevels.some((v,i)=>Math.abs(v-mirrorGoals[i])>=.001);
   function syncMirror(){
-   mirrorGoal=mirrorTarget(roomMist,lastMinute,wipedAt);
-   if(!viewing()||legacy()){stopMirrorTimer();paintMirror();return;}
-   if(reduced()){mirrorLevel=mirrorGoal;stopMirrorTimer();paintMirror();return;}
+   mirrorGoals=wipedAt.map(t=>mirrorTarget(roomMist,lastMinute,t));
+   if(!viewing()||legacy()){finishWipe();stopMirrorTimer();paintMirror();return;}
+   if(reduced()){finishWipe();mirrorLevels=[...mirrorGoals];stopMirrorTimer();paintMirror();return;}
    paintMirror();
-   if(Math.abs(mirrorLevel-mirrorGoal)<.001){stopMirrorTimer();return;}
+   if(!mirrorMoving()){stopMirrorTimer();return;}
    if(mirrorTimer!==null)return;
    mirrorTickAt=root.performance.now();
    mirrorTimer=root.setInterval(()=>{
-    if(!viewing()||doc.hidden){stopMirrorTimer();return;}
+    if(!viewing()||doc.hidden){finishWipe();stopMirrorTimer();return;}
     const now=root.performance.now(),dt=Math.min(.25,(now-mirrorTickAt)/1000);mirrorTickAt=now;
-    mirrorLevel=moveMirror(mirrorLevel,mirrorGoal,dt);paintMirror();
-    if(Math.abs(mirrorLevel-mirrorGoal)<.001)stopMirrorTimer();
-   },100);
+    mirrorLevels=mirrorLevels.map((v,i)=>wipe?.index===i?v:moveMirror(v,mirrorGoals[i],dt));
+    if(wipe){wipe.progress=clamp(wipe.progress+dt/.9);if(wipe.progress>=1)finishWipe();}
+    paintMirror();if(!mirrorMoving())stopMirrorTimer();
+   },50);
   }
-  function wipeMirror(){if(!inside||!visible()||legacy()||mirrorLevel<.015)return false;wipedAt=lastMinute;mirrorLevel=0;syncMirror();return true;}
+  function wipeMirror(index){
+   if(!inside||!visible()||legacy()||wipe||!Number.isInteger(index)||index<0||index>=glass.length||mirrorLevels[index]<.015)return Promise.resolve(false);
+   if(reduced()){wipedAt[index]=lastMinute;mirrorLevels[index]=0;syncMirror();return Promise.resolve(true);}
+   return new Promise(resolve=>{wipe={index,progress:0,resolve};syncMirror();});
+  }
   let settings={player:-1,npc:0,residual:0,style:0,temperature:18},wanted=[0,0,0],shown=false,roomMist=0,lastMinute=null,inside=false;
   const portalView=()=>!!portal&&settings.sceneId==='rental-washroom-entry'&&!doc.hidden;
   const viewing=()=>inside&&visible()||portalView();
-  function suspend(){stopMirrorTimer();shown=false;layer.style.display='none';for(const g of groups){g.style.transition='none';g.style.opacity='0';}canvas.hidden=true;ambient.style.transition='none';ambient.style.opacity='0';wanted=[0,0,0];}
+  function suspend(){finishWipe();stopMirrorTimer();shown=false;layer.style.display='none';for(const g of groups){g.style.transition='none';g.style.opacity='0';}canvas.hidden=true;ambient.style.transition='none';ambient.style.opacity='0';wanted=[0,0,0];}
   function update(next){
    settings={...settings,...next};
    const inRoom=settings.sceneId===undefined?visible():settings.sceneId==='rental-washroom';
    if(Number.isFinite(next.minute)){
     const minute=next.minute;
     if(lastMinute!==null){
-     if(minute<lastMinute){roomMist=0;settings.player=-1;wipedAt=null;mirrorLevel=0;mirrorGoal=0;}
-     else if(!viewing()&&minute>lastMinute)mirrorLevel=moveMirror(mirrorLevel,mirrorGoal,(minute-lastMinute)*.75);
-     else if(!inside)roomMist=Math.max(0,roomMist-(minute-lastMinute)*.91/30);
+     if(minute<lastMinute){finishWipe(false);roomMist=0;settings.player=-1;wipedAt.fill(null);mirrorLevels.fill(0);mirrorGoals.fill(0);}
+     else {if(!viewing()&&minute>lastMinute)mirrorLevels=mirrorLevels.map((v,i)=>moveMirror(v,mirrorGoals[i],(minute-lastMinute)*.75));if(!inside)roomMist=Math.max(0,roomMist-(minute-lastMinute)*.91/30);}
     }
     lastMinute=minute;
    }
@@ -109,10 +122,10 @@
    const values=targets(settings),total=values.reduce((a,b)=>a+b,0);
    // NPC activity may sustain vapor even when the player is absent.
    roomMist=Math.max(roomMist,clamp(total*.66,0,.91));
-   if(roomMist<.015)wipedAt=null;
+   if(roomMist<.015)wipedAt.fill(null);
    const parent=portalView()?portal:mainParent,relocated=layer.parentElement!==parent;
    if(relocated){parent.append(layer);shown=false;}
-   if(!viewing()){mirrorGoal=mirrorTarget(roomMist,lastMinute,wipedAt);mirrorLevel=Math.min(mirrorLevel,mirrorGoal);suspend();return;}
+   if(!viewing()){mirrorGoals=wipedAt.map(t=>mirrorTarget(roomMist,lastMinute,t));mirrorLevels=mirrorLevels.map((v,i)=>Math.min(v,mirrorGoals[i]));suspend();return;}
    const entering=!shown;
    if(entering){shown=true;layer.style.display='block';void layer.offsetWidth;}
    for(let i=0;i<3;i++){const g=groups[i],rising=values[i]>wanted[i];g.style.transition=reduced()?'none':'opacity '+(rising?'1.1s':'8s')+' ease-out';g.style.opacity=String(clamp(values[i]*.75,0,.91));}
@@ -122,7 +135,7 @@
    syncMirror();wanted=values;
   }
   function player(index){update({player:index});}
-  return Object.freeze({update,player,suspend,wipeMirror,mirrorStatus:()=>({level:mirrorLevel,target:mirrorGoal,wipedAt,available:inside&&!legacy()&&mirrorLevel>=.015}),status:()=>({levels:groups.map(g=>Number(g.style.opacity)),target:[...wanted],hidden:!shown,roomMist,renderer:'dom-overlay-v8-gradual-mirror',inside,view:portalView()?'doorway':inside?'room':'away',npc:settings.npc,lastMinute,zIndex:layer.style.zIndex})});
+  return Object.freeze({update,player,suspend,wipeMirror,mirrorStatus:()=>({level:Math.max(...mirrorLevels),target:Math.max(...mirrorGoals),levels:[...mirrorLevels],targets:[...mirrorGoals],wipedAt:[...wipedAt],wiping:wipe?.index??null,panels:mirrorLevels.map((level,index)=>({index,level,available:inside&&!legacy()&&!wipe&&level>=.015})),available:inside&&!legacy()&&!wipe&&mirrorLevels.some(v=>v>=.015)}),status:()=>({levels:groups.map(g=>Number(g.style.opacity)),target:[...wanted],hidden:!shown,roomMist,renderer:'dom-overlay-v9-independent-mirrors',inside,view:portalView()?'doorway':inside?'room':'away',npc:settings.npc,lastMinute,zIndex:layer.style.zIndex})});
  }
  root.DungeonWashroomSteamV1=Object.freeze({create,targets,advance,temperatureFactor});
 })(window);
