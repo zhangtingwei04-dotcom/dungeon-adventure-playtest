@@ -303,7 +303,7 @@ html[data-renderer=scene] .furniture{outline:none!important}
 #entryRoom .entry-traces{position:absolute;inset:0;pointer-events:none;filter:brightness(.29) saturate(.72);transition:filter .62s ease-out}
 #entryRoom[data-entry-lit="true"] .entry-traces{filter:none}
 #entryRoom[data-entry-instant="true"] .entry-traces{transition:none}
-#entryRoom .entry-traces [hidden]{display:none!important}
+#entryRoom .entry-traces [hidden],#entryRoom .entry-npc-prop[hidden]{display:none!important}
 #entryRoom .trace-water{position:absolute;inset:0;width:100%;height:100%}
 #entryRoom .trace-bag{position:absolute;left:12.2%;top:58.8%;width:9%;height:auto;filter:drop-shadow(1px 2px 2px #35211299)}
 #entryRoom .trace-towel{position:absolute;left:5.8%;top:71.7%;width:5%;height:auto;filter:drop-shadow(1px 2px 1px #35211277)}
@@ -340,7 +340,7 @@ html[data-renderer=scene] .furniture{outline:none!important}
 <script src="assets/movement_audio_v1.js?v=1"></script>
 <script src="assets/room_furniture_audio_preview_v1.js?v=6-stall-curtain"></script>
 <script src="assets/door_motion_v1.js?v=1"></script>
-<script src="assets/water_flow_v1.js?v=9-restore-v227"></script><script src="assets/water_audio_v1.js?v=5-quiet-oral-care"></script><script src="assets/washroom_effects_v1.js?v=21-shared-light"></script><script src="assets/life_traces_v1.js?v=2-preview"></script><script src="assets/city_opening_view_v1.js?v=182-trace-preview"></script>
+<script src="assets/water_flow_v1.js?v=9-restore-v227"></script><script src="assets/water_audio_v1.js?v=5-quiet-oral-care"></script><script src="assets/washroom_effects_v2.js?v=1-npc-props"></script><script src="assets/washroom_npc_props_v1.js?v=2"></script><script src="assets/life_traces_v2.js?v=1-approved-props"></script><script src="assets/city_opening_view_v2.js?v=1-approved-props"></script>
 <script>
 (function(){
  const panel=document.getElementById('layoutEditor'), quick=document.getElementById('layoutQuick');
