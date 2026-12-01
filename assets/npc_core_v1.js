@@ -97,9 +97,9 @@
    const candidates=[{id:'entry-basin',location:'rental-washroom-entry',distance:0},{id:'washbasin',location:'rental-washroom',distance:1}];
    const free=(facility,t)=>!claims.some(v=>v.id===facility.id&&v.from<t&&t<v.until)&&!(facility.id==='entry-basin'&&root.DungeonLifeTracesV1?.ambientBasinAt(seed,t,claims));
    for(let t=r.from;t<=r.until-8;t++){
-    const selected=candidates.find(f=>free(f,t)&&t+f.distance<=r.until-8);
+    const selected=candidates.find(f=>free(f,t));
     if(!selected)continue;
-    const start=t+selected.distance;
+    const start=t; // Adjacent public room route takes zero game minutes.
     if(now<start)return {...r,location:'rental-corridor',activity:'idle',canTalk:false};
     return {...r,location:selected.location,facility:selected.id,from:start};
    }
