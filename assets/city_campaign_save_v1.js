@@ -26,12 +26,15 @@
   if(extra!==undefined){
    if(!map(extra))return false;
    for(const [id,b] of Object.entries(extra)){
-    if(!core?.isBagId(id)||id==='travel-bag'||!map(b)||typeof b.name!=='string'||!b.name.trim()||typeof b.label!=='string'||!b.label.trim()||!Number.isSafeInteger(b.capacity)||b.capacity<1||b.capacity>1000||!['bed','carried','sleep'].includes(b.location))return false;
+    if(!core?.isBagId(id)||id==='travel-bag'||!map(b)||typeof b.name!=='string'||!b.name.trim()||typeof b.label!=='string'||!b.label.trim()||!Number.isSafeInteger(b.capacity)||b.capacity<1||b.capacity>1000||!['bed','carried','sleep','entry-bench'].includes(b.location))return false;
    }
    if(core.bags(a).filter(b=>b.location==='bed').length>1)return false;
   }
   if(a.flags.sleepBagOverflowV1!==undefined&&typeof a.flags.sleepBagOverflowV1!=='boolean')return false;
   if(a.flags.sleepBagOverflowV1&&a.items.includes('旅行袋'))return false;
+  if(a.flags.entryBagPlacedV1!==undefined&&typeof a.flags.entryBagPlacedV1!=='boolean')return false;
+  if(a.flags.entryBagPlacedV1&&(a.items.includes('旅行袋')||a.flags.sleepBagOverflowV1))return false;
+  if(core?.bags(a).filter(b=>b.location==='entry-bench').length>1)return false;
   if(a.flags.sleepBagsV1!==undefined){
    const ids=a.flags.sleepBagsV1;if(!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.some(id=>!['bed','sleep'].includes(core?.bagById(a,id)?.location)))return false;
   }
