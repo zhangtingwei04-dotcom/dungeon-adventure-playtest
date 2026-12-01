@@ -23,7 +23,7 @@
   const presets={empty:[0,0,'initial','away',0],wash:[1,0,'entry','away',.30],bath:[0,1,'bath','away',.65],departed:[0,0,'washed','away',.75],dry:[0,0,'washed','away',0],femaleEntry:[1,0,'initial','entry',0],femaleBath:[0,1,'initial','bath',.65],forgotten:[0,0,'initial','forgotten',0],chestAway:[0,0,'initial','away',0],laundryFull:[0,0,'initial','away',0],laundryAway:[0,0,'initial','away',0],playerBag:[0,0,'initial','away',0]};
   function finish(entry,bath,male,female,wet,simulated,style=0){
    const manual=Object.hasOwn(presets,preview),chest=manual?preview!=='chestAway':actual.femaleChest!==false,laundry=manual?(preview==='laundryFull'?'full':preview==='laundryAway'?'away':'empty'):['empty','full','away'].includes(actual.laundry)?actual.laundry:'empty';
-   const luggage=manual?preview==='playerBag':actual.luggage===true;
+   const luggage=actual.luggage===true||(manual&&preview==='playerBag');
    const props=root.DungeonWashroomNpcPropsV1.resolve(male,female,luggage,chest);
    return {entry,bath,wet,style,simulated,preview,props,laundry};
   }
