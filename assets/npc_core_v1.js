@@ -89,13 +89,21 @@
  }
  function overlaps(a,from,until){return a.from<until&&a.until>from;}
  function routineAt(id,seed,now,claims=[]){
-  const r=baseRoutineAt(id,seed,now);if(!r||!validClaims(claims)||!claims.length)return r;
+  const r=baseRoutineAt(id,seed,now);if(!r)return r;
+  if(!validClaims(claims))claims=[];
   if(r.location==='rental-washroom-entry'&&r.activity==='wash'){
-   const conflict=claims.filter(v=>v.id==='entry-basin'&&v.from<r.from&&overlaps(v,r.from,r.until));
-   const start=Math.max(r.from,...conflict.map(v=>v.until));
-   // Wait in the corridor. If fewer than eight minutes remain, skip this visit.
-   if(now<start||r.until-start<8)return {...r,location:'rental-corridor',activity:'idle',canTalk:false};
-   if(start>r.from)return {...r,from:start};
+   // Closest legal public facility first; retain the selected facility for
+   // the whole visit. Travel to the inner basin does not require bath access.
+   const candidates=[{id:'entry-basin',location:'rental-washroom-entry',distance:0},{id:'washbasin',location:'rental-washroom',distance:1}];
+   const free=(facility,t)=>!claims.some(v=>v.id===facility.id&&v.from<t&&t<v.until)&&!(facility.id==='entry-basin'&&root.DungeonLifeTracesV1?.ambientBasinAt(seed,t,claims));
+   for(let t=r.from;t<=r.until-8;t++){
+    const selected=candidates.find(f=>free(f,t)&&t+f.distance<=r.until-8);
+    if(!selected)continue;
+    const start=t+selected.distance;
+    if(now<start)return {...r,location:'rental-corridor',activity:'idle',canTalk:false};
+    return {...r,location:selected.location,facility:selected.id,from:start};
+   }
+   return {...r,location:'rental-corridor',activity:'idle',canTalk:false};
   }
   if(r.location==='rental-washroom-entry'&&['prepare','return'].includes(r.activity)&&claims.some(v=>v.id==='entry-bench'&&v.from<r.from&&overlaps(v,r.from,r.until)&&now<v.until))return {...r,location:'rental-corridor',activity:'idle',canTalk:false};
   return r;
@@ -171,8 +179,8 @@
   return Array.from(definitions.keys(),id=>publicProfile(actor,id)).filter(v=>v&&(gender===null||v.gender===gender));
  }
  function atLocation(actor,location){return Array.from(definitions.keys()).map(id=>snapshot(actor,id)).filter(v=>v&&v.state.location===location);}
- root.DungeonNpcCoreV1=freeze({version:'1.5.0',claimsFor,validClaims,recordClaim,baseRoutineAt,encounterOptions,beginConversation,introduce,routineAt,register,definition,definitions:()=>Array.from(definitions.values()),genders,genderLabel,byGender,bathPolicies,canUseBath,encounter,learn,publicProfile,knownPeople,activities,moods,places,valid,ensure,snapshot,update,atLocation});
- root.DungeonEngineV1.register({id:'npc.core',version:'1.5.0',requires:['engine.time']});
+ root.DungeonNpcCoreV1=freeze({version:'1.6.0',claimsFor,validClaims,recordClaim,baseRoutineAt,encounterOptions,beginConversation,introduce,routineAt,register,definition,definitions:()=>Array.from(definitions.values()),genders,genderLabel,byGender,bathPolicies,canUseBath,encounter,learn,publicProfile,knownPeople,activities,moods,places,valid,ensure,snapshot,update,atLocation});
+ root.DungeonEngineV1.register({id:'npc.core',version:'1.6.0',requires:['engine.time']});
  root.DungeonEngineV1.register({id:'npc.schedule',version:'1.0.0',requires:['npc.core']});
  root.DungeonEngineV1.onTime('npc.schedule',actor=>{if(actor.npcV1!==undefined)ensure(actor);});
 })(window);
