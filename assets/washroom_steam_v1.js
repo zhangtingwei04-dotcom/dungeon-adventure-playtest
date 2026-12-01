@@ -141,7 +141,11 @@
    syncMirror();wanted=values;
   }
   function player(index){update({player:index});}
-  return Object.freeze({update,player,suspend,wipeMirror,mirrorStatus:()=>({level:Math.max(...mirrorLevels),target:Math.max(...mirrorGoals),levels:[...mirrorLevels],targets:[...mirrorGoals],wipedAt:[...wipedAt],wiping:wipe?.index??null,panels:mirrorLevels.map((level,index)=>({index,level,available:inside&&!legacy()&&!wipe&&level>=.015})),available:inside&&!legacy()&&!wipe&&mirrorLevels.some(v=>v>=.015)}),status:()=>({levels:groups.map(g=>Number(g.style.opacity)),target:[...wanted],hidden:!shown,roomMist,renderer:'dom-overlay-v10-fresh-shower-refog',inside,view:portalView()?'doorway':inside?'room':'away',npc:settings.npc,lastMinute,zIndex:layer.style.zIndex})});
+  function snapshot(){return lastMinute===null?null:{minute:lastMinute,inside,npc:clamp(Math.floor(Number(settings.npc)||0),0,3),roomMist,mirrorLevels:[...mirrorLevels],wipedAt:[...wipedAt]};}
+  function restore(record){
+   finishWipe(false);stopMirrorTimer();roomMist=record.roomMist;mirrorLevels=[...record.mirrorLevels];wipedAt=[...record.wipedAt];lastMinute=record.minute;inside=record.inside;settings={...settings,player:-1,npc:record.npc,residual:0};mirrorGoals=wipedAt.map(t=>mirrorTarget(roomMist,lastMinute,t));shown=false;wanted=[0,0,0];
+  }
+  return Object.freeze({update,player,suspend,wipeMirror,snapshot,restore,mirrorStatus:()=>({level:Math.max(...mirrorLevels),target:Math.max(...mirrorGoals),levels:[...mirrorLevels],targets:[...mirrorGoals],wipedAt:[...wipedAt],wiping:wipe?.index??null,panels:mirrorLevels.map((level,index)=>({index,level,available:inside&&!legacy()&&!wipe&&level>=.015})),available:inside&&!legacy()&&!wipe&&mirrorLevels.some(v=>v>=.015)}),status:()=>({levels:groups.map(g=>Number(g.style.opacity)),target:[...wanted],hidden:!shown,roomMist,renderer:'dom-overlay-v11-persistent-environment',inside,view:portalView()?'doorway':inside?'room':'away',npc:settings.npc,lastMinute,zIndex:layer.style.zIndex})});
  }
  root.DungeonWashroomSteamV1=Object.freeze({create,targets,advance,temperatureFactor});
 })(window);
