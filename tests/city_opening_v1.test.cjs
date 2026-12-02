@@ -174,8 +174,9 @@ journalDisk.setItem(journal.key,'broken');ck(!journal.list(journalDisk).ok&&!jou
 // Washroom uses the common location graph, clock and hygiene rules.
 const washActor=c.create();const initialClean=life.ensure(washActor).cleanliness;
 window.DungeonGameTimeV1.advance(washActor,120,{reason:'activity'});ck(life.snapshot(washActor).cleanliness===initialClean-2,'cleanliness decays slowly');
-act(washActor,'door','leave');ck(c.locationGraph.adjacent(washActor).some(r=>r.to==='rental-washroom'&&r.allowed),'washroom route available');
-act(washActor,'washroom','enter-washroom');ck(washActor.scene==='rental-washroom'&&save.valid(washActor),'washroom save valid');
+act(washActor,'door','leave');ck(c.locationGraph.adjacent(washActor).some(r=>r.to==='rental-washroom-entry'&&r.allowed),'washroom entry route available');
+act(washActor,'washroom','enter-washroom');ck(washActor.scene==='rental-washroom-entry'&&save.valid(washActor),'washroom entry valid');
+act(washActor,'entry-slide-door','enter-washroom');ck(washActor.scene==='rental-washroom'&&save.valid(washActor),'washroom save valid');
 life.ensure(washActor).cleanliness=50;const washStart=washActor.worldMinutes;act(washActor,'washbasin','wash-hands');ck(washActor.worldMinutes===washStart+3&&life.snapshot(washActor).cleanliness===60,'wash hands and clock');
 act(washActor,'washbasin','wash-face');ck(life.snapshot(washActor).cleanliness===80,'wash face');
 act(washActor,'wash-area','wash-body');ck(life.snapshot(washActor).cleanliness===100,'bath clamps cleanliness');
@@ -186,7 +187,8 @@ ck(choices(washActor,'washroom-mirror').includes('mirror'),'washroom mirror acti
 act(washActor,'washroom-mirror','mirror');
 ck(choices(washActor,'washroom-cabinet').length===0&&!c.act(washActor,'washroom-cabinet','open').ok,'public cabinet is not player storage');
 ck(!c.act(washActor,'washroom-mirror','wash-body').ok,'mirror cannot trigger bathing');
-act(washActor,'return','return');ck(washActor.scene==='rental-corridor'&&save.valid(washActor),'washroom exits to corridor');
+act(washActor,'return','return');ck(washActor.scene==='rental-washroom-entry'&&save.valid(washActor),'washroom exits to entry');
+act(washActor,'return','return');ck(washActor.scene==='rental-corridor'&&save.valid(washActor),'entry exits to corridor');
 ck(!c.act(washActor,'wash-area','wash-body').ok,'no remote washing');
 // Independent service contracts: no rental-room IDs are needed by the container or flow.
 const shared=window.DungeonContainerCoreV1.create({items:()=>[{id:'x'},{id:'y'}],home:(a,i)=>a.homes[i.id],carried:(a,i)=>a.pocket.includes(i.id),capacity:()=>2,accepts:()=>true});
