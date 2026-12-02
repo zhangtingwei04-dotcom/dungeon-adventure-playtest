@@ -5,9 +5,11 @@ const motion=read('assets/encounter_motion_v1.js'),live=read('assets/monsters/mo
 new Function('window',motion)(window);const E=window.DungeonEncounterMotionV1;
 let n=0;const ck=(v,msg)=>{assert(v,msg);n++};
 ck(E.restObjects(4).length===1,'one actor');
-ck(JSON.stringify(E.slots[0].rest)===JSON.stringify({x:54,y:65,w:12}),'same rest');
-ck(JSON.stringify(E.slots[0].via)===JSON.stringify([{x:57,y:72,w:13.5}]),'same route');
+ck(JSON.stringify(E.slots[0].rest)===JSON.stringify({x:72,y:72,w:12}),'rest relocated without scale change');
+ck(JSON.stringify(E.slots[0].via)===JSON.stringify([{x:70,y:76,w:13.5}]),'route from new rest');
 ck(JSON.stringify(E.slots[0].fight)===JSON.stringify({x:59,y:83,w:16}),'same battle point');
+ck(E.calibration.restPoint.scale===.43,'original rest size retained');
+ck(motion.includes("aspectRatio:'256 / 208'")&&motion.includes("marginBottom:'-13.28125%'"),'intrinsic canvas ratio and foot pivot');
 ck(E.calibration.positions.map(p=>[p.x,p.y,p.scale].join(',')).join(';')==='325,235,0.65;325,216,0.56;325,190,0.46','exact V1.21 positions');
 ck(Math.abs(E.destination(0,1).x*4.8-325)<1e-8&&Math.abs(E.destination(0,1).y*2.7-216)<1e-8&&Math.abs(E.destination(0,1).w*4.8-256*.56)<1e-8,'canvas scale and coordinate conversion');
 ck(!motion.includes('DungeonMossBeastArtV2')&&!game.includes("Number.isInteger(obj.trialIndex)?'./assets/monsters/moss_beast_v2_rest.png'"),'no old sprite');

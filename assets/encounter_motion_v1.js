@@ -1,6 +1,6 @@
-/* V1.24: V1.21 calibrated motion unchanged; shared ground-depth occlusion. No save writes. */
+/* V1.25: move resting anchor to the right clearing; retain V1.21 combat scale and motion. Match the preview canvas aspect ratio. No save writes. */
 (function(root){'use strict';
- const slots=Object.freeze([{rest:{x:54,y:65,w:12},via:[{x:57,y:72,w:13.5}],fight:{x:59,y:83,w:16},delay:0}]),p=slots[0];
+ const slots=Object.freeze([{rest:{x:72,y:72,w:12},via:[{x:70,y:76,w:13.5}],fight:{x:59,y:83,w:16},delay:0}]),p=slots[0];
  const calibration=Object.freeze({width:480,height:270,positions:Object.freeze([{x:325,y:235,scale:.65},{x:325,y:216,scale:.56},{x:325,y:190,scale:.46}].map(Object.freeze)),restPoint:Object.freeze({x:p.rest.x*4.8,y:p.rest.y*2.7,scale:.43}),viaPoints:Object.freeze(p.via.map(v=>Object.freeze({x:v.x*4.8,y:v.y*2.7,scale:.43*v.w/p.rest.w}))),restDirection:6,rise:850,alert:350});
  const fromPreview=v=>({x:v.x/4.8,y:v.y/2.7,w:256*v.scale/4.8,scale:v.scale});
  const rest=fromPreview(calibration.restPoint),via=calibration.viaPoints.map(fromPreview);
@@ -18,7 +18,7 @@
  function canvasFor(n){
   let c=n.querySelector('canvas[data-wreck-v3]');if(c)return c;
   c=document.createElement('canvas');c.width=256;c.height=208;c.dataset.wreckV3='true';c.className='forest-monster-art';c.setAttribute('aria-hidden','true');
-  Object.assign(c.style,{width:'100%',height:'auto',maxWidth:'none',marginBottom:'-13.28125%',animation:'none',imageRendering:'pixelated'});
+  Object.assign(c.style,{width:'100%',height:'auto',aspectRatio:'256 / 208',maxWidth:'none',flexShrink:'0',marginBottom:'-13.28125%',animation:'none',imageRendering:'pixelated'});
   const old=n.querySelector('img');if(old)old.replaceWith(c);else n.prepend(c);
   n.dataset.monsterArt='v3';n.dataset.naturalBreath='true';return c;
  }
