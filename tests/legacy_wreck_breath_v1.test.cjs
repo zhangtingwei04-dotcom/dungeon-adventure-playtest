@@ -19,7 +19,7 @@ ck(live.includes('BREATH.sample')&&live.includes('FEINT.plantPose'),'idle uses r
 ck(live.includes('if(now-last>=50)'),'idle repaints at bounded frequency');
 ck(live.includes("canvas.closest('#battleSurface')?.dataset.v3Animating==='true'"),'idle does not overwrite attack animation');
 ck(live.includes("if(!canvas.isConnected"),'idle loop cancels when old game scene removes canvas');
-ck(live.includes('MOUTH.idleJaw')&&live.includes('MOUTH.biteJaw'),'idle mouth and real bite distinguished');
+ck(live.includes('MOUTH.idleJaw')&&live.includes('DungeonBattleMouthTimingV1.biteJaw'),'idle mouth and real bite distinguished');
 ck(encounter.includes('function startBreathing()'),'team encounter breath loop installed');
 ck(encounter.includes("['rest','ready','alert'].includes(phase)"),'no breathing motion during walk');
 ck(encounter.includes('breathGeneration++'),'old embedded trial cleanup stops loop');
