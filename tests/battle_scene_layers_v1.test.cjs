@@ -1,30 +1,38 @@
-// Battle-only depth test against the real wreck composition.
+// Wreck environmental depth shared by original game and preview.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const window={};
 for(const name of ['wreck_current_layout_v1','battle_scene_layers_v1'])
  new Function('window',fs.readFileSync(path.join(__dirname,'../assets',name+'.js'),'utf8'))(window);
 const C=window.DungeonBattleSceneLayersV1;
 const objects=window.DUNGEON_WRECK_CURRENT_LAYOUT.scenes.wreck.filter(o=>o.visible&&!o.previewOnly);
-const layer=C.partition(objects);
+const layers=C.partition(objects),original=JSON.stringify(objects);
 let count=0;function ck(value,message){assert(value,message);count++;}
-ck(layer.wagon.length===1,'one full wagon over the beast');
-ck(layer.grass.length>=3,'actual vegetation exists below the beast');
-ck(layer.scene.some(o=>o.assetId==='forest4_wheel_flat'),'detached wheel retains Y-based depth');
-ck(layer.grass.every(o=>C.vegetation(o)),'all ground vegetation identified');
-ck(layer.wagon.every(o=>C.wagon(o)),'wagon identified');
-ck(layer.grass.length+layer.scene.length+layer.wagon.length===objects.length,'all source objects kept');
-const set=new Set([...layer.grass,...layer.scene,...layer.wagon].map(o=>o.id));
-ck(set.size===objects.length,'nothing drawn twice');
-const html=fs.readFileSync(path.join(__dirname,'../wreck-battle-integration-preview.html'),'utf8');
-ck(html.includes('DungeonBattleSceneLayersV1.partition(sceneObjects)'),'actual preview uses layering');
-ck(html.includes('DungeonBattleSceneLayersV1.split(sceneLayers,point.y)'),'depth recalculates for moving monster');
-for(const feetY of [150,190,216,235,275]){
- const out=C.split(layer,feetY),under=out.under.map(o=>o.id),over=out.over.map(o=>o.id),line=[...under,'MONSTER',...over];
- const pivot=line.indexOf('MONSTER');
- ck(layer.grass.every(o=>line.indexOf(o.id)<pivot),'grass below monster at '+feetY);
- ck(layer.wagon.every(o=>line.indexOf(o.id)>pivot),'wagon above monster at '+feetY);
- ck(line.length===objects.length+1&&new Set(line).size===line.length,'one draw each at '+feetY);
- ck(layer.scene.every(o=>((o.y*2.7<feetY)===under.includes(o.id))),'other props preserve feet-y sorting at '+feetY);
+const wagon=objects.find(o=>C.wagon(o)),grass=objects.find(o=>o.id==='v4-grass_a12'),wheel=objects.find(o=>o.assetId==='forest4_wheel_flat');
+ck(!!wagon&&!!grass&&!!wheel,'real wagon, grass, wheel');
+const node=(o)=>({dataset:{objectId:o.id},style:{top:o.y+'%',zIndex:String(10+o.z)},classList:{contains:k=>k==='forest-v4-object'}});
+const props=objects.map(node),actor={dataset:{},style:{},classList:{contains:()=>false}};
+const layer={classList:{contains:k=>k==='forest-v4-layer'},children:[...props,actor]};
+actor.parentElement=layer;
+for(const y of [50,65,69.8,72,78.5,79.99,80,80.01,83,85.7,87.037,99]){
+ const out=C.split(layers,y*2.7);
+ ck(out.under.length+out.over.length===objects.length,'one draw per object at '+y);
+ ck(new Set([...out.under,...out.over].map(o=>o.id)).size===objects.length,'no duplicate at '+y);
+ ck(out.under.every(o=>o.y<y)&&out.over.every(o=>o.y>=y),'all props use ground anchor at '+y);
+ ck(C.sortDom(layer,actor,y),'same parent layer at '+y);
+ ck(props.every(n=>(Number(n.style.zIndex)<Number(actor.style.zIndex))===out.under.some(o=>o.id===n.dataset.objectId)),'canvas and DOM agree at '+y);
 }
-const original=JSON.stringify(objects);C.split(layer,210);ck(JSON.stringify(objects)===original,'source geometry untouched');
-console.log('PASS: '+count+' battle scene depth checks');
+for(const o of [wagon,grass,wheel]){
+ ck(C.split(layers,(o.y-1)*2.7).over.includes(o),'behind '+o.id);
+ ck(C.split(layers,(o.y+1)*2.7).under.includes(o),'in front of '+o.id);
+}
+C.resetDom(layer);
+ck(props.every((n,i)=>n.style.zIndex===String(10+objects[i].z)&&n.dataset.wreckBaseZ===undefined),'restore original scene z on rebuild');
+ck(!C.sortDom(null,actor,80),'safe nonforest fallback');
+ck(JSON.stringify(objects)===original,'layout unchanged');
+console.log('PASS: '+count+' ground-depth checks');
+const game=fs.readFileSync(path.join(__dirname,'../game.html'),'utf8'),html=fs.readFileSync(path.join(__dirname,'../wreck-battle-integration-preview.html'),'utf8'),motion=fs.readFileSync(path.join(__dirname,'../assets/encounter_motion_v1.js'),'utf8');
+assert(game.includes('(depthLayer||el).appendChild(b)')&&game.includes('resetDom(child)'),'live actor shares the scene layer and is removed before rebuild');
+assert(html.includes('split(sceneLayers,point.y+(motion?.y||0))'),'preview follows actual idle ground position');
+assert(motion.includes('sortDom(n.parentElement,n,v.y)'),'live movement updates depth');
+new Function('window',motion);
+console.log('PASS: integration wiring and motion syntax');

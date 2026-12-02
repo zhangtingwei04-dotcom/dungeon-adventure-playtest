@@ -1,4 +1,4 @@
-/* V1.23: transfer V1.21 calibrated wreck preview values verbatim. No save writes. */
+/* V1.24: V1.21 calibrated motion unchanged; shared ground-depth occlusion. No save writes. */
 (function(root){'use strict';
  const slots=Object.freeze([{rest:{x:54,y:65,w:12},via:[{x:57,y:72,w:13.5}],fight:{x:59,y:83,w:16},delay:0}]),p=slots[0];
  const calibration=Object.freeze({width:480,height:270,positions:Object.freeze([{x:325,y:235,scale:.65},{x:325,y:216,scale:.56},{x:325,y:190,scale:.46}].map(Object.freeze)),restPoint:Object.freeze({x:p.rest.x*4.8,y:p.rest.y*2.7,scale:.43}),viaPoints:Object.freeze(p.via.map(v=>Object.freeze({x:v.x*4.8,y:v.y*2.7,scale:.43*v.w/p.rest.w}))),restDirection:6,rise:850,alert:350});
@@ -13,11 +13,7 @@
  function destination(i,distance){return fromPreview(calibration.positions[distance]||calibration.positions[1]);}
  function position(n,v){
   Object.assign(n.style,{left:v.x+'%',top:v.y+'%',width:v.w+'%'});n._ground={...v};
-  const art=new Map((root.DUNGEON_WRECK_CURRENT_LAYOUT?.scenes?.wreck||[]).map(o=>[o.id,o.assetId]));
-  const nodes=Array.from(n.parentElement?.querySelectorAll('.forest-v4-object')||[]);
-  const grass=nodes.filter(k=>/^forest4_(grass|bush|fern)(_|$)/.test(art.get(k.dataset.objectId)||''));
-  const z=Math.max(10,...grass.map(k=>Number(k.style.zIndex)||0))+1;n.style.zIndex=String(z);
-  for(const k of nodes)if(art.get(k.dataset.objectId)==='forest4_wagon'&&Number(k.style.zIndex)<=z)k.style.zIndex=String(z+1);
+  root.DungeonBattleSceneLayersV1?.sortDom(n.parentElement,n,v.y);
  }
  function canvasFor(n){
   let c=n.querySelector('canvas[data-wreck-v3]');if(c)return c;
@@ -36,7 +32,7 @@
    const dt=prev===null?0:Math.min(50,Math.max(0,now-prev));prev=now;
    if(!document.hidden){age+=dt;const target=intent==='heavy'?1.32:intent==='pounce'?1.15:1;
     rate+=(target-rate)*Math.min(1,dt/1800);breathClock+=dt*rate;blend+=((mode==='rest'?0:1)-blend)*Math.min(1,dt/380);
-    const q=root.DungeonBattleIdleFeintV1.behavior(intent==='heavy'||mode==='rest'?0:age,{enabled:mode!=='rest'&&intent!=='heavy',reduced:reduce()});V.draw(c,dir,mode,age,'basic','left',{motion:q,age,breathClock,blend,rest:mode==='rest'},{scale});
+    const q=root.DungeonBattleIdleFeintV1.behavior(intent==='heavy'||mode==='rest'?0:age,{enabled:mode!=='rest'&&intent!=='heavy',reduced:reduce()});root.DungeonBattleSceneLayersV1?.sortDom(n.parentElement,n,n._ground.y+(q?.y||0)/2.7);V.draw(c,dir,mode,age,'basic','left',{motion:q,age,breathClock,blend,rest:mode==='rest'},{scale});
    }root.requestAnimationFrame(tick);
   };root.requestAnimationFrame(tick);
  }
