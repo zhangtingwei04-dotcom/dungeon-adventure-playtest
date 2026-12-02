@@ -4,6 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 require('./city_opening_v1.test.cjs');
 require('./npc_washroom_reservation_v1.test.cjs');
 require('./battle_idle_feint_v1.test.cjs');
+require('./battle_scene_layers_v1.test.cjs');
 const root=path.resolve(__dirname,'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const modules=['engine_foundation_v1','engine_events_save_v1','character_environment_v1','weather_system_v1','forest_v4_spawns','forest_v4_layout','scene_objects_v1','scene_spatial_motion_v1','scene_environment_v1','winter_surfaces_v1'];
