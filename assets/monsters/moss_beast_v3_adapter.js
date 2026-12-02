@@ -9,15 +9,18 @@ function sample(mode,ms){
  const j=['jump','jump-up'].includes(mode)?M.jumpState(ms):['charge','pounce','slam'].includes(mode)?M.attackState(mode,ms):M.reactionModes.includes(mode)?M.reactionState(mode,ms):null;
  const b=j|| (running?M.gallopBody(phase):{dy:mode==='rest'?17:mode==='rise'?5+12*(1-R.ease(ms/850)):walk?5+.9*Math.cos(phase*8*Math.PI):5,pitch:0});
  const height=j?j.height:running?M.flightLift(phase):0;
- const dy=(b.dy+height-5)*.55-height,pitch=(b.pitch||0)*.65;
+ // Prone side pose only: lower torso, fold legs, lower muzzle; rise uses the same endpoints.
+ const prone=mode==='rest'?1:mode==='rise'?1-R.ease(ms/850):0;
+ const dy=prone?19*prone:(b.dy+height-5)*.55-height,pitch=(b.pitch||0)*.65;
  const legs=P.legs.map(l=>{
-  const hip=R.bodyPoint(l.hip[0],l.hip[1],dy,pitch,P.pivot),raw=j?M.jumpFoot(l,l.far,j):M.footAt(l,phase,walk,l.far,g),foot=[raw[0],raw[1]];
+  const hip=R.bodyPoint(l.hip[0],l.hip[1],dy,pitch,P.pivot),raw=j?M.jumpFoot(l,l.far,j):M.footAt(l,phase,walk,l.far,g),foot=[raw[0]-(l.id==='front'?6:10)*prone,raw[1]];
   const a=R.len(l.hip,l.knee),b=R.len(l.knee,l.ankle),ankle=R.pawPose(l,foot).ankle,knee=R.solve(hip,ankle,a,b,l.bend);
   const rows=R.skinRows(l,hip,knee,ankle,foot,l.skin);
   return {key:l.key,hip,knee,ankle,foot,rows,reachError:Math.abs(R.len(knee,ankle)-b)};
  });
  const extra=secondary?root.DungeonCreatureSecondaryV1.sample(mode,ms,M.secondaryMotion(mode,ms,phase),root.DungeonMossBeastV3SecondaryProfile):{mane:0,tail:0};
- return {mode,stage:j?.stage||mode,height,dy,pitch,...extra,head:head?root.DungeonCreatureHeadV1.sample(mode,ms,M.secondaryMotion(mode,ms,phase).head,M.attackProfiles.pounce,head.maxAngle):0,jaw:mouth?root.DungeonCreatureMouthV1.sample(mode,ms,M.attackProfiles.pounce,mouth.maxAngle):0,dx:mode==='jump-up'||!j?0:j.dx,legs};
+ const headAngle=head?root.DungeonCreatureHeadV1.sample(mode,ms,M.secondaryMotion(mode,ms,phase).head,M.attackProfiles.pounce,head.maxAngle):0;
+ return {mode,stage:j?.stage||mode,height,dy,pitch,...extra,head:headAngle*(1-prone)-Math.min(6,head?.maxAngle||0)*prone,jaw:mouth?root.DungeonCreatureMouthV1.sample(mode,ms,M.attackProfiles.pounce,mouth.maxAngle):0,dx:mode==='jump-up'||!j?0:j.dx,legs};
 }
 function inside(x,y,poly){let hit=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [a,b]=poly[i],[c,d]=poly[j];if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)hit=!hit;}return hit;}
 function owner(x,y){for(let i=P.legs.length-1;i>=0;i--)if(inside(x,y,P.legs[i].polygon))return i;return -1;}
