@@ -2,12 +2,13 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 // Residential suite runs on every existing push, pull request and scheduled CI check.
 require('./city_opening_v1.test.cjs');
+require('./npc_washroom_reservation_v1.test.cjs');
 const root=path.resolve(__dirname,'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const modules=['engine_foundation_v1','engine_events_save_v1','character_environment_v1','weather_system_v1','forest_v4_spawns','forest_v4_layout','scene_objects_v1','scene_spatial_motion_v1','scene_environment_v1','winter_surfaces_v1'];
 const window={};
 for(const m of modules)new Function('window',read('assets/'+m+'.js'))(window);
-const html=read('index.html');
+const html=read('game.html');
 const {DungeonEngineV1:R,DungeonGameTimeV1:T,DungeonEventsV1:E,DungeonSaveV1:S,DungeonWeatherV1:W,DungeonCharacterEnvironmentV1:C,DungeonSceneObjectsV1:O,DungeonSceneEnvironmentV1:V,DungeonForestV4Life:L,DungeonWinterV1:Winter}=window;
 const names={wreck:[],trail:[],inn:[],clearing:[]};
 const fresh=()=>({v:1,seed:123,scene:'wreck',worldMinutes:960,hp:16,maxHp:16,party:[0,1,2,3],seen:[],notes:[],items:[],flags:{},visits:{wreck:1},equipmentV1:{outer:'starter_cloak'},exploration:{counts:{wreck:0,clearing:1},pending:{}}});

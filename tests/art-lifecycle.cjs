@@ -234,7 +234,7 @@ assert(990+13<opening.FIRST_DUSK);
 console.log('PASS: first-dusk deadline, travel reserve, resumable departure cue and no legacy time rewind');
 
 
-const openingRouteSource=read('index.html').toString();
+const openingRouteSource=read('game.html').toString();
 const routeNormalizeStart=openingRouteSource.indexOf('function normalizeRouteDiscovery(){');
 const routeNormalizeEnd=openingRouteSource.indexOf('\nfunction routeKnown',routeNormalizeStart);
 assert(routeNormalizeStart>=0&&routeNormalizeEnd>routeNormalizeStart);

@@ -23,7 +23,7 @@ const server = http.createServer((req,res)=>{
     if(!target.startsWith(root+path.sep)){res.writeHead(403).end();return;}
     if(!fs.statSync(target).isFile()){res.writeHead(404).end();return;}
     res.writeHead(200,{'Content-Type':mime[path.extname(target)]||'application/octet-stream','Cache-Control':'no-store'});
-    if(target===path.join(root,'index.html')){
+    if(target===path.join(root,'game.html')){
       // Local test-only read/fixture seam; production HTML on disk stays unchanged.
       const html=fs.readFileSync(target,'utf8');
       const marker='requestAnimationFrame(frame);render();\n})();';
@@ -38,8 +38,9 @@ const server = http.createServer((req,res)=>{
 async function run(){
  let browser, context, page;
  try {
-  await check('All index.html scripts exist and parse',()=>{
-    const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  await check('Landing menu links to city game',()=>{const menu=fs.readFileSync(path.join(root,'index.html'),'utf8');assert(menu.includes('game.html?campaign=city'));});
+  await check('All game.html scripts exist and parse',()=>{
+    const html=fs.readFileSync(path.join(root,'game.html'),'utf8');
     let count=0;
     for(const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
       const src=match[1].match(/\bsrc=["']([^"']+)["']/i);
@@ -64,7 +65,7 @@ async function run(){
   page.on('pageerror',err=>report.errors.push({type:'pageerror',message:String(err)}));
   page.on('response',res=>{if(res.status()>=400&&res.url().startsWith(base)&&!res.url().endsWith('/favicon.ico'))report.errors.push({type:'http',message:res.status()+' '+res.url()});});
   await check('Boot, new game, introduction and core registry',async()=>{
-    await page.goto(base+'/',{waitUntil:'load',timeout:60000});
+    await page.goto(base+'/game.html',{waitUntil:'load',timeout:60000});
     await page.locator('#startBtn').click();
     for(let i=0;i<3;i++) await page.locator('#sceneDialogueNext').click();
     await page.waitForFunction(()=>document.getElementById('startVeil').classList.contains('hidden')&&document.getElementById('sceneDialogue').classList.contains('hidden'));

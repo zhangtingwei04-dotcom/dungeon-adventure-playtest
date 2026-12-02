@@ -19,7 +19,7 @@
       "evidence": "使用者確認披風；總工作台標示已核准及正式啟用。",
       "state": "approved",
       "consumers": [
-        "index.html",
+        "game.html",
         "developer-studio.html"
       ],
       "visualAcceptance": "pending-device"
@@ -34,7 +34,7 @@
       "evidence": "使用者採用自然垂放長袖；總工作台確認正式載入，實機外觀仍待驗收。",
       "state": "approved",
       "consumers": [
-        "index.html",
+        "game.html",
         "developer-studio.html"
       ],
       "visualAcceptance": "pending-device"
@@ -49,7 +49,7 @@
       "evidence": "正式遊戲引用標示 approved-game-20261124；視覺實機待驗收。",
       "state": "approved",
       "consumers": [
-        "index.html",
+        "game.html",
         "developer-studio.html"
       ],
       "visualAcceptance": "pending-device"
@@ -64,7 +64,7 @@
       "evidence": "素材註明 2026-11-24 接受並安裝於正式遊戲。",
       "state": "approved",
       "consumers": [
-        "index.html",
+        "game.html",
         "developer-studio.html"
       ],
       "visualAcceptance": "pending-device"
@@ -77,7 +77,7 @@
       "path": "assets/travel_trousers_workbench_v2.js",
       "evidence": "素材註明採用核准設計，正式遊戲裝備及總工作台均引用；實機外觀待確認。",
       "consumers": [
-        "index.html",
+        "game.html",
         "developer-studio.html"
       ],
       "blob": "62bb8cb53040031cb7fd58211ebf23db4830b73c",
@@ -92,7 +92,7 @@
       "path": "assets/male_approved_v3_layers.js",
       "evidence": "原始註記確認 2026-11-21 核准；修正版仍直接依賴本檔案，不視為淘汰素材。",
       "consumers": [
-        "index.html",
+        "game.html",
         "developer-studio.html"
       ],
       "blob": "d326d387ea9c80f4a0d231627782edf3b2aa4133",
@@ -107,7 +107,7 @@
       "path": "assets/male_v3_corrected_layers_v2.js",
       "evidence": "正式遊戲與總工作台優先讀取修正版；保留核准 V3 頭皮、眼色、嘴與頭髮。",
       "consumers": [
-        "index.html",
+        "game.html",
         "developer-studio.html"
       ],
       "blob": "690f71337d28dcc8f8112a594fbf13fbc115b0a2",
