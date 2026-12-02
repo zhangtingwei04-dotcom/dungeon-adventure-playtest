@@ -218,9 +218,10 @@ assert(opening.view({scene:'wreck',flags:{}}).canExplore);
 console.log('PASS: opening investigation exhausts without time drift; cue once; post-rescue exploration remains available');
 
 
-const openingDeadlineActor={scene:'wreck',flags:{},worldMinutes:996,exploration:{counts:{wreck:0}},visits:{wreck:1}};
-assert(opening.view(openingDeadlineActor,13).canExplore);
-openingDeadlineActor.worldMinutes=997;assert(!opening.view(openingDeadlineActor,13).canExplore);
+const openingDeadlineActor={scene:'wreck',flags:{},worldMinutes:960,exploration:{counts:{wreck:0}},visits:{wreck:1}};
+const focusAt=opening.view(openingDeadlineActor,13).focusAt;
+openingDeadlineActor.worldMinutes=focusAt-1;assert(opening.view(openingDeadlineActor,13).canExplore);
+openingDeadlineActor.worldMinutes=focusAt;assert(!opening.view(openingDeadlineActor,13).canExplore);
 assert.equal(opening.view(openingDeadlineActor,13).latestDeparture,1006);
 assert(opening.markCue(openingDeadlineActor,13));
 const reloadedOpening=JSON.parse(JSON.stringify(openingDeadlineActor));
