@@ -46,4 +46,30 @@ ck(Math.abs(base.legs[1].foot[1]-forward.legs[1].foot[1])<.001,'right forepaw ho
 ck(base.legs[1].foot[1]-other.legs[1].foot[1]>8,'right forepaw lifts next');
 ck(F.frontApproachPose(base,225,.56,{enabled:false})===base,'approach modifier only when enabled');
 const snapshot=JSON.stringify(base);F.frontApproachPose(base,225,.56);ck(JSON.stringify(base)===snapshot,'front effect is pure');
-console.log('PASS: '+n+' grounded sidestep and front-walk checks across '+frames+' frames');
+ck(F.behaviorPeriod===16000,'infrequent behavior block');
+ck(F.behavior(100,{enabled:false}).x===0&&F.behavior(100,{reduced:true}).x===0,'no motion when disabled or reduced');
+ck(F.behavior(1800,{demo:'side'}).phase==='sway','sway while watching');
+ck(F.behavior(6500,{demo:'paw'}).phase==='paw-feint','test preview can raise a claw');
+ck(F.behavior(6500,{demo:'side'}).phase==='side-step','test preview can step aside');
+ck(F.behavior(8400,{demo:'side'}).phase==='side-watch','planted hold after step');
+ck(F.behavior(8000,{demo:'lean'}).phase==='lean-forward','forward-weight test');
+ck(F.behavior(8000,{demo:'watch'}).phase==='watch','stationary choice');
+ck(F.behavior(12000,{demo:'side'}).phase==='sway','returns to watch instead of constantly stepping');
+ck(F.behavior(8000,{demo:'side'}).active&&F.behavior(8000,{demo:'paw'}).active,'feet move only for chosen act');
+ck(Math.abs(F.behavior(8000,{demo:'paw'}).x)<.001,'paw test never skates');
+ck(F.dodgeBack(0).y===0&&F.dodgeBack(F.dodgeDuration).done,'dodge is a separate explicit event');
+ck(F.dodgeBack(460).y< -10,'dodge moves backward only when invoked');
+let naturalSide=0,naturalPaw=0,naturalSway=0,naturalStill=0;
+for(let ms=0;ms<160000;ms+=31){
+ const v=F.behavior(ms);
+ if(v.phase.startsWith('side-'))naturalSide++;
+ if(v.phase==='paw-feint')naturalPaw++;
+ if(v.phase==='sway')naturalSway++;
+ if(v.phase==='observe'||v.phase==='watch')naturalStill++;
+ ck(Math.abs(v.x)<=9&&v.paws.every(p=>p.lift>=0&&p.lift<=4.01),'bounded natural motion');
+}
+ck(naturalSide>0&&naturalPaw>0&&naturalSway>0&&naturalStill>naturalSide,'non-repetitive behavior frequencies');
+const styled=F.stylePose(base,{pitch:.01,head:.1,shoulder:.5});
+ck(styled.pitch===.01&&styled.head===.1&&styled.dy===.5,'body sway independent of planted legs');
+ck(F.stylePose(base,{pitch:0,head:0,shoulder:0})===base,'no needless transforms at rest');
+console.log('PASS: '+n+' grounded, sparse behavior and dodge-gating checks across '+frames+' legacy frames');
