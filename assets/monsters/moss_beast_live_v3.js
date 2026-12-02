@@ -10,18 +10,19 @@ function load(){if(loading)return loading;loading=(async()=>{
  await Promise.all(Object.entries({front:0,back:4,side:6,quarter:7,rear:5}).map(async ([key,i])=>{const im=new Image();im.src=urls[i];await im.decode();art[key]=A[key].split(im);}));
  cache={A,art};return cache;
  })().catch(()=>{loading=null;return null;});return loading;}
-function draw(canvas,dir,mode,age,variant='basic',side='left',idle=null){
+function draw(canvas,dir,mode,age,variant='basic',side='left',idle=null,calibrated=null){
  if(!cache)return;const g=canvas.getContext('2d'),[key,mirror]=mapping[dir],A=cache.A[key],C=root.DungeonCreatureCloseAttackV1,P=root.DungeonPlayerAttackV1;
- let pose=mode==='player-strike'?A.sample(age<P.timing.impact?'stand':variant==='heavy'?'heavy-hit':'hit',Math.max(0,age-P.timing.impact)):C.timings[mode]&&key==='front'?C.sample(mode,age,A.sample('stand',0),root.DungeonMossBeastV3AxialProfiles.front,{side}):A.sample(mode,age);
- if(mode==='walk'&&key==='front'&&root.DungeonBattleIdleFeintV1&&!reduce())pose=root.DungeonBattleIdleFeintV1.frontApproachPose(pose,age,1);
+ const scale=calibrated?.scale||1,route=calibrated?.route,visual=calibrated?.visual;
+ let pose=route?root.DungeonCreatureDirectionV1.mixPose(A.sample('stand',0),A.sample('walk',route.stepTime),route.weight):mode==='player-strike'?A.sample(age<P.timing.impact?'stand':variant==='heavy'?'heavy-hit':'hit',Math.max(0,age-P.timing.impact)):C.timings[mode]&&key==='front'?C.sample(mode,age,A.sample('stand',0),root.DungeonMossBeastV3AxialProfiles.front,{side}):A.sample(visual?.pose||mode,visual?.time??age);
+ if(mode==='walk'&&key==='front'&&root.DungeonBattleIdleFeintV1&&!reduce())pose=root.DungeonBattleIdleFeintV1.frontApproachPose(pose,age,scale);
  if(idle){
   const motion=idle.motion,FEINT=root.DungeonBattleIdleFeintV1,BREATH=root.DungeonBattleBreathingV1,MOUTH=root.DungeonBattleMouthTimingV1;
-  if(motion&&FEINT){pose=FEINT.stylePose(FEINT.plantPose(pose,motion,1),motion);}
+  if(motion&&FEINT){pose=FEINT.stylePose(FEINT.plantPose(pose,motion,scale),motion);}
   if(BREATH)pose=BREATH.applyPose(pose,BREATH.sample(idle.breathClock,{reduced:reduce()}),idle.blend);
-  if(MOUTH)pose={...pose,jaw:MOUTH.idleJaw(idle.age,{tense:mode==='charge',reduced:reduce()})};
+  if(MOUTH&&!idle.rest)pose={...pose,jaw:MOUTH.idleJaw(idle.age,{tense:mode==='charge',reduced:reduce()})};
  }else if(mode==='bite'&&root.DungeonBattleMouthTimingV1)pose={...pose,jaw:root.DungeonBattleMouthTimingV1.biteJaw(age)};
  const lunge=C.lunge(mode,age),recoil=mode==='player-strike'?P.sample(age).recoil:0;
- g.clearRect(0,0,256,208);g.save();g.translate(128+(idle?.motion?.x||0),174+lunge*9-recoil*9+(idle?.motion?.y||0));g.scale(1+lunge*.13-recoil*.07,1+lunge*.13-recoil*.07);g.translate(-112,-153);g.imageSmoothingEnabled=false;
+ g.clearRect(0,0,256,208);g.save();g.translate(128+(idle?.motion?.x||0)/scale,174+(lunge*9-recoil*9+(idle?.motion?.y||0))/scale);g.scale(1+lunge*.13-recoil*.07,1+lunge*.13-recoil*.07);g.translate(-112,-153);g.imageSmoothingEnabled=false;
  if(mirror){g.translate(224,0);g.scale(-1,1);}A.draw(g,cache.art[key],pose);g.restore();
  if(mode==='player-strike')P.draw(g,age,{x:128,y:104,scale:1,variant});
  if(mode==='claw'&&key==='front'){const sw=root.DungeonBattleImpactV1.swipe(age,C.timings.claw.impact),leg=pose.legs.find(l=>l.key===side);if(sw&&leg){g.save();g.globalAlpha=sw.opacity;g.strokeStyle='#fff0cb';g.lineWidth=2;const d=side==='left'?1:-1,x=leg.foot[0]+16,y=leg.foot[1]+21;for(let i=0;i<3;i++){g.beginPath();g.moveTo(x-d*(25+i*4),y-15-i*3);g.quadraticCurveTo(x-d*3,y-5,x+d*12,y+2-i*3);g.stroke();}g.restore();}}
