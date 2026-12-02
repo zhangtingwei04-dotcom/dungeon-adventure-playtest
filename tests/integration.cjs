@@ -5,6 +5,7 @@ require('./city_opening_v1.test.cjs');
 require('./npc_washroom_reservation_v1.test.cjs');
 require('./battle_idle_feint_v1.test.cjs');
 require('./battle_mouth_timing_v1.test.cjs');
+require('./battle_breathing_v1.test.cjs');
 require('./battle_dodge_counter_v1.test.cjs');
 require('./battle_scene_layers_v1.test.cjs');
 const root=path.resolve(__dirname,'..');
