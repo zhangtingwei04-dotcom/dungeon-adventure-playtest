@@ -15,7 +15,7 @@ ck(resources.indexOf('battle_breathing_v1.js')<resources.indexOf('moss_beast_liv
 ck(resources.includes('battle_idle_feint_v1.js'),'existing feints available');
 ck(resources.includes('battle_mouth_timing_v1.js'),'mouth timing reused');
 ck(live.includes('function mount(img,state)'),'old live adapter remains');
-ck(live.includes('root.DungeonBattleBreathingV1.sample')&&live.includes('FEINT.plantPose'),'idle uses real chest and planted feet');
+ck(live.includes('BREATH.sample')&&live.includes('FEINT.plantPose'),'idle uses real chest and planted feet');
 ck(live.includes('if(now-last>=50)'),'idle repaints at bounded frequency');
 ck(live.includes("canvas.closest('#battleSurface')?.dataset.v3Animating==='true'"),'idle does not overwrite attack animation');
 ck(live.includes("if(!canvas.isConnected"),'idle loop cancels when old game scene removes canvas');
@@ -24,6 +24,7 @@ ck(encounter.includes('function startBreathing()'),'team encounter breath loop i
 ck(encounter.includes("['rest','ready','alert'].includes(phase)"),'no breathing motion during walk');
 ck(encounter.includes('breathGeneration++'),'old embedded trial cleanup stops loop');
 ck(encounter.includes("img.style.scale=''"),'restores original frames when animation disabled');
+ck(encounter.includes("img.style.animation='none'"),'disable old fixed-rate CSS breathing while variable breaths run');
 new Function('window',live);new Function('window',resources);new Function('window',encounter);new Function('window',breath);new Function('window',mouth);
 ck(true,'all patched assets syntax check');
 console.log('PASS: '+n+' old wreck encounter integration and isolated save-safety checks');

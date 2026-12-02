@@ -51,9 +51,9 @@
       if(!img)continue;
       const phase=node.dataset.encounterPose;
       const active=!reduced()&&!node.hidden&&!node.dataset.encounterResolved&&['rest','ready','alert'].includes(phase);
-      if(!active||!root.DungeonBattleBreathingV1){img.style.scale='';delete node.dataset.naturalBreath;continue;}
+      if(!active||!root.DungeonBattleBreathingV1){img.style.scale='';img.style.animation='';delete node.dataset.naturalBreath;continue;}
       const sample=root.DungeonBattleBreathingV1.sample(now-origin+Number(node.dataset.trialMonster||0)*1150);
-      img.style.scale='1 '+(1-sample.dy*.013).toFixed(4);
+      img.style.animation='none';img.style.scale='1 '+(1-sample.dy*.013).toFixed(4);
       node.dataset.naturalBreath='true';
      }
     }
@@ -64,7 +64,7 @@
   function clear(){
    for(const n of clocks.keys())stopFrames(n);
    breathGeneration++;
-   for(const n of actors){const img=n.querySelector('img');if(img)img.style.scale='';delete n.dataset.naturalBreath;}
+   for(const n of actors){const img=n.querySelector('img');if(img){img.style.scale='';img.style.animation='';}delete n.dataset.naturalBreath;}
    generation++;for(const a of animations)a.cancel?.();animations=[];
    for(const n of wildlife){delete n.dataset.encounterFled;}
    wildlife=[];actors=[];started=false;
