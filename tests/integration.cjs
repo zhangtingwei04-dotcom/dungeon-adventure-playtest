@@ -44,12 +44,12 @@ check('Outdoor -> indoor time exposure uses previous scene, then indoor recovery
 });
 check('Production forest selection and final wildlife filter across weather, time and debug previews',()=>{
  const prefix=extract('function renderForestV4(el){',' window.DungeonSceneEnvironmentV1?.setActionMap');
- const run=new Function('window','s','location','URLSearchParams','document','forestEnvironmentActive','forestV4MaterialBindings','plantSpawnWeather','DEV_PREVIEW_MODE','previewWind','currentWeather',prefix+'return live; } return renderForestV4({querySelector:()=>null});');
- window.DUNGEON_FOREST_V4_ASSETS={};const doc={createElement:()=>({classList:{add(){}},children:[]})};
+ const run=new Function('window','s','location','URLSearchParams','document','forestEnvironmentActive','forestV4MaterialBindings','plantSpawnWeather','DEV_PREVIEW_MODE','previewWind','currentWeather','periodForMinutes','openingExitOnly','MIND_LIVE_TRIAL',prefix+'return live; } return renderForestV4({querySelector:()=>null});');
+ window.DUNGEON_FOREST_V4_ASSETS={};window.DungeonObjectInvestigationV1={visible:()=>true,resourceScale:()=>1};window.DungeonSceneConcealmentV1={initialize(){}};const doc={createElement:()=>({classList:{add(){}},children:[]})};
  let combinations=0;
  for(const minute of [330,720,1050,1320])for(const kind of ['snow','blizzard','storm'])for(const query of ['', '?wildlife=golden-rabbit','?wildlife=bird','?wildlife=beetle']){
   const a=fresh();a.worldMinutes=minute;const env={kind,wind:1,snowCover:kind==='storm'?0:.3};
-  const live=run(window,a,{search:query},URLSearchParams,doc,()=>true,()=>new Set(),()=>env,true,null,env);
+  const live=run(window,a,{search:query},URLSearchParams,doc,()=>true,()=>new Set(),()=>env,true,null,env,minute=>window.DungeonGameTimeV1.parts(minute).period,()=>false,false);
   assert(Array.isArray(live));assert(!live.some(o=>/forest4_(rabbit|bird|beetle|butterfly)$/.test(o.assetId)));
   combinations++;
  }
