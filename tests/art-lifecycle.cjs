@@ -241,8 +241,9 @@ const routeNormalizeStart=openingRouteSource.indexOf('function normalizeRouteDis
 const routeNormalizeEnd=openingRouteSource.indexOf('\nfunction routeKnown',routeNormalizeStart);
 assert(routeNormalizeStart>=0&&routeNormalizeEnd>routeNormalizeStart);
 const normalizeOpeningRoutes=new Function('s','ROUTE_TIMES','routeKey',openingRouteSource.slice(routeNormalizeStart,routeNormalizeEnd)+';normalizeRouteDiscovery();return s.routeDiscovery.known;');
-const openingRouteGraph=[{a:'wreck',b:'trail'},{a:'trail',b:'gate'},{a:'trail',b:'clearing'}];
+const openingRouteGraph=[{a:'wreck',b:'trail',hidden:true},{a:'trail',b:'gate'},{a:'trail',b:'clearing'}];
 const openingRouteKey=(a,b)=>[a,b].sort().join('|');
+assert(openingRouteSource.includes("{a:'wreck',b:'trail',walk:13,hidden:true}"),'Opening exit must stay hidden until discovery');
 const freshRouteActor={scene:'wreck',flags:{},visits:{wreck:1},routeDiscovery:{known:[],searchCounts:{}}};
 assert.equal(normalizeOpeningRoutes(freshRouteActor,openingRouteGraph,openingRouteKey).length,0);
 freshRouteActor.routeDiscovery.known.push('trail|wreck');
