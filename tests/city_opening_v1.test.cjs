@@ -177,8 +177,7 @@ window.DungeonGameTimeV1.advance(washActor,120,{reason:'activity'});ck(life.snap
 act(washActor,'door','leave');ck(c.locationGraph.adjacent(washActor).some(r=>r.to==='rental-washroom-entry'&&r.allowed),'washroom entry route available');
 act(washActor,'washroom','enter-washroom');ck(washActor.scene==='rental-washroom-entry'&&save.valid(washActor),'washroom entry valid');
 act(washActor,'entry-slide-door','enter-washroom');ck(washActor.scene==='rental-washroom'&&save.valid(washActor),'washroom save valid');
-life.ensure(washActor).cleanliness=50;const washStart=washActor.worldMinutes;act(washActor,'washbasin','wash-hands');ck(washActor.worldMinutes===washStart+3&&life.snapshot(washActor).cleanliness===60,'wash hands and clock');
-act(washActor,'washbasin','wash-face');ck(life.snapshot(washActor).cleanliness===80,'wash face');
+life.ensure(washActor).cleanliness=50;const washStart=washActor.worldMinutes;act(washActor,'washbasin','wash-up');ck(washActor.worldMinutes===washStart+8&&life.snapshot(washActor).cleanliness===90,'combined wash-up and clock');
 act(washActor,'wash-area','wash-body');ck(life.snapshot(washActor).cleanliness===100,'bath clamps cleanliness');
 ck(!c.act(washActor,'washbasin','sleep').ok,'cannot sleep in public washroom');
 const washObjects=window.DungeonCityInvestigationV1.objects(c,'rental-washroom');
