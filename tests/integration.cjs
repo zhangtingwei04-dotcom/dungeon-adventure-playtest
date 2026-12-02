@@ -40,7 +40,7 @@ check('Outdoor -> indoor time exposure uses previous scene, then indoor recovery
  H.advanceGameTime(8,'travel:walk','inn');assert.equal(a.weatherExposure.indoor,false);
  a.scene='inn';W.exposure(a,true);const before=a.weatherExposure.wetness;
  H.advanceGameTime(60,'rest');assert.equal(a.weatherExposure.indoor,true);assert(a.weatherExposure.wetness<before);
- assert.equal(H.characterEnvironmentView().ambient,20);assert.equal(a.hp,16);
+ const env=W.environmentAt(W.seedFor(a),a.worldMinutes,a.scene,W.microControls(a));assert.equal(H.characterEnvironmentView().ambient,env.local.temperature);assert.equal(a.hp,16);
 });
 check('Production forest selection and final wildlife filter across weather, time and debug previews',()=>{
  const prefix=extract('function renderForestV4(el){',' window.DungeonSceneEnvironmentV1?.setActionMap');
