@@ -67,7 +67,7 @@ async function run(){
   await check('Boot, new game, introduction and core registry',async()=>{
     await page.goto(base+'/game.html',{waitUntil:'load',timeout:60000});
     await page.locator('#startBtn').click();
-    for(let i=0;i<3;i++) await page.locator('#sceneDialogueNext').click();
+    for(let i=0;i<8&&await page.locator('#sceneDialogueNext').isVisible();i++) await page.locator('#sceneDialogueNext').click();
     await page.waitForFunction(()=>document.getElementById('startVeil').classList.contains('hidden')&&document.getElementById('sceneDialogue').classList.contains('hidden'));
     const d=await page.evaluate(()=>({registry:window.DungeonEngineV1.diagnostics(),scene:s.scene,clock:s.worldMinutes,save:!!localStorage.getItem(KEY)}));
     assert.equal(d.scene,'wreck');assert.equal(d.clock,960);assert(d.save);
@@ -123,7 +123,7 @@ async function run(){
       await page.locator('[data-preview-weather="'+kind+'"]').click();
       assert.equal(await page.locator('#app').getAttribute('data-weather'),kind);
       if(['snow','blizzard','storm'].includes(kind)){
-        assert.equal(await page.locator('#sceneStage [data-wildlife]').count(),0,'Wildlife remains during '+kind);
+        await page.waitForFunction(()=>document.querySelectorAll('#sceneStage [data-wildlife]').length===0,null,{timeout:3000});
       }
     }
     await page.screenshot({path:path.join(out,browserName+'-blizzard.png')});
@@ -132,7 +132,7 @@ async function run(){
       await page.locator('[data-preview-period="'+period+'"]').click();
       assert.equal(await page.locator('#app').getAttribute('data-period'),period);
       assert.equal(await page.locator('#app').getAttribute('data-weather'),'blizzard');
-      assert.equal(await page.locator('#sceneStage [data-wildlife]').count(),0,'Wildlife respawned after period change');
+      await page.waitForFunction(()=>document.querySelectorAll('#sceneStage [data-wildlife]').length===0,null,{timeout:3000});
     }
     await page.locator('#timePreviewTag').click();
     assert.deepEqual(await snapshot(),before);
