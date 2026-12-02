@@ -122,7 +122,7 @@ function demoAttack(mode){if(!ready||busy)return;reset();point={...positions[0]}
 $('demoClaw').onclick=()=>demoAttack('claw');$('demoBite').onclick=()=>demoAttack('bite');function demoDodgeSequence(counter=false){
  if(!ready||busy)return;reset();point={...positions[0]};state.distance=0;angle=0;feintAge=0;feintExit=null;busy=true;sync();
  const steps=COUNTER.plan({dodged:true,counter},{jump:M.jumpTiming.end,pounce:M.attackProfiles.pounce.end,bite:C.timings.bite.duration});
- let index=0;const next=()=>{if(index>=steps.length){clip=null;busy=false;$('feedback').textContent=counter?'演出完成：後跳→撲咬反擊（未扣血）。':'演出完成：後跳閃避（未扣血）。';sync();return;}
+ let index=0;const next=()=>{if(index>=steps.length){clip=null;busy=false;state.distance=counter?0:1;$('feedback').textContent=counter?'演出完成：後跳→撲咬反擊（未扣血）。':'演出完成：後跳閃避（未扣血）。';sync();return;}
   const step=steps[index++],to=step.target==='mid'?positions[1]:step.target==='near'?positions[0]:{...point};
   clip={mode:step.mode,duration:step.duration,age:0,at:0,doneImpact:true,from:{...point},to:{...to},finish:next};
   $('feedback').textContent=step.mode==='dodge-back'?'牠向後跳開。':step.mode==='counter-hop'?'牠再次向前撲來！':step.mode==='bite'?'牠張嘴試圖撕咬。':'牠重新站穩。';sync();};
