@@ -1,4 +1,4 @@
-/* Live V3 single encounter presentation. Rules and saves remain owned by the game. */
+/* Live V3 old-game wreck encounter. Reuses V1.21 breath/feint/mouth visuals without changing saves or combat rules. */
 (function(root){'use strict';
 const urls=Array.from({length:8},(_,i)=>'./assets/monsters/v3/moss_beast_v3_'+String(i*45).padStart(3,'0')+'.png');
 const mapping=[['front',false],['quarter',true],['side',true],['rear',true],['back',false],['rear',false],['side',false],['quarter',false]];
@@ -10,16 +10,50 @@ function load(){if(loading)return loading;loading=(async()=>{
  await Promise.all(Object.entries({front:0,back:4,side:6,quarter:7,rear:5}).map(async ([key,i])=>{const im=new Image();im.src=urls[i];await im.decode();art[key]=A[key].split(im);}));
  cache={A,art};return cache;
  })().catch(()=>{loading=null;return null;});return loading;}
-function draw(canvas,dir,mode,age,variant='basic',side='left'){
+function draw(canvas,dir,mode,age,variant='basic',side='left',idle=null){
  if(!cache)return;const g=canvas.getContext('2d'),[key,mirror]=mapping[dir],A=cache.A[key],C=root.DungeonCreatureCloseAttackV1,P=root.DungeonPlayerAttackV1;
  let pose=mode==='player-strike'?A.sample(age<P.timing.impact?'stand':variant==='heavy'?'heavy-hit':'hit',Math.max(0,age-P.timing.impact)):C.timings[mode]&&key==='front'?C.sample(mode,age,A.sample('stand',0),root.DungeonMossBeastV3AxialProfiles.front,{side}):A.sample(mode,age);
+ if(idle){
+  const motion=idle.motion,FEINT=root.DungeonBattleIdleFeintV1,BREATH=root.DungeonBattleBreathingV1,MOUTH=root.DungeonBattleMouthTimingV1;
+  if(motion&&FEINT){pose=FEINT.stylePose(FEINT.plantPose(pose,motion,1),motion);}
+  if(BREATH)pose=BREATH.applyPose(pose,BREATH.sample(idle.breathClock,{reduced:reduce()}),idle.blend);
+  if(MOUTH)pose={...pose,jaw:MOUTH.idleJaw(idle.age,{tense:mode==='charge',reduced:reduce()})};
+ }else if(mode==='bite'&&root.DungeonBattleMouthTimingV1)pose={...pose,jaw:root.DungeonBattleMouthTimingV1.biteJaw(age)};
  const lunge=C.lunge(mode,age),recoil=mode==='player-strike'?P.sample(age).recoil:0;
- g.clearRect(0,0,256,208);g.save();g.translate(128,174+lunge*9-recoil*9);g.scale(1+lunge*.13-recoil*.07,1+lunge*.13-recoil*.07);g.translate(-112,-153);g.imageSmoothingEnabled=false;
+ g.clearRect(0,0,256,208);g.save();g.translate(128+(idle?.motion?.x||0),174+lunge*9-recoil*9+(idle?.motion?.y||0));g.scale(1+lunge*.13-recoil*.07,1+lunge*.13-recoil*.07);g.translate(-112,-153);g.imageSmoothingEnabled=false;
  if(mirror){g.translate(224,0);g.scale(-1,1);}A.draw(g,cache.art[key],pose);g.restore();
  if(mode==='player-strike')P.draw(g,age,{x:128,y:104,scale:1,variant});
  if(mode==='claw'&&key==='front'){const sw=root.DungeonBattleImpactV1.swipe(age,C.timings.claw.impact),leg=pose.legs.find(l=>l.key===side);if(sw&&leg){g.save();g.globalAlpha=sw.opacity;g.strokeStyle='#fff0cb';g.lineWidth=2;const d=side==='left'?1:-1,x=leg.foot[0]+16,y=leg.foot[1]+21;for(let i=0;i<3;i++){g.beginPath();g.moveTo(x-d*(25+i*4),y-15-i*3);g.quadraticCurveTo(x-d*3,y-5,x+d*12,y+2-i*3);g.stroke();}g.restore();}}
 }
-function mount(img,state){load().then(c=>{if(!c||!img.isConnected||img.closest('#battleSurface')?.dataset.v3Animating==='true')return;const canvas=document.createElement('canvas');canvas.width=256;canvas.height=208;canvas.className='battle-creature v3-rig';canvas.setAttribute('role','img');canvas.setAttribute('aria-label',img.alt);draw(canvas,0,state.intent==='heavy'?'charge':state.intent==='pounce'?'alert':'stand',0);img.replaceWith(canvas);}).catch(()=>{});}
+function mount(img,state){
+ load().then(c=>{
+  if(!c||!img.isConnected||img.closest('#battleSurface')?.dataset.v3Animating==='true')return;
+  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=208;canvas.className='battle-creature v3-rig';canvas.setAttribute('role','img');canvas.setAttribute('aria-label',img.alt);
+  const mode=state.intent==='heavy'?'charge':state.intent==='pounce'?'alert':'stand';
+  draw(canvas,0,mode,0);img.replaceWith(canvas);
+  // The old wreck fight was previously frozen at age=0 between turns.
+  // Render at <=20fps only while this specific canvas remains mounted.
+  if(reduce()||!root.DungeonBattleBreathingV1)return;
+  let start=null,last=0,rate=1,breathClock=0,prev=0,blend=0;
+  const tick=now=>{
+   if(!canvas.isConnected||canvas.closest('#battleSurface')?.dataset.v3Animating==='true')return;
+   if(start===null){start=now;prev=now;}
+   const dt=Math.max(0,Math.min(80,now-prev));prev=now;
+   if(!document.hidden){
+    const targetRate=state.intent==='heavy'?1.32:state.intent==='pounce'?1.15:1;
+    rate+=(targetRate-rate)*Math.min(1,dt/1800);breathClock+=dt*rate;blend=Math.min(1,blend+dt/380);
+    if(now-last>=50){
+     const elapsed=now-start;
+     const motion=root.DungeonBattleIdleFeintV1?.behavior(elapsed,{enabled:state.intent!=='heavy',reduced:reduce()})||null;
+     draw(canvas,0,mode,elapsed,'basic','left',{motion,age:elapsed,breathClock,blend});
+     last=now;
+    }
+   }
+   root.requestAnimationFrame(tick);
+  };
+  root.requestAnimationFrame(tick);
+ }).catch(()=>{});
+}
 function animate(canvas,duration,paint){return new Promise((resolve,reject)=>{let start=null;const frame=now=>{if(!canvas.isConnected){resolve();return;}if(start===null)start=now;const t=Math.min(duration,now-start);try{paint(t);}catch(e){reject(e);return;}if(t<duration)root.requestAnimationFrame(frame);else resolve();};root.requestAnimationFrame(frame);});}
 async function play(canvas,host,kind,result,{rest=null}={}){
  const C=root.DungeonCreatureCloseAttackV1,P=root.DungeonPlayerAttackV1,M=root.DungeonCreatureMotionV1.create(),D=root.DungeonCreatureDirectionV1,E=root.DungeonBattleExitV1;

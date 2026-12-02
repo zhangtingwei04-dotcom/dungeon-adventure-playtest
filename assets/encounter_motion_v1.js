@@ -18,7 +18,7 @@
  }
  function create(host){
   let generation=0,animations=[],wildlife=[],actors=[],started=false;
-  const artV2=root.DungeonMossBeastArtV2, clocks=new Map();
+  const artV2=root.DungeonMossBeastArtV2, clocks=new Map();let breathGeneration=0;
   const reduced=()=>root.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   function animate(node,frames,options){if(reduced()||!node.animate)return null;const a=node.animate(frames,options);animations.push(a);return a;}
   function stopFrames(node){const t=clocks.get(node);if(t){clearTimeout(t);clocks.delete(node);}}
@@ -41,8 +41,30 @@
     const idx=name==='rise'?Math.min(seq.frames.length-1,Math.floor(elapsed*seq.fps/1000)):Math.floor(elapsed*seq.fps/1000)%seq.frames.length;
     if(idx!==last){setFrame(img,seq.frames[idx],name,idx,flip);last=idx;}clocks.set(node,setTimeout(tick,1000/seq.fps));};tick();
   }
+  function startBreathing(){
+   const myToken=++breathGeneration,origin=(root.performance?.now?.()??Date.now());
+   const tick=now=>{
+    if(myToken!==breathGeneration)return;
+    if(!document.hidden){
+     for(const node of actors){
+      const img=node.querySelector('img');
+      if(!img)continue;
+      const phase=node.dataset.encounterPose;
+      const active=!reduced()&&!node.hidden&&!node.dataset.encounterResolved&&['rest','ready','alert'].includes(phase);
+      if(!active||!root.DungeonBattleBreathingV1){img.style.scale='';delete node.dataset.naturalBreath;continue;}
+      const sample=root.DungeonBattleBreathingV1.sample(now-origin+Number(node.dataset.trialMonster||0)*1150);
+      img.style.scale='1 '+(1-sample.dy*.013).toFixed(4);
+      node.dataset.naturalBreath='true';
+     }
+    }
+    root.requestAnimationFrame(tick);
+   };
+   root.requestAnimationFrame(tick);
+  }
   function clear(){
    for(const n of clocks.keys())stopFrames(n);
+   breathGeneration++;
+   for(const n of actors){const img=n.querySelector('img');if(img)img.style.scale='';delete n.dataset.naturalBreath;}
    generation++;for(const a of animations)a.cancel?.();animations=[];
    for(const n of wildlife){delete n.dataset.encounterFled;}
    wildlife=[];actors=[];started=false;
@@ -55,6 +77,7 @@
     const n=base.cloneNode(true);n.dataset.trialMonster=String(i);n.dataset.objectId=id(i);n.setAttribute('aria-label','苔棘鬃獸 '+(i+1));n.querySelector('span').textContent='苔棘鬃獸 '+(i+1);host.append(n);actors.push(n);
    }
    for(const n of actors){const i=Number(n.dataset.trialMonster);n.hidden=i>=count;n.dataset.encounterPose='rest';delete n.dataset.encounterResolved;delete n.dataset.encounterSelected;position(n,slots[i].rest);if(!n.hidden&&artV2){pose(n,'rest');if(!reduced())frames(n,'idle',Infinity,i===1);}}
+   if(root.DungeonBattleBreathingV1&&!reduced())startBreathing();
   }
   function flee(){
    wildlife=Array.from(host.querySelectorAll('.forest-v4-object[data-motion="animal"]')).filter(n=>!n.hidden&&!n.classList.contains('env-leaving'));
