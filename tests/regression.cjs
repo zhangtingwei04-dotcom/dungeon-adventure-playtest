@@ -22,18 +22,18 @@ const server = http.createServer((req,res)=>{
     const target=path.resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
     if(!target.startsWith(root+path.sep)){res.writeHead(403).end();return;}
     if(!fs.statSync(target).isFile()){res.writeHead(404).end();return;}
-    res.writeHead(200,{'Content-Type':mime[path.extname(target)]||'application/octet-stream','Cache-Control':'no-store'});
+    const headers={'Content-Type':mime[path.extname(target)]||'application/octet-stream','Cache-Control':'no-store'};
     if(target===path.join(root,'game.html')){
-      // Local test-only read/fixture seam; production HTML on disk stays unchanged.
+      // Inject read-only test access before the real game boot, without altering the served source file.
       const html=fs.readFileSync(target,'utf8');
-      const marker='requestAnimationFrame(frame);render();\n})();';
-      assert(html.includes(marker),'Game test seam boundary not found');
-      const hook="\nObject.defineProperties(window,{s:{get:()=>s},KEY:{get:()=>KEY},initial:{value:initial},names:{get:()=>names}});";
-      res.end(html.replace(marker,marker.replace('\n})();',hook+'\n})();')));
+      const marker='requestAnimationFrame(frame);render();';
+      assert(html.split(marker).length===2,'Game test seam boundary not found');
+      const hook="\nObject.defineProperties(window,{s:{get:()=>s},KEY:{get:()=>KEY},initial:{value:initial},names:{get:()=>names}});\n";
+      res.writeHead(200,headers);res.end(html.replace(marker,hook+marker));
       return;
     }
-    fs.createReadStream(target).pipe(res);
-  } catch {res.writeHead(404).end();}
+    res.writeHead(200,headers);fs.createReadStream(target).pipe(res);
+  } catch(e) {if(res.headersSent)res.end();else res.writeHead(404).end();}
 });
 async function run(){
  let browser, context, page;
