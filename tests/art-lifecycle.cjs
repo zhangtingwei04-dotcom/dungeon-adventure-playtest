@@ -173,10 +173,11 @@ console.log('PASS: domain migration preserves progress, old route semantics, unk
 const objectWindow={};for(const f of ['object_investigation_v1','wreck_current_layout_v1','forest_v4_spawns'])new vm.Script(read('assets/'+f+'.js').toString()).runInNewContext({window:objectWindow});
 const investigation=objectWindow.DungeonObjectInvestigationV1;
 const forestObjects=[...objectWindow.DUNGEON_WRECK_CURRENT_LAYOUT.scenes.wreck,...objectWindow.DUNGEON_FOREST_V4_SPAWNS];
-for(const o of forestObjects){assert(investigation.describe(o),'Missing investigation '+o.id);assert.equal(investigation.describe(o).collectible,false);}
+for(const o of forestObjects){const info=investigation.describe(o);assert(info,'Missing investigation '+o.id);const stock=investigation.resource(null,'wreck',o);assert.equal(info.collectible,Boolean(!o.previewOnly&&stock&&stock.remaining>0),'Incorrect initial resource collectability '+o.id);}
 const wagonObject=forestObjects.find(o=>o.assetId==='forest4_wagon');
 assert.equal(investigation.describe(wagonObject,[{id:'sample'}]).visualState,'resource-available');
-assert.equal(investigation.describe(wagonObject,[]).visualState,'normal');
+assert.equal(investigation.describe(wagonObject,[]).visualState,'resource-available');
+const emptyCrate=forestObjects.find(o=>o.assetId==='forest4_crate_large');assert.equal(investigation.describe(emptyCrate,[]).visualState,'normal');
 assert.equal(investigation.describe(wagonObject,[]).type,'container');
 console.log('PASS: investigation coverage and resource-state separation');
 
