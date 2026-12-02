@@ -105,6 +105,12 @@
    }
    return {...r,location:'rental-corridor',activity:'idle',canTalk:false};
   }
+  // NPC waits in the corridor when player-first reservations leave no stall.
+  if(r.location==='rental-washroom'&&r.activity==='shower'&&typeof root.DungeonLifeTracesV1?.bathReservation==='function'){
+   const assigned=root.DungeonLifeTracesV1.bathReservation(seed,r.from,r.until,claims);
+   if(!assigned||now<assigned.from)return {...r,location:'rental-corridor',activity:'idle',canTalk:false};
+   return {...r,from:assigned.from,stall:assigned.style+1};
+  }
   if(r.location==='rental-washroom-entry'&&['prepare','return'].includes(r.activity)&&claims.some(v=>v.id==='entry-bench'&&v.from<r.from&&overlaps(v,r.from,r.until)&&now<v.until))return {...r,location:'rental-corridor',activity:'idle',canTalk:false};
   return r;
  }

@@ -26,6 +26,27 @@
   const active=sample(washroom,seed,minute).active;
   return !!(active?.kind==='wash'&&active.from<minute&&!claims.some(v=>v.id==='entry-basin'&&v.from<active.from&&v.until>active.from));
  }
+
+ // Stable player-first bath placement shared by schedule and visual projection.
+ // This is a pure decision: no time, inventory, or save mutations.
+ function bathSlotAt(seed,minute,claims=[]){
+  const blocked=(Array.isArray(claims)?claims:[]).filter(v=>v.id==='wash-area'&&v.from<minute&&minute<v.until).map(v=>v.stall-1);
+  const ambient=sample(washroom,seed,minute).active;
+  if(ambient?.kind==='bath'&&ambient.from+2<minute&&minute<ambient.until-2){
+   const slot=[ambient.style,(ambient.style+1)%3,(ambient.style+2)%3].find(s=>!blocked.includes(s));
+   if(slot!==undefined)blocked.push(slot);
+  }
+  return [2,1,0].find(s=>!blocked.includes(s))??null;
+ }
+ // Start as soon as an actual stall is free, provided five minutes remain.
+ function bathReservation(seed,from,until,claims=[]){
+  if(!Number.isSafeInteger(from)||!Number.isSafeInteger(until)||until<=from)return null;
+  for(let minute=from;minute<=until-5;minute++){
+   const style=bathSlotAt(seed,minute,claims);
+   if(style!==null)return {from:minute,style};
+  }
+  return null;
+ }
  function scheduledResident(seed,minute,claims=[]){
   const core=root.DungeonNpcCoreV1,at=t=>core?.routineAt('aino',seed,t,claims);
   const now=at(minute);if(!now)return null;
@@ -43,7 +64,7 @@
    const blocked=claims.filter(v=>v.id==='wash-area'&&v.from<other.from+2&&v.until>other.from+2).map(v=>v.stall-1);
    const occupied=[other.style,(other.style+1)%3,(other.style+2)%3].find(s=>!blocked.includes(s));if(occupied!==undefined)unavailable.push(occupied);
   }
-  const style=[2,1,0].find(s=>!unavailable.includes(s))??2;
+  const style=Number.isInteger(now.stall)?now.stall-1:Number.isInteger(last?.stall)?last.stall-1:([2,1,0].find(s=>!unavailable.includes(s))??2);
   return {id:'aino',entry,inner,bath,basin:inner?Number(now.facility?.split('-').at(-1))||1:null,activity:now.activity,towelWet,innerWater:inner&&minute>now.from&&minute<now.until-1,entryWater:entry&&now.activity==='wash'&&minute>now.from&&minute<now.until-1,style,steamResidual:Math.max(0,1-age/18),floorWet:bath?.78:Math.max(0,1-age/35)*.78,wet:bath?.65:entry&&now.activity==='wash'?.30:Math.max(0,1-age/35)*.75,visitId:'aino:'+(bath?now.from-5:entry&&now.activity==='return'?now.from-25:now.from)};
  }
  function mergeResident(result,seed,minute,claims=[]){
@@ -101,7 +122,7 @@
   const result=finish(entry,bath,male,female,real?(bath?.65:entry?.30:0):trace.wet,!real,active?.style??0,steamResidual,bath?active?.style??0:lastBath?.style??0,floorWet,hangingWet);
   if(real){result.entryBasinBusy=entry>0;result.entryWater=entry>0;result.activity=bath?'shower':entry?'wash':'idle';result.visitId='actual:'+entry+':'+bath;}
   else if(active){result.entryBasinBusy=entry>0&&active.kind==='wash';result.visitId=String(active.from);result.activity=bath?'shower':active.kind==='wash'?'wash':elapsed<2?'prepare':'return';result.entryWater=entry>0&&(active.kind==='wash'?elapsed>0&&minute<active.until-1:elapsed>=2&&minute<active.until-1);}
-  if(!real&&bath){const blocked=claims.filter(v=>v.id==='wash-area'&&active&&v.from<active.from+2&&v.until>active.from+2).map(v=>v.stall-1);const named=active?scheduledResident(seed,active.from+2,claims):null;if(named?.bath)blocked.push(named.style);const slot=[result.steamStyle,(result.steamStyle+1)%3,(result.steamStyle+2)%3].find(i=>!blocked.includes(i));if(slot!==undefined){result.bathroomSlots=[slot];result.steamStyle=slot;}}
+  if(!real&&bath){const blocked=claims.filter(v=>v.id==='wash-area'&&active&&v.from<active.from+2&&v.until>active.from+2).map(v=>v.stall-1);const named=active?scheduledResident(seed,active.from+2,claims):null;if(named?.bath)blocked.push(named.style);const slot=[result.steamStyle,(result.steamStyle+1)%3,(result.steamStyle+2)%3].find(i=>!blocked.includes(i));if(slot!==undefined){result.bathroomSlots=[slot];result.steamStyle=slot;}else{result.bath=0;result.bathroomSlots=[];result.activity='idle';result.wet=0;result.floorWet=0;result.steamResidual=0;result.visitId=null;result.props=root.DungeonWashroomNpcPropsV1.resolve('initial','away',actual.luggage===true,actual.femaleChest!==false);}}
   return real?result:mergeResident(result,seed,minute,claims);
  }
 
@@ -168,5 +189,5 @@
 
   return Object.freeze({paint,layers:()=>[water]});
  }
- root.DungeonLifeTracesV1=Object.freeze({sample,washroom,washroomState,mountEntry,scheduledResident,ambientBasinAt,occupancy});
+ root.DungeonLifeTracesV1=Object.freeze({sample,washroom,washroomState,mountEntry,scheduledResident,ambientBasinAt,bathSlotAt,bathReservation,occupancy});
 })(window);
