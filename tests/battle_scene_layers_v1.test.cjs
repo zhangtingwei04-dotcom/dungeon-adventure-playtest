@@ -9,6 +9,9 @@ const layers=C.partition(objects),original=JSON.stringify(objects);
 let count=0;function ck(value,message){assert(value,message);count++;}
 const wagon=objects.find(o=>C.wagon(o)),grass=objects.find(o=>o.id==='v4-grass_a12'),wheel=objects.find(o=>o.assetId==='forest4_wheel_flat');
 ck(!!wagon&&!!grass&&!!wheel,'real wagon, grass, wheel');
+ck(grass.x===74.5&&grass.y===77.5&&grass.width===8,'grass B side-rear placement, original size');
+ck(C.split(layers,216).under.includes(grass),'middle-distance front paws in front of grass');
+ck(C.split(layers,190).over.includes(grass),'far-distance environment depth preserved');
 const node=(o)=>({dataset:{objectId:o.id},style:{top:o.y+'%',zIndex:String(10+o.z)},classList:{contains:k=>k==='forest-v4-object'}});
 const props=objects.map(node),actor={dataset:{},style:{},classList:{contains:()=>false}};
 const layer={classList:{contains:k=>k==='forest-v4-layer'},children:[...props,actor]};
