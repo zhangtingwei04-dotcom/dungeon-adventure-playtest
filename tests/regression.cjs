@@ -208,6 +208,21 @@ async function run(){
     });
     assert.equal(result.schema,1);assert(result.unchanged&&result.rejected&&result.protected);assert.equal(result.read,null);assert.equal(result.wrote,false);assert.equal(result.raw,'{corrupted');
   });
+  await check('Independent moss-beast dodge and bite-counter trial',async()=>{
+    await page.goto(base+'/wreck-battle-integration-preview.html',{waitUntil:'load',timeout:60000});
+    await page.waitForFunction(()=>{const b=document.querySelector('#demoCounterBite');return b&&!b.disabled;},null,{timeout:30000});
+    assert((await page.locator('h2').textContent()).includes('V1.19'),'Expected combat version missing');
+    const hp=await page.locator('#hero').textContent();
+    await page.locator('#demoCounterBite').click();
+    await page.waitForFunction(()=>document.querySelector('#feedback')?.textContent?.includes('演出完成'),null,{timeout:16000});
+    assert.equal(await page.locator('#hero').textContent(),hp,'Counter demonstration changed player HP');
+    await page.locator('#demoDodgeBack').click();
+    await page.waitForFunction(()=>document.querySelector('#feedback')?.textContent?.includes('演出完成'),null,{timeout:10000});
+    assert.equal(await page.locator('#hero').textContent(),hp,'Dodge-only demonstration changed player HP');
+    const odds=await page.evaluate(()=>window.DungeonBattleDodgeCounterV1.odds);
+    assert.equal(odds.dodge,.25);assert.equal(odds.counter,.35);
+    await page.screenshot({path:path.join(out,browserName+'-monster-counter.png')});
+  });
   await check('No uncaught browser errors or missing local resources',()=>assert.deepEqual(report.errors,[]));
  } finally {
   if(page&&report.checks.some(c=>c.result==='FAIL'))await page.screenshot({path:path.join(out,browserName+'-failure.png')}).catch(()=>{});
