@@ -13,6 +13,7 @@ function load(){if(loading)return loading;loading=(async()=>{
 function draw(canvas,dir,mode,age,variant='basic',side='left',idle=null){
  if(!cache)return;const g=canvas.getContext('2d'),[key,mirror]=mapping[dir],A=cache.A[key],C=root.DungeonCreatureCloseAttackV1,P=root.DungeonPlayerAttackV1;
  let pose=mode==='player-strike'?A.sample(age<P.timing.impact?'stand':variant==='heavy'?'heavy-hit':'hit',Math.max(0,age-P.timing.impact)):C.timings[mode]&&key==='front'?C.sample(mode,age,A.sample('stand',0),root.DungeonMossBeastV3AxialProfiles.front,{side}):A.sample(mode,age);
+ if(mode==='walk'&&key==='front'&&root.DungeonBattleIdleFeintV1&&!reduce())pose=root.DungeonBattleIdleFeintV1.frontApproachPose(pose,age,1);
  if(idle){
   const motion=idle.motion,FEINT=root.DungeonBattleIdleFeintV1,BREATH=root.DungeonBattleBreathingV1,MOUTH=root.DungeonBattleMouthTimingV1;
   if(motion&&FEINT){pose=FEINT.stylePose(FEINT.plantPose(pose,motion,1),motion);}
@@ -74,5 +75,5 @@ async function play(canvas,host,kind,result,{rest=null}={}){
  }else if(type==='player-retreat'){await animate(canvas,350,t=>draw(canvas,0,'stand',0));}
  return true;
 }
-root.DungeonMossBeastLiveV3=Object.freeze({urls,load,mount,play});
+root.DungeonMossBeastLiveV3=Object.freeze({urls,load,mount,play,draw});
 })(typeof window==='undefined'?window:globalThis);

@@ -79,13 +79,13 @@
  function mount({resolve,intents,distances,sprite,embedded=null}){
   const box=embedded?.host||document.createElement('dialog');
   if(!embedded){box.className='battle-playtest';box.setAttribute('aria-label','測試戰鬥');document.body.append(box);}
-  let entryToken=0;
+  let entryToken=0,turnBusy=false;
   function exit(){
-   entryToken++;
+   entryToken++;turnBusy=false;
    if(embedded){box.replaceChildren();embedded.side.replaceChildren();embedded.onClose();}
    else box.close();
   }
-  let total=embedded?4:6,front=3,enemyCount=embedded?3:1,team,battle,foes=[],selectedId=0,round=0,outcome=null,feedback,vacancies,phase='setup',previous=[],lastActions=new Map();
+  let total=embedded?4:6,front=3,enemyCount=1,team,battle,foes=[],selectedId=0,round=0,outcome=null,feedback,vacancies,phase='setup',previous=[],lastActions=new Map();
   function button(label,act,disabled=false){
    const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;b.onclick=act;return b;
   }
@@ -109,14 +109,15 @@
     Promise.resolve(embedded.onStart(enemyCount)).then(ok=>{if(token===entryToken&&ok!==false){phase='fight';render();}}).catch(()=>{if(token===entryToken){phase='fight';render();}});
    }else{phase='fight';render();}
   }
-  function turn(action,out,incoming){
-   if(outcome||!battle||battle.result)return;
+  async function turn(action,out,incoming){
+   if(outcome||!battle||battle.result||turnBusy)return;
    const {target,cover,receive}=plan(team,battle);
    const dispatch=action==='dispatch';
    if(dispatch&&(out&&(out.id===0||!out.front)||incoming&&(incoming.front||incoming.hp<=0)))return;
    const hero=team[0];
    const result=resolve(battle,hero.hp,dispatch?'guard':action);
    if(result.skipped)return;
+   if(embedded?.onTurn){const token=entryToken;turnBusy=true;for(const b of box.querySelectorAll('button'))if(!b.classList.contains('battle-test-exit'))b.disabled=true;for(const b of embedded.side.querySelectorAll('button'))b.disabled=true;try{await embedded.onTurn(result,battle,dispatch?'guard':action);}catch(e){console.warn('Wreck animation fallback',e);}if(token!==entryToken)return;turnBusy=false;}
    battle=result.state;foes[selectedId]=battle;lastActions=new Map();round++;
    const reports=[battle.name+'：'+battle.feedback];
    if(out){out.front=false;lastActions.set(out.id,'撤至後方');}
@@ -176,10 +177,10 @@
    if(phase==='setup'){
     embedded?.onSetup?.(enemyCount);
     add(content,'p','測試使用獨立隊伍與體力，不影響正式存檔。');
-    if(embedded){add(embedded.side,'p','設定測試隊伍與怪物數量後即可開始。','combat-status-line');embedded.onRender?.('測試配置');}
+    if(embedded){add(embedded.side,'p','設定隊伍後即可開始單隻苔棘鬃獸測試。','combat-status-line');embedded.onRender?.('測試配置');}
     select(content,'出發人數 ',total,6,n=>{total=n;front=Math.min(front,n);});
     select(content,'前線人數 ',front,Math.min(4,total),n=>{front=n;});
-    select(content,'怪物數量 ',enemyCount,4,n=>{enemyCount=n;});
+    if(!embedded)select(content,'怪物數量 ',enemyCount,4,n=>{enemyCount=n;});
     add(content,'p',front+' 人前線 · '+(total-front)+' 人待命 · '+enemyCount+' 隻怪物');
     controls.append(button('開始戰鬥',start));return;
    }
@@ -227,7 +228,7 @@
     for(const incoming of ready)options.append(button(out.name+'換成'+incoming.name,()=>turn('dispatch',out,incoming)));
    }
   }
-  return ()=>{entryToken++;phase='setup';if(embedded)embedded.onOpen();render();if(!embedded)box.showModal();};
+  return ()=>{entryToken++;turnBusy=false;phase='setup';if(embedded)embedded.onOpen();render();if(!embedded)box.showModal();};
  }
  root.DungeonBattlePlaytestV1=Object.freeze({mount,setup,plan,priority,sortAllies,renderPanel,snapshot});
 })(typeof window!=='undefined'?window:globalThis);
