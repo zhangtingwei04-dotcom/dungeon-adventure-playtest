@@ -54,7 +54,7 @@ check('Production forest selection and final wildlife filter across weather, tim
   combinations++;
  }
  const a=fresh(),env={kind:'clear',wind:0,snowCover:0};
- const live=run(window,a,{search:'?wildlife=golden-rabbit'},URLSearchParams,doc,()=>true,()=>new Set(),()=>env,true,null,env);
+ const live=run(window,a,{search:'?wildlife=golden-rabbit'},URLSearchParams,doc,()=>true,()=>new Set(),()=>env,true,null,env,minute=>window.DungeonGameTimeV1.parts(minute).period,()=>false,false);
  assert(live.some(o=>o.rabbitVariant==='golden'),'positive control: golden rabbit not selected');
  return {combinations};
 });
