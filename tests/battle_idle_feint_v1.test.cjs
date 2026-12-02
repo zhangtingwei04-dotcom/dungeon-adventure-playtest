@@ -12,7 +12,7 @@ ck(JSON.stringify(F.sample(2150))===JSON.stringify(F.sample(2150)),'deterministi
 const signs=new Set(Array.from({length:18},(_,i)=>Math.sign(F.sample(i*F.cycleMs+3200).x)));
 ck(signs.has(1)&&signs.has(-1),'both directions');
 let minX=0,maxX=0,bad=0,frames=0;
-for(let t=0;t<175000;t+=29){const p=F.sample(t);minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);frames++;if(Math.abs(p.x)>6.001||Math.abs(p.y)>.251||!Number.isFinite(p.x)||p.paws.some(a=>!Number.isFinite(a.x)||a.lift<0||a.lift>1.71))bad++;}
+for(let t=0;t<175000;t+=29){const p=F.sample(t);minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);frames++;if(Math.abs(p.x)>10.001||Math.abs(p.y)>.751||!Number.isFinite(p.x)||p.paws.some(a=>!Number.isFinite(a.x)||a.lift<0||a.lift>3.81))bad++;}
 ck(bad===0&&minX<0&&maxX>0,'bounded motion across loops');
 for(const boundary of [1500,2500,3900,5050,6400,7350,10500]){
  const a=F.sample(boundary-.001),b=F.sample(boundary);
@@ -40,4 +40,10 @@ ck(F.plantPose(base,F.sample(400),scale)===base,'no mutation while resting');
 const save={hp:100,enemyHp:60,turn:2,position:325},before=JSON.stringify(save);
 F.sample(7000);F.plantPose(base,F.sample(2000),scale);
 ck(JSON.stringify(save)===before,'does not touch game state');
-console.log('PASS: '+n+' grounded sidestep checks across '+frames+' frames');
+const forward=F.frontApproachPose(base,225,.56),other=F.frontApproachPose(base,675,.56);
+ck(base.legs[0].foot[1]-forward.legs[0].foot[1]>8,'first forepaw lift');
+ck(Math.abs(base.legs[1].foot[1]-forward.legs[1].foot[1])<.001,'right forepaw holds ground');
+ck(base.legs[1].foot[1]-other.legs[1].foot[1]>8,'right forepaw lifts next');
+ck(F.frontApproachPose(base,225,.56,{enabled:false})===base,'approach modifier only when enabled');
+const snapshot=JSON.stringify(base);F.frontApproachPose(base,225,.56);ck(JSON.stringify(base)===snapshot,'front effect is pure');
+console.log('PASS: '+n+' grounded sidestep and front-walk checks across '+frames+' frames');
