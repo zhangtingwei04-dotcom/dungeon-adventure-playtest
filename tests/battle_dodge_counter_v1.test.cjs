@@ -1,0 +1,40 @@
+// Isolated chance, rule, distance and return-bite sequence checks.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const window={};
+for(const file of ['battle_rules_v1','battle_defense_v1','battle_dodge_counter_v1'])
+ new Function('window',fs.readFileSync(path.join(__dirname,'../assets',file+'.js'),'utf8'))(window);
+const C=window.DungeonBattleDodgeCounterV1,F=window.DungeonBattleDefenseV1;
+let n=0;const ck=(v,m)=>{assert(v,m);n++;};
+const base=()=>({enemyHp:60,maxEnemyHp:60,turn:2,intent:'watch',distance:0,focused:false,braced:false,result:null,source:'motion-test',heroDefense:F.initial(),enemyDefense:F.initial(),equipment:'unarmed',cooldowns:{}});
+ck(C.odds.dodge===.25&&C.odds.counter===.35,'probabilities');
+ck(!C.eligible({...base(),distance:1},'attack'),'no dodge outside melee');
+ck(!C.eligible({...base(),intent:'exposed'},'attack'),'exposed cannot dodge');
+ck(!C.eligible({...base(),enemyDefense:{gp:40,balance:80}},'attack'),'unbalanced cannot dodge');
+ck(!C.eligible(base(),'guard'),'no idle random dodge');
+let calls=0;const random=()=>{calls++;return 0;};
+ck(!C.decide({...base(),distance:2},'attack',{random}).dodged&&calls===0,'no roll outside range');
+ck(!C.decide(base(),'attack',{random:()=>.25}).dodged,'threshold');
+ck(!C.decide(base(),'attack',{random:()=>.9}).dodged,'normal attack');
+let roll=[.1,.349];ck(C.decide(base(),'attack',{random:()=>roll.shift()}).counter,'successful dodge may counter');
+roll=[.1,.35];const only=C.decide(base(),'attack',{random:()=>roll.shift()});
+ck(only.dodged&&!only.counter,'successful dodge without counter');
+const a=C.resolve(base(),100,'attack',{},null,{force:'dodge'});
+ck(a.state.enemyHp===60&&a.damage===0&&a.hit===0&&a.state.distance===1,'dodge actually retreats');
+ck(a.state.turn===3&&a.hp===100,'one turn for dodge');
+const b=C.resolve(base(),100,'attack',{},null,{force:'counter'});
+ck(b.state.distance===0&&b.hit===3&&b.hp===97&&b.damage===0,'bite returns to melee and hits');
+ck(b.state.heroDefense.balance>0,'existing defense system responds');
+ck(C.resolve(base(),2,'attack',{},null,{force:'counter'}).state.result==='defeat','bite may defeat hero');
+const normal=C.resolve(base(),100,'attack',{},null,{force:'miss'}),legacy=F.resolve(base(),100,'attack');
+ck(normal.damage===legacy.damage&&normal.hp===legacy.hp&&normal.enemyAction===legacy.enemyAction,'non-dodged rules unchanged');
+ck(C.plan({dodged:false}).length===0,'no dodge animation on normal hit');
+ck(C.plan({dodged:true,counter:false}).map(x=>x.mode).join(',')==='dodge-back','single reverse jump');
+ck(C.plan({dodged:true,counter:true}).map(x=>x.mode).join(',')==='dodge-back,stand,counter-hop,bite','back jump then forward hop and bite');
+const orig=base(),before=JSON.stringify(orig);C.resolve(orig,100,'attack',{},null,{force:'counter'});
+ck(JSON.stringify(orig)===before,'pure combat state');
+let seed=1245,dodges=0,counters=0;
+const rng=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
+for(let i=0;i<8000;i++){const c=C.decide(base(),'attack',{random:rng});dodges+=+c.dodged;counters+=+c.counter;}
+ck(dodges>1700&&dodges<2300,'25-percent rate observed');
+ck(counters>520&&counters<880,'conditional bite rate observed');
+console.log('PASS: '+n+' dodge, counter, distance and no-save-mutation assertions');
