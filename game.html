@@ -2899,6 +2899,13 @@ html.stage-locked #app .story-panel{
 }
 
 
+/* Preview dismissal stays below the fixed top HUD and above scene overlays.
+   This is a true touch target, not a decorative status chip. */
+html.stage-locked #app #timePreviewTag{
+  top:148px!important;
+  right:80px!important;
+  z-index:8!important;
+}
 /* V0.8.7 — align the top status ribbon with the existing two outer
    panel edges, without changing its height or the decorative world frame.
    Left edge = travel panel x27; right edge = place panel x1510. */
