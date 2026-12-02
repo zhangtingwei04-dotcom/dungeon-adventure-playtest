@@ -211,7 +211,7 @@ async function run(){
   await check('Independent moss-beast dodge and bite-counter trial',async()=>{
     await page.goto(base+'/wreck-battle-integration-preview.html',{waitUntil:'load',timeout:60000});
     await page.waitForFunction(()=>{const b=document.querySelector('#demoCounterBite');return b&&!b.disabled;},null,{timeout:30000});
-    assert((await page.locator('h2').textContent()).includes('V1.19'),'Expected combat version missing');
+    assert(/單隻戰鬥驗收 V1\.\d+/.test(await page.locator('h2').textContent()),'Expected combat preview version missing');
     const hp=await page.locator('#hero').textContent();
     await page.locator('#demoCounterBite').click();
     await page.waitForFunction(()=>document.querySelector('#feedback')?.textContent?.includes('演出完成'),null,{timeout:16000});
