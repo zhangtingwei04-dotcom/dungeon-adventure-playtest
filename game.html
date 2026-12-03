@@ -4629,6 +4629,22 @@ html.stage-locked #app #journeyMiniMap{
 #miniMapChart .mini-map-halo{fill:#eebc6529;stroke:#dfba70;stroke-width:1;}
 #miniMapChart .mini-map-pin{fill:#ffe09a;stroke:#503c21;stroke-width:1.2;}
 #miniMapChart .mini-map-pin-center{fill:#624a28;}
+#miniMapChart[data-layout="residence"] .mini-map-link{
+ stroke:#d9bd7f;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
+}
+#miniMapChart[data-layout="residence"] .mini-map-link.is-blocked{
+ stroke:#a48c5b;stroke-dasharray:3 4;opacity:.9;
+}
+#miniMapChart[data-layout="residence"] .mini-map-stairs{
+ fill:none;stroke:#cbb37c;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;
+}
+#miniMapChart[data-layout="residence"] .mini-map-stairs.is-blocked{opacity:.6;}
+#miniMapChart[data-layout="residence"] .mini-map-node{overflow:visible;max-width:none;}
+#miniMapChart .mini-map-node.is-current{border-color:#e9c782;background:#415040;color:#fff0ce;}
+#miniMapChart .mini-map-node .mini-map-active-pin{
+ inset:1px auto auto -10px;width:15px;height:20px;transform:translate(-50%,0);
+ filter:drop-shadow(0 1px 2px #12221b);
+}
 /* Keep the map title and exact current place available to screen readers only. */
 #miniMapTitle,#journeyMiniMap .mini-map-caption{
  position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
@@ -10334,6 +10350,61 @@ const MINI_MAP_SHORT_NAMES=Object.freeze({
  gate:'城鎮入口',inn:'旅店客房',lobby:'旅店大廳',street:'城鎮街道',
  guild:'冒險者公會',outskirts:'近郊路口',home:'小隊起居室'
 });
+const RESIDENCE_MAP_NODES=Object.freeze({
+ 'rental-room':[52,16],'rental-corridor':[145,16],'rental-street':[112,62],
+ 'rental-washroom-entry':[251,38],'rental-washroom':[251,62]
+});
+const RESIDENCE_MAP_LINKS=Object.freeze([
+ {from:'rental-corridor',to:'rental-room',path:'M52 38V16'},
+ {from:'rental-corridor',to:'rental-washroom-entry',path:'M145 38H251'},
+ {from:'rental-corridor',to:'rental-street',path:'M112 38V62',stairs:true},
+ {from:'rental-washroom-entry',to:'rental-washroom',path:'M251 38V62'}
+]);
+function miniMapSvg(tag,attrs){
+ const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+ for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));
+ return node;
+}
+function residenceMapLinks(scene){
+ const known=new Map(Object.keys(RESIDENCE_MAP_NODES).map(id=>[id,
+  cityInvest.routes(id===scene?s:{...s,scene:id},cityCore)]));
+ return RESIDENCE_MAP_LINKS.flatMap(edge=>{
+  const outward=known.get(edge.from).find(r=>r.to===edge.to);
+  const inward=known.get(edge.to).find(r=>r.to===edge.from);
+  if(!outward&&!inward)return [];
+  const allowed=!!((scene===edge.to?inward:outward)??outward??inward).allowed;
+  return [{...edge,allowed}];
+ });
+}
+function renderResidenceMap(chart,scene,links){
+ chart.dataset.layout='residence';
+ const svg=miniMapSvg('svg',{viewBox:'0 0 320 76',preserveAspectRatio:'none','aria-hidden':'true'});
+ const places=new Set([scene]);
+ if(links.some(edge=>edge.from==='rental-corridor')){
+  const left=links.some(edge=>edge.to==='rental-room')?'H52':links.some(edge=>edge.stairs)?'H112':'';
+  svg.appendChild(miniMapSvg('path',{d:'M145 16V38'+left,class:'mini-map-link'}));
+ }
+ for(const edge of links){
+  places.add(edge.from);places.add(edge.to);
+  const blocked=edge.allowed?'':' is-blocked';
+  svg.appendChild(miniMapSvg('path',{d:edge.path,class:'mini-map-link'+blocked,'data-from':edge.from,'data-to':edge.to}));
+  if(edge.stairs)svg.appendChild(miniMapSvg('path',{d:'M119 48h4v-3h4v-3h4',class:'mini-map-stairs'+blocked}));
+ }
+ const nodes=Object.entries(RESIDENCE_MAP_NODES).filter(([id])=>places.has(id)).map(([id,[x,y]])=>{
+  const label=document.createElement('span');
+  label.className='mini-map-node'+(scene===id?' is-current':'');label.textContent=MINI_MAP_SHORT_NAMES[id];
+  label.dataset.place=id;label.title=names[id][0];
+  label.style.left=x/3.2+'%';label.style.top=y/0.76+'%';
+  if(scene===id){
+   const pin=miniMapSvg('svg',{viewBox:'0 0 16 22',class:'mini-map-active-pin','aria-hidden':'true'});
+   pin.append(miniMapSvg('path',{d:'M8 21C6 16 1 12 1 8a7 7 0 0 1 14 0c0 4-5 8-7 13Z',class:'mini-map-pin'}),
+    miniMapSvg('circle',{cx:8,cy:8,r:2.5,class:'mini-map-pin-center'}));
+   label.prepend(pin);
+  }
+  return label;
+ });
+ chart.replaceChildren(svg,...nodes);
+}
 function miniMapNeighbors(scene){
  if(CITY_NATIVE)return cityInvest.routes(s,cityCore).map(r=>({id:r.to,allowed:r.allowed}));
  return ROUTE_TIMES.flatMap(r=>{
@@ -10347,31 +10418,29 @@ function renderJourneyMiniMap(){
  const map=$('journeyMiniMap'),chart=$('miniMapChart');
  if(!place||!chart)return;
  const neighbors=miniMapNeighbors(scene).filter(r=>names[r.id]);
- const key=JSON.stringify([scene,neighbors]);
+ const floorLinks=CITY_NATIVE&&Object.hasOwn(RESIDENCE_MAP_NODES,scene)?residenceMapLinks(scene):null;
+ const key=JSON.stringify([scene,neighbors,floorLinks]);
  if(map.dataset.renderKey===key)return;
  map.dataset.renderKey=key;map.dataset.scene=scene;
  $('miniMapPlace').textContent=place;
  $('miniMapPlace').title=place;
  chart.setAttribute('aria-label',neighbors.length?'相連地點：'+neighbors.map(r=>names[r.id][0]+(r.allowed?'':'（暫不可通行）')).join('、'):'附近沒有已標記的路線');
+ if(floorLinks){renderResidenceMap(chart,scene,floorLinks);return;}
+ delete chart.dataset.layout;
  const shown=neighbors.slice(0,4);
  const positions=({1:[[17,50]],2:[[17,50],[83,50]],3:[[17,26],[83,50],[17,74]],4:[[17,26],[83,26],[17,74],[83,74]]})[shown.length]||[];
- const svgNode=(tag,attrs)=>{
-  const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
-  for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));
-  return node;
- };
- const svg=svgNode('svg',{viewBox:'0 0 320 72',preserveAspectRatio:'none','aria-hidden':'true'});
+ const svg=miniMapSvg('svg',{viewBox:'0 0 320 72',preserveAspectRatio:'none','aria-hidden':'true'});
  const nodes=shown.map((r,i)=>{
   const [x,y]=positions[i];
-  svg.appendChild(svgNode('path',{d:'M160 36 L'+x*3.2+' '+y*.72,class:'mini-map-link'+(r.allowed?'':' is-blocked')}));
+  svg.appendChild(miniMapSvg('path',{d:'M160 36 L'+x*3.2+' '+y*.72,class:'mini-map-link'+(r.allowed?'':' is-blocked')}));
   const label=document.createElement('span');
   label.className='mini-map-node';label.textContent=MINI_MAP_SHORT_NAMES[r.id]||names[r.id][0];
   label.title=names[r.id][0];label.dataset.place=r.id;label.style.left=x+'%';label.style.top=y+'%';
   return label;
  });
- svg.append(svgNode('circle',{cx:160,cy:36,r:19,class:'mini-map-halo'}),
-  svgNode('path',{d:'M160 51c-2-5-11-11-11-19a11 11 0 0 1 22 0c0 8-9 14-11 19Z',class:'mini-map-pin'}),
-  svgNode('circle',{cx:160,cy:32,r:4,class:'mini-map-pin-center'}));
+ svg.append(miniMapSvg('circle',{cx:160,cy:36,r:19,class:'mini-map-halo'}),
+  miniMapSvg('path',{d:'M160 51c-2-5-11-11-11-19a11 11 0 0 1 22 0c0 8-9 14-11 19Z',class:'mini-map-pin'}),
+  miniMapSvg('circle',{cx:160,cy:32,r:4,class:'mini-map-pin-center'}));
  chart.replaceChildren(svg,...nodes);
 }
 function renderRouteMap(out){
