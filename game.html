@@ -4579,9 +4579,30 @@ html #app[data-city-native=true] #placeDrawerList .city-facility-grid > button.c
 #app #travelFeed #travelRecent .diary-time{color:#d1b786;line-height:1.3!important;}
 #app #travelFeed #travelRecent .diary-main{color:inherit;line-height:1.4!important;white-space:pre-line!important;}
 #app #travelFeed #travelRecent .diary-latest{color:#fff0cf;}
+/* Compact activity list: time and summary share a row. */
+#app #travelFeed.collapsed #travelRecent .diary-entry{
+ display:grid!important;grid-template-columns:36px minmax(0,1fr);align-items:baseline;
+ column-gap:7px;padding:5px 0!important;
+}
+#app #travelFeed.collapsed #travelRecent .diary-time{
+ font-size:12px;letter-spacing:0;font-variant-numeric:tabular-nums;margin:0;
+}
+#app #travelFeed.collapsed #travelRecent .diary-time span{display:block;}
+#app #travelFeed.collapsed #travelRecent .diary-compact-day{font-size:10px;}
 #app #travelFeed.collapsed #travelRecent .diary-main{
  display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2!important;line-clamp:2!important;
  overflow:hidden!important;text-overflow:ellipsis!important;white-space:normal!important;
+}
+/* Expanded diary: dated prose and a distinct note for the character's thoughts. */
+#app #travelFeed:not(.collapsed) #travelRecent .diary-entry{padding:11px 0!important;}
+#app #travelFeed:not(.collapsed) #travelRecent .diary-time{margin-bottom:5px;}
+#app #travelFeed:not(.collapsed) #travelRecent .diary-main{line-height:1.65!important;}
+#app #travelFeed:not(.collapsed) #travelRecent .diary-thought{
+ margin:6px 0 0;padding:3px 7px 4px;border-inline-start:2px solid #aab99c74;
+ background:#aab99c12;color:#cad8c4;line-height:1.55;white-space:pre-line;
+}
+#app #travelFeed #travelRecent .diary-thought-label{
+ display:block;font-size:11px;font-weight:600;letter-spacing:.08em;color:#c4d2ba;
 }
 </style>
 </head>
@@ -8825,12 +8846,25 @@ function journeySummary(e){
 function journalEntries(){return (Array.isArray(s.travelLog)?s.travelLog:[]).filter(e=>e&&typeof e.message==='string');}
 let feedRenderedKey=null,feedRenderedActor=null,feedRenderedCompact=true;
 let travelHudExpanded=false,compactFeedLogs=[],compactFeedFrame=0;
-function makeTravelFeedEntry(e,isLatest,compact){
+function makeTravelFeedEntry(e,isLatest,compact,latestDay){
  const box=document.createElement('div');box.className='travel-event diary-entry '+(isLatest?'diary-latest':'diary-earlier');
- const clock=document.createElement('div');clock.className='diary-time';clock.textContent=journeyDay(e)?'第 '+journeyDay(e)+' 日 · '+journeyClock(e):'早期紀錄';
+ const day=journeyDay(e),time=journeyClock(e);
+ const clock=document.createElement('div');clock.className='diary-time';
+ const stamp=day?'第 '+day+' 日 · '+time:'早期紀錄';
+ if(compact){
+  clock.title=stamp;
+  if(day&&day!==latestDay){const dayLabel=document.createElement('span');dayLabel.className='diary-compact-day';dayLabel.textContent='第'+day+'日';clock.appendChild(dayLabel);}
+  const hour=document.createElement('span');hour.textContent=day?time:'早期';clock.appendChild(hour);
+ }else{
+  clock.textContent=stamp;
+ }
  const main=document.createElement('div');main.className='diary-main';main.textContent=compact?journeySummary(e):e.message;
  box.append(clock,main);
- if(!compact&&e.thought){const thought=document.createElement('div');thought.className='diary-thought';thought.textContent=e.thought;box.appendChild(thought);}
+ if(!compact&&e.thought){
+  const thought=document.createElement('div');thought.className='diary-thought';
+  const label=document.createElement('span');label.className='diary-thought-label';label.textContent='心聲';
+  thought.append(label,document.createTextNode(e.thought));box.appendChild(thought);
+ }
  return box;
 }
 function travelFeedMessage(recent,message){
@@ -8841,8 +8875,10 @@ function fitCompactTravelFeed(){
  if(travelHudExpanded||!scroll?.clientHeight||!recent)return;
  recent.replaceChildren();
  if(!compactFeedLogs.length)travelFeedMessage(recent,'旅途從這裡開始。');
+ const newest=compactFeedLogs[compactFeedLogs.length-1];
+ const newestDay=newest?journeyDay(newest):null;
  for(let i=compactFeedLogs.length-1;i>=0;i--){
-  const row=makeTravelFeedEntry(compactFeedLogs[i],i===compactFeedLogs.length-1,true);
+  const row=makeTravelFeedEntry(compactFeedLogs[i],i===compactFeedLogs.length-1,true,newestDay);
   recent.prepend(row);
   if(scroll.scrollHeight>scroll.clientHeight){row.remove();break;}
  }
