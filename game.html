@@ -1656,6 +1656,8 @@ input,textarea,.panel p,.journal-list,.journey-entry{user-select:text;-webkit-us
 }
 #worldFrame.painted-ready .ornament-image{opacity:.95}
 #worldFrame.painted-ready .worldFrameArt .legacy-ornament{opacity:0}
+/* Temporarily hide the lower-left illustrated cluster, including its SVG fallback. */
+#worldFrame .ornament-mushrooms,#worldFrame .legacy-mushrooms{display:none!important}
 #worldFrame.painted-ready::before{display:none}
 #worldFrame .ornament-ivy{
  left:1.4%;top:.25%;width:19%;height:12.7%;
@@ -4693,7 +4695,7 @@ html.stage-locked #app .story-panel .narrative{padding:0 4px!important;}
   <g stroke="#c4ad68" stroke-width="2" fill="none" opacity=".65">
    <path d="M80 50 Q127 35 164 43 Q183 46 210 35 M1305 40 Q1336 50 1367 43 Q1408 39 1422 50 M56 551 Q72 579 51 609 M1533 549 Q1518 577 1551 619"/>
   </g>
-  <g class="legacy-ornament" transform="translate(64,607)">
+  <g class="legacy-ornament legacy-mushrooms" transform="translate(64,607)">
    <path d="M0 27 Q3 -8 21 -4 Q40 -7 46 26Z" fill="#aa6e37" stroke="#f0c17a" stroke-width="2"/>
    <rect x="18" y="26" width="10" height="25" rx="2" fill="#c7a783"/>
    <circle cx="9" cy="16" r="2.5" fill="#f4d59c"/><circle cx="27" cy="9" r="3" fill="#f4d59c"/><circle cx="36" cy="18" r="2.5" fill="#f4d59c"/>
@@ -4734,12 +4736,12 @@ html.stage-locked #app .story-panel .narrative{padding:0 4px!important;}
    <path d="M79 570 Q98 552 107 559 Q106 574 79 570Z M106 610 Q123 592 138 602 Q128 616 106 610Z M1490 583 Q1473 571 1462 583 Q1471 591 1490 583Z"/>
    <path d="M180 641 Q175 627 165 629 Q168 640 180 641Z M204 642 Q213 631 225 635 Q219 645 204 642Z M1367 643 Q1376 631 1389 637 Q1380 647 1367 643Z"/>
   </g>
-  <g class="legacy-ornament" transform="translate(111 608)">
+  <g class="legacy-ornament legacy-mushrooms" transform="translate(111 608)">
    <path d="M2 26 Q3 5 20 4 Q37 3 40 26Z" fill="#a76b3b" stroke="#e2b981" stroke-width="1.5"/>
    <path d="M17 26h9v20h-9z" fill="#d4b08b"/>
    <circle cx="12" cy="17" r="2.2" fill="#f4d59c"/><circle cx="26" cy="12" r="2.8" fill="#f4d59c"/>
   </g>
-  <g class="legacy-ornament" transform="translate(38 629)">
+  <g class="legacy-ornament legacy-mushrooms" transform="translate(38 629)">
    <path d="M0 14Q3 0 16 0Q28 0 31 14Z" fill="#93633e" stroke="#d7aa73" stroke-width="1.4"/>
    <path d="M12 14h7v14h-7z" fill="#c6a481"/><circle cx="13" cy="7" r="2" fill="#efcd91"/>
   </g>
