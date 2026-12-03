@@ -4557,6 +4557,33 @@ html #app[data-city-native=true] #placeDrawerList .city-facility-grid > button.c
  background:#4b6452!important;
 }
 </style>
+<style id="travel-journal-polish">
+/* Keep the original card rails. Only restyle its header and log contents. */
+#app #travelFeed #travelToggle{
+ flex:0 0 auto!important;width:auto!important;min-width:54px!important;min-height:32px!important;
+ padding:3px 9px!important;white-space:nowrap!important;writing-mode:horizontal-tb!important;
+ font-size:16px!important;line-height:1.2!important;color:#f3ddb0;
+ border:1px solid #b69a63;background:#244436;border-radius:6px;
+}
+#app #travelFeed #travelLogScroll{
+ overflow-anchor:none;overflow-x:hidden!important;overscroll-behavior:contain;
+}
+#app #travelFeed.collapsed #travelLogScroll{overflow-y:hidden!important;}
+#app #travelFeed:not(.collapsed) #travelLogScroll{overflow-y:auto!important;}
+#app #travelFeed.collapsed .travel-footer,#app #travelFeed .travel-target-label{display:none!important;}
+#app #travelFeed #travelRecent .diary-entry{
+ padding:8px 0!important;margin:0!important;border-bottom:1px solid #c5b38a33;
+}
+#app #travelFeed #travelRecent .diary-entry:last-child{border-bottom:0;}
+#app #travelFeed #travelRecent .diary-earlier{opacity:1;color:#dfd4ba;}
+#app #travelFeed #travelRecent .diary-time{color:#d1b786;line-height:1.3!important;}
+#app #travelFeed #travelRecent .diary-main{color:inherit;line-height:1.4!important;white-space:pre-line!important;}
+#app #travelFeed #travelRecent .diary-latest{color:#fff0cf;}
+#app #travelFeed.collapsed #travelRecent .diary-main{
+ display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2!important;line-clamp:2!important;
+ overflow:hidden!important;text-overflow:ellipsis!important;white-space:normal!important;
+}
+</style>
 </head>
 <body>
 <div id="app"><div id="worldFrame" aria-hidden="true">
@@ -4759,7 +4786,7 @@ html #app[data-city-native=true] #placeDrawerList .city-facility-grid > button.c
 </section>
 <div id="toast" role="status"></div>
 <div id="saveFaultNotice" role="alert" hidden style="position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:9999;max-width:90vw;padding:6px 12px;border:1px solid #e0b67b;background:#492e20;color:#fff2d5;font-size:12px;border-radius:6px;pointer-events:none">存檔尚未成功，請勿關閉遊戲，先確認存檔或匯出資料。</div>
-<section id="travelFeed" class="travel-feed" aria-label="生活與冒險紀錄"><div class="travel-head"><svg class="travel-book" aria-hidden="true" viewBox="0 0 28 25" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 5C10 2.6 5.1 2.3 2 3.3v16.5c4.3-1.4 8.5-.5 12 2.1V5Zm0 0c4-2.4 8.9-2.7 12-1.7v16.5c-4.3-1.4-8.5-.5-12 2.1V5Z" fill="#c5a472" stroke="#f1d39b" stroke-width="1.2"/><path d="M14 6.1v14.1M5.4 7.3c2.2-.2 4 .2 5.6 1M5.4 11c2.2-.2 4 .2 5.6 1m11.6-4.7c-2.2-.2-4 .2-5.6 1m5.6 2.7c-2.2-.2-4 .2-5.6 1" stroke="#6b5435" stroke-width="1.1" stroke-linecap="round"/></svg><strong>旅途紀錄</strong><button id="travelToggle" type="button" aria-expanded="true">收合</button></div><div class="travel-inner"><div class="travel-log-scroll" id="travelLogScroll" role="log" aria-label="旅途訊息" aria-live="polite" aria-relevant="additions"><div id="travelRecent"></div></div><div class="travel-footer"><div class="travel-target-label">目前可前往／互動</div><div class="travel-targets" id="travelTargets"></div><button class="travel-journal-link" id="travelOpenJournal" type="button">全部旅途紀錄</button></div></div><svg class="travel-feather" aria-hidden="true" viewBox="0 0 42 73" xmlns="http://www.w3.org/2000/svg">
+<section id="travelFeed" class="travel-feed" aria-label="生活與冒險紀錄"><div class="travel-head"><svg class="travel-book" aria-hidden="true" viewBox="0 0 28 25" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 5C10 2.6 5.1 2.3 2 3.3v16.5c4.3-1.4 8.5-.5 12 2.1V5Zm0 0c4-2.4 8.9-2.7 12-1.7v16.5c-4.3-1.4-8.5-.5-12 2.1V5Z" fill="#c5a472" stroke="#f1d39b" stroke-width="1.2"/><path d="M14 6.1v14.1M5.4 7.3c2.2-.2 4 .2 5.6 1M5.4 11c2.2-.2 4 .2 5.6 1m11.6-4.7c-2.2-.2-4 .2-5.6 1m5.6 2.7c-2.2-.2-4 .2-5.6 1" stroke="#6b5435" stroke-width="1.1" stroke-linecap="round"/></svg><strong>旅途紀錄</strong><button id="travelToggle" type="button" aria-controls="travelLogScroll" aria-expanded="false">展開</button></div><div class="travel-inner"><div class="travel-log-scroll" id="travelLogScroll" role="log" aria-label="旅途訊息" aria-live="polite" aria-relevant="additions"><div id="travelRecent"></div></div><div class="travel-footer"><div class="travel-target-label">目前可前往／互動</div><div class="travel-targets" id="travelTargets"></div><button class="travel-journal-link" id="travelOpenJournal" type="button">全部旅途紀錄</button></div></div><svg class="travel-feather" aria-hidden="true" viewBox="0 0 42 73" xmlns="http://www.w3.org/2000/svg">
 <path d="M7 70 Q18 55 19 40 Q11 26 20 14 Q27 3 38 2 Q43 21 34 36 Q31 44 22 48 Q18 62 7 70Z" fill="#8e6944" stroke="#4b3b28" stroke-width="1.4"/>
 <path d="M19 46 Q23 25 38 2 M11 62 Q23 43 35 25" fill="none" stroke="#d5ad70" stroke-width="1.1"/>
 <path d="M22 22 l-8 4 m15-10-9 2 m14 8-11 6 m8 7-11-1 m17-18-12 6 m-7 18-9-1" fill="none" stroke="#c39866" stroke-width="1"/>
@@ -8796,31 +8823,34 @@ function journeySummary(e){
  return msg;
 }
 function journalEntries(){return (Array.isArray(s.travelLog)?s.travelLog:[]).filter(e=>e&&typeof e.message==='string');}
-let feedRenderedKey=null;
+let feedRenderedKey=null,feedRenderedActor=null,feedRenderedCompact=true;
+let travelHudExpanded=false;
 function renderFeed(){
  const feed=$('travelFeed');if(!feed)return;
- const compact=s.travelHudMode!=='expanded';
+ const compact=!travelHudExpanded;
  feed.classList.toggle('collapsed',compact);
  $('travelToggle').textContent=compact?'展開':'收合';
  $('travelToggle').setAttribute('aria-label',compact?'展開旅途紀錄':'收合旅途紀錄');
  $('travelToggle').title=compact?'展開旅途紀錄':'收合旅途紀錄';
  $('travelToggle').setAttribute('aria-expanded',String(!compact));
  const scroll=$('travelLogScroll'),recent=$('travelRecent');
- const logs=journalEntries(),shown=compact?logs.slice(-3):logs;
+ scroll.tabIndex=compact?-1:0;
+ const logs=journalEntries(),shown=compact?logs.slice(-2):logs;
  const key=JSON.stringify([compact,shown]);
- if(feedRenderedKey!==key){
-  feedRenderedKey=key;recent.replaceChildren();
+ if(feedRenderedKey!==key||feedRenderedActor!==s){
+  const previousTop=scroll.scrollTop;
+  const followLatest=feedRenderedActor!==s||feedRenderedCompact||scroll.scrollHeight-scroll.clientHeight-previousTop<=8;
+  feedRenderedKey=key;feedRenderedActor=s;feedRenderedCompact=compact;recent.replaceChildren();
   if(!shown.length){const p=document.createElement('p');p.textContent='旅途從這裡開始。';recent.appendChild(p);}
   shown.forEach((e,i)=>{
    const box=document.createElement('div');box.className='travel-event diary-entry '+(i===shown.length-1?'diary-latest':'diary-earlier');
    const clock=document.createElement('div');clock.className='diary-time';clock.textContent=journeyDay(e)?'第 '+journeyDay(e)+' 日 · '+journeyClock(e):'早期紀錄';
-   const main=document.createElement('div');main.className='diary-main';main.textContent=journeySummary(e);
+   const main=document.createElement('div');main.className='diary-main';main.textContent=compact?journeySummary(e):e.message;
    box.append(clock,main);
-   if(e.thought){const thought=document.createElement('div');thought.className='diary-thought';thought.textContent=e.thought;box.appendChild(thought);}
-   if(!compact&&journeySummary(e)!==e.message){const detail=document.createElement('div');detail.className='diary-original';detail.textContent=e.message;box.appendChild(detail);}
+   if(!compact&&e.thought){const thought=document.createElement('div');thought.className='diary-thought';thought.textContent=e.thought;box.appendChild(thought);}
    recent.appendChild(box);
   });
-  requestAnimationFrame(()=>{if(feedRenderedKey===key)scroll.scrollTop=compact?0:scroll.scrollHeight;});
+  scroll.scrollTop=compact?0:followLatest?scroll.scrollHeight:previousTop;
  }
  // Navigation always reuses existing scene actions; it never unlocks hidden areas.
  const links=$('travelTargets');links.replaceChildren();
@@ -10289,11 +10319,10 @@ function renderJourneyDiary(out){
  }
 }
 function journal(tab='discoveries'){if(activeDialogueSurface()&&tab!=='map')return;tickBeetleCare();closePlaceDrawer();$('journalVeil').classList.remove('hidden');journalTab=tab;$('journalTabs').replaceChildren();const tabs=[['journey','旅途'],['discoveries','發現'],['map','地點'],['party','相遇者'],['items','物品與材料'],['bestiary','怪物圖鑑'],['terrarium','生態箱']];for(const [key,label] of tabs){const b=document.createElement('button');b.className='journal-tab'+(tab===key?' selected':'');b.textContent=label;b.onclick=()=>journal(key);$('journalTabs').appendChild(b);}const out=$('journalContent');out.replaceChildren();if(tab==='map'){renderRouteMap(out);return;}if(tab==='items'){renderWalletPanel(out);if(CITY_NATIVE)renderBackpackPanel(out);else renderRecoveredItems(out);return;}if(tab==='bestiary'){renderCreatureBestiary(out);return;}if(tab==='terrarium'){renderRustTerrarium(out);return;}if(tab==='journey'){renderJourneyDiary(out);return;}let list=[];if(tab==='discoveries')list=s.notes.length?s.notes:['目前尚無額外發現。直接往前走也能繼續冒險。'];if(tab==='party')list=s.flags.rescued?s.party.map(i=>roster[i].name+'｜'+roster[i].speech):['尚未與冒險者正式相遇。'];const ul=document.createElement('ul');ul.className='journal-list';for(const item of list){const li=document.createElement('li');li.textContent=item;ul.appendChild(li);}out.appendChild(ul);}
-function setTravelHud(mode){if(!['compact','expanded'].includes(mode))return;s.travelHudMode=mode;save();renderFeed();}
 $('playerStatusButton').onclick=showPlayerStatus;
 $('hudCharacterBtn').onclick=()=>setActiveSideTab('character');
 $('hudSettingsBtn').onclick=()=>$('menuBtn').click();
-$('travelToggle').onclick=()=>setTravelHud(s.travelHudMode==='expanded'?'compact':'expanded');
+$('travelToggle').onclick=()=>{travelHudExpanded=!travelHudExpanded;renderFeed();};
 $('travelOpenJournal').onclick=()=>journal('journey');
 $('regionMapBtn').onclick=()=>journal('map');$('journalBtn').onclick=()=>journal('journey');$('mapBtn').onclick=()=>journal('map');$('journalClose').onclick=()=>$('journalVeil').classList.add('hidden');$('hintBtn').onclick=()=>{showHints=!showHints;renderHotspots();toast(showHints?'僅顯示附近可互動位置，不影響主線':'已隱藏互動提示');};$('menuBtn').onclick=()=>{syncWakeDressSetting();syncActualTimeInput();$('menuVeil').classList.remove('hidden');$('soundBtn').textContent='音效：'+(s.sound?'開啟':'關閉');};$('menuClose').onclick=()=>$('menuVeil').classList.add('hidden');$('dialogClose').onclick=closeDialog;
 if(CITY_NATIVE){
