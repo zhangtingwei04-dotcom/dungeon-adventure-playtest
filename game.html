@@ -4696,6 +4696,81 @@ html.stage-locked #app[data-city-native="true"] .story-panel{display:none!import
 html.stage-locked #app .story-ornament{display:none;}
 html.stage-locked #app .story-panel .narrative{padding:0 4px!important;}
 </style>
+<style id="city-interface-finish-v1">
+/* Appearance only: the fixed stage, art, controls and hit boxes keep their old metrics. */
+html.stage-locked #app[data-city-native="true"]{
+ --city-ui-ivory:#f1e8d3;--city-ui-gold:#ccae73;
+ --city-ui-edge:#857652;--city-ui-seam:#b59d694b;
+ --city-ui-surface:linear-gradient(155deg,#173a32,#102e29 78%);
+ --city-ui-heading:linear-gradient(100deg,#284c3d,#193b32 80%);
+ --city-ui-button:linear-gradient(180deg,#315044,#1b382f);
+ --city-ui-inset:inset 0 1px 0 #eed4a01c;
+}
+html.stage-locked #app[data-city-native="true"] #topGameHud{
+ background:linear-gradient(110deg,#224439,#12322d 45%,#183b32)!important;
+ color:var(--city-ui-ivory)!important;border-color:#b09a64!important;
+ box-shadow:var(--city-ui-inset),0 3px 9px #061b1650!important;
+}
+html.stage-locked #app[data-city-native="true"] #topGameHud :is(.top-hud-clock,.top-hud-location){
+ border-color:var(--city-ui-seam)!important;
+}
+html.stage-locked #app[data-city-native="true"] #topGameHud #hudChapter{color:var(--city-ui-gold)!important;}
+html.stage-locked #app[data-city-native="true"] #topGameHud .top-hud-meter{
+ background:#122b27!important;border-color:#807050!important;
+ box-shadow:inset 0 2px 4px #091a168c;
+}
+html.stage-locked #app[data-city-native="true"] #topGameHud #hudHPFill{
+ background:linear-gradient(#dcac9c,#b56c61 53%,#a65e56)!important;
+}
+html.stage-locked #app[data-city-native="true"] #topGameHud #hudSPFill{
+ background:linear-gradient(#a1c5e5,#6796c2 48%,#537fa8)!important;
+}
+html.stage-locked #app[data-city-native="true"] #topGameHud :is(.top-hud-controls button,#hudWeatherBtn){
+ background:var(--city-ui-button)!important;border-color:#a28d5a!important;
+ box-shadow:var(--city-ui-inset)!important;color:var(--city-ui-ivory)!important;
+}
+html.stage-locked #app[data-city-native="true"] :is(#travelFeed,#placeDrawerPanel,#placeActionPanel){
+ background:var(--city-ui-surface)!important;border-color:var(--city-ui-edge)!important;
+ box-shadow:var(--city-ui-inset),0 3px 7px #071d174a!important;
+}
+html.stage-locked #app[data-city-native="true"] #travelFeed .travel-head,
+html.stage-locked #app[data-city-native="true"] #placeDrawerPanel.is-location-tab .place-drawer-head,
+html.stage-locked #app[data-city-native="true"] #placeDrawerPanel .place-drawer-head{
+ background:var(--city-ui-heading)!important;border-color:var(--city-ui-seam)!important;
+}
+html.stage-locked #app[data-city-native="true"] #journeyMiniMap{
+ border-color:var(--city-ui-edge)!important;
+ box-shadow:inset 0 0 0 1px #dec48915,0 2px 5px #071d1740!important;
+}
+html.stage-locked #app[data-city-native="true"] #sideInfoTabs button:not(.selected){
+ background:var(--city-ui-button)!important;border-color:#8d7c52!important;
+ color:var(--city-ui-ivory)!important;box-shadow:var(--city-ui-inset)!important;
+}
+html.stage-locked #app[data-city-native="true"] #sideInfoTabs button.has-unseen:not(.selected){
+ border-color:#d6b77b!important;box-shadow:inset 0 0 0 1px #e5c4834d,0 0 8px #d7b06d40!important;
+}
+html.stage-locked #app[data-city-native="true"] #sideInfoTabs button.selected{
+ background:linear-gradient(150deg,#665637,#3e3928)!important;border-color:#d0b175!important;
+ color:#fff2d6!important;box-shadow:inset 0 1px 0 #ffe3a54d,inset 0 -2px 0 #c3a66582!important;
+}
+html.stage-locked #app[data-city-native="true"] #placeActionPanel #placePrimaryActions button.city-action-row:not(:active){
+ background:var(--city-ui-button)!important;border-color:#928257!important;
+ box-shadow:var(--city-ui-inset),0 1px 3px #07191346!important;
+}
+html.stage-locked #app[data-city-native="true"] #placeActionPanel #placePrimaryActions button.city-action-row[data-tone="route"]:not(:active){
+ background:linear-gradient(180deg,#394b37,#263e32)!important;border-color:#a79261!important;
+}
+html.stage-locked #app[data-city-native="true"] #sceneFuturePanel{
+ background:var(--city-ui-surface)!important;border-color:#99845a!important;
+ box-shadow:var(--city-ui-inset),0 2px 6px #071d1747!important;
+}
+html.stage-locked #app[data-city-native="true"] #sceneFuturePanel .scene-info-column:not(:last-child){
+ border-color:var(--city-ui-seam)!important;
+}
+html.stage-locked #app[data-city-native="true"] #sceneFuturePanel .scene-info-heading svg{
+ color:var(--city-ui-gold)!important;
+}
+</style>
 </head>
 <body>
 <div id="app"><div id="worldFrame" aria-hidden="true">
