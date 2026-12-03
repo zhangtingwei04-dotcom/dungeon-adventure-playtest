@@ -27,10 +27,10 @@
   {
    id:'residence-floor-2',width:318,plan:residencePlan,
    nodes:{
-    'rental-room':floorNode('出租屋',[3,2.8],[3,1.45]),
-    'rental-corridor':floorNode('二樓走廊',[8,5.55],[8,4.68]),
-    'rental-washroom-entry':floorNode('盥洗前室',[10.5,7.7],[10.5,6.60]),
-    'rental-washroom':floorNode('盥洗間',[10.5,10.25],[10.5,8.78])
+    'rental-room':floorNode('出租屋',[3,2.8],[3,.85]),
+    'rental-corridor':floorNode('二樓走廊',[8,5.55],[5.65,4.88]),
+    'rental-washroom-entry':floorNode('盥洗前室',[10.5,7.7],[10.5,6.48]),
+    'rental-washroom':floorNode('盥洗間',[10.5,10.25],[10.5,8.56])
    },
    routes:[
     route('rental-corridor','rental-room',[8,5.55],[3,5.55],[3,4],[3,2.8]),
