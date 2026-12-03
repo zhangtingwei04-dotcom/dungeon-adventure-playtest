@@ -1,23 +1,41 @@
-/* Local minimap atlas. The map renderer does not know any room IDs.
- * To add a region/floor, add an area with a pixel width, named scene nodes
- * [x,y] in its 76px-tall map, and paths matching actual game routes.
- * Both endpoints must belong to this area. Path points go from 'from' to 'to'.
- * drawFrom skips shared corridor segments visually, not during movement.
+/* Local minimap atlas: add each floor with its scene nodes and same-floor route points.
+ * Optional plan geometry uses grid coordinates. Walls and doors do not grant access.
  */
 (function(root){'use strict';
+ const floorPoint=([x,y])=>[9+x*18.75,3+y*6.3];
+ const floorNode=(name,at,label)=>{
+  const pos=floorPoint(at),labelAt=floorPoint(label);
+  return {name,at:pos,labelDx:labelAt[0]-pos[0],labelDy:labelAt[1]-pos[1]};
+ };
+ const rects=[{"id":"rental-corridor","name":"二樓公共走廊","rect":[0,4,16,2],"shell":false},{"id":"rental-room","name":"主角出租屋","rect":[1,0,4,4],"shell":false},{"id":"resident-room:aino","name":"艾諾房","rect":[5,0,4,4],"shell":true},{"id":"resident-room:tenant-b","name":"住戶房","rect":[9,0,4,4],"shell":true},{"id":"storage-room","name":"共用儲物間","rect":[2,6,3,3],"shell":true},{"id":"rental-washroom-entry","name":"盥洗前室","rect":[9,6,3,2],"shell":false},{"id":"rental-washroom","name":"公共盥洗間","rect":[8,8,5,3],"shell":false}];
+ const openings=[{"to":"rental-room","wallY":4,"centerX":3,"width":1},{"to":"resident-room:aino","wallY":4,"centerX":7,"width":1},{"to":"resident-room:tenant-b","wallY":4,"centerX":11,"width":1},{"to":"storage-room","wallY":6,"centerX":3.5,"width":1},{"to":"rental-washroom-entry","wallY":6,"centerX":10.5,"width":1},{"to":"rental-washroom","wallY":8,"centerX":10.5,"width":1.5}];
+ const residencePlan={
+  rooms:rects.map(r=>{
+   const [x,y,w,h]=r.rect;
+   const label=({'resident-room:aino':'艾諾房','resident-room:tenant-b':'住戶房','storage-room':'儲物間'})[r.id]||r.name;
+   const [x1,y1]=floorPoint([x,y]),[x2,y2]=floorPoint([x+w,y+h]);
+   return {id:r.id,label,shell:r.shell,bounds:[x1,y1,x2,y2]};
+  }),
+  doors:openings.map(d=>{
+   const left=floorPoint([d.centerX-d.width/2,d.wallY]);
+   const right=floorPoint([d.centerX+d.width/2,d.wallY]);
+   return {x1:left[0],x2:right[0],y:left[1],shell:rects.some(r=>r.id===d.to&&r.shell)};
+  })
+ };
+ const route=(from,to,...points)=>({from,to,points:points.map(floorPoint)});
  const areas=[
   {
-   id:'residence-floor-2',width:610,
+   id:'residence-floor-2',width:318,plan:residencePlan,
    nodes:{
-    'rental-room':{name:'出租屋',at:[102,29],labelDx:43,labelDy:-12},
-    'rental-corridor':{name:'二樓走廊',at:[235,50]},
-    'rental-washroom-entry':{name:'盥洗前室',at:[376,50]},
-    'rental-washroom':{name:'盥洗間',at:[516,50]}
+    'rental-room':floorNode('出租屋',[3,2.8],[3,1.45]),
+    'rental-corridor':floorNode('二樓走廊',[8,5.55],[8,4.68]),
+    'rental-washroom-entry':floorNode('盥洗前室',[10.5,7.7],[10.5,6.60]),
+    'rental-washroom':floorNode('盥洗間',[10.5,10.25],[10.5,8.78])
    },
    routes:[
-    {from:'rental-corridor',to:'rental-room',points:[[235,50],[102,50],[102,29]]},
-    {from:'rental-corridor',to:'rental-washroom-entry',points:[[235,50],[376,50]]},
-    {from:'rental-washroom-entry',to:'rental-washroom',points:[[376,50],[516,50]]}
+    route('rental-corridor','rental-room',[8,5.55],[3,5.55],[3,4],[3,2.8]),
+    route('rental-corridor','rental-washroom-entry',[8,5.55],[10.5,5.55],[10.5,6],[10.5,7.7]),
+    route('rental-washroom-entry','rental-washroom',[10.5,7.7],[10.5,8],[10.5,10.25])
    ]
   },
   {
