@@ -4605,29 +4605,6 @@ html #app #travelFeed:not(.collapsed) #travelRecent .diary-thought{
  display:block;font-size:13px;font-weight:600;letter-spacing:.08em;color:#c4d2ba;
 }
 </style>
-<style id="city-destination-dock-v1">
-html.stage-locked #app[data-city-native=true] #placeActionPanel #placePrimaryActions[data-route-dock="compact"]{
- display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px!important;
-}
-html.stage-locked #app[data-city-native=true] #placeActionPanel #placePrimaryActions[data-route-dock="compact"] button.city-action-row{
- min-height:42px!important;padding:3px 6px!important;gap:4px!important;
-}
-html.stage-locked #app[data-city-native=true] #placeActionPanel #placePrimaryActions[data-route-dock="compact"] [data-travel-to="rental-washroom-entry"]{
- grid-column:1 / -1;
-}
-html.stage-locked #app[data-city-native=true] #placeActionPanel #placePrimaryActions[data-route-dock="compact"] .action-title{
- font-size:16px!important;line-height:1.18!important;
-}
-html.stage-locked #app[data-city-native=true] #placeActionPanel #placePrimaryActions[data-route-dock="compact"] .city-action-icon{
- width:14px!important;height:14px!important;flex-basis:14px!important;
-}
-html.stage-locked #app[data-city-native=true] #placeActionPanel #placePrimaryActions[data-route-dock="compact"] .city-action-time{
- font-size:12px!important;padding-left:3px;
-}
-html.stage-locked #app[data-city-native=true] #placeActionPanel #placePrimaryActions[data-route-dock="compact"] [data-travel-allowed="false"]{
- border-style:dashed!important;
-}
-</style>
 <style id="journey-mini-map-style">
 #journeyMiniMap{display:none}
 html.stage-locked #app #journeyMiniMap{
@@ -8230,17 +8207,12 @@ function cityCards(list,append){
 }
 function renderSceneActionDock(host){
  const actions=splitSceneActions(entries()).scene;
- const cityRoutes=CITY_NATIVE?cityInvest.routes(s,cityCore):[];
- const compact=cityRoutes.length>=2&&['rental-corridor','rental-washroom-entry'].includes(s.scene)
-  &&!actions.some(a=>a.scope==='event');
- if(compact)host.dataset.routeDock='compact';else delete host.dataset.routeDock;
  function add(label,fn,kind){
   const button=document.createElement('button');button.type='button';
   button.className='side-main-action '+(kind==='investigation'?'explore':kind);
   if(CITY_NATIVE)paintCityAction(button,label,kind);else setActionVisual(button,kind,label);
   button.onclick=()=>kind==='investigation'||kind==='turn'?guardedAction(fn):runSceneAction(fn);
   host.appendChild(button);
-  return button;
  }
  for(const item of actions.filter(a=>a.scope==='event'))add(item.title,item.fn,'event');
  for(const item of actions.filter(a=>a.scope!=='event'&&!a.routeTo))add(item.title,item.fn,item.fn===searchNearbyRoute?'explore':'primary');
@@ -8253,18 +8225,7 @@ function renderSceneActionDock(host){
  },'investigation');
 
  if(CITY_NATIVE&&s.scene==='rental-corridor')add(cityCorridorFacing==='stairs'?'轉向採光窗':'轉向樓梯',cityTurnCorridor,'turn');
- const destinations=[];
- for(const route of cityRoutes){
-  const reason=route.allowed?'':route.action==='downstairs'?'請先換上外出衣物及鞋子。':'房門已上鎖，需要對應的鑰匙。';
-  const button=add('前往'+names[route.to][0]+' · '+route.minutes+'分鐘',()=>{
-   if(reason){inspectInScene(reason,[{label:'知道了',fn:()=>{}}]);return;}
-   cityAction(route.id,route.action);
-  },'route');
-  button.dataset.travelTo=route.to;button.dataset.travelAllowed=String(route.allowed);
-  if(reason){button.title=reason;button.setAttribute('aria-description',reason);}
-  destinations.push(button);
- }
- if(compact)host.prepend(...destinations);
+ if(CITY_NATIVE)for(const route of cityInvest.routes(s,cityCore)){add('前往'+names[route.to][0]+' · '+route.minutes+'分鐘',()=>{if(!route.allowed){inspectInScene(route.action==='downstairs'?'請先換上外出衣物及鞋子。':'房門已上鎖，需要對應的鑰匙。',[{label:'知道了',fn:()=>{}}]);return;}cityAction(route.id,route.action);},'route');}
  for(const item of actions.filter(a=>a.routeTo))add(item.title,item.fn,'route');
  if(s.scene==='wreck'&&!s.flags.inBattle&&new URLSearchParams(location.search).get('combat-trial')==='1')add('測試苔棘鬃獸戰鬥 · V3',openOpeningCombatTrial,'investigation');
 
