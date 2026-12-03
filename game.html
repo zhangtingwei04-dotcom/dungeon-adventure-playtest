@@ -4580,10 +4580,11 @@ html.stage-locked #app[data-washroom-columns="wide"] #sceneStage {
  top:var(--wash-top)!important;
  height:var(--wash-scene-h)!important;
 }
-/* Keep the complete 16:9 washroom artwork in the shallower scene frame. */
+/* Cover the shorter frame with a 16:9 viewport. Clip the top and bottom at
+   the scene frame instead of stretching the room or showing side bands. */
 html.stage-locked #app[data-washroom-columns="wide"] #citySceneRenderer{
- left:50%;right:auto;width:auto;height:100%;max-width:100%;aspect-ratio:16 / 9;
- transform:translateX(-50%);
+ inset:50% 0 auto;width:100%;height:auto;aspect-ratio:16 / 9;
+ transform:translateY(-50%);
 }
 html.stage-locked #app[data-washroom-columns="wide"] #sceneFuturePanel {
  top:var(--wash-footer-top)!important;height:var(--wash-footer-h)!important;
