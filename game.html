@@ -4581,8 +4581,16 @@ html.stage-locked #app[data-washroom-columns="wide"] #sceneStage {
 html.stage-locked #app[data-washroom-columns="wide"] #sceneFuturePanel {
  top:var(--wash-footer-top)!important;height:var(--wash-footer-h)!important;
 }
+/* Match the tighter right rail in the approved visual reference.
+   Keep the four tabs and fixed-height action group; reclaim space from the scroll area. */
 html.stage-locked #app[data-washroom-columns="wide"] #placeDrawer {
- height:calc(var(--wash-footer-top) + var(--wash-footer-h) - 173px)!important;
+ height:calc(var(--wash-footer-top) + var(--wash-footer-h) - 173px - 24px)!important;
+}
+html.stage-locked #app[data-washroom-columns="wide"] #placeDrawerPanel.is-location-tab #placeDrawerList{
+ padding-bottom:8px!important;
+}
+html.stage-locked #app[data-washroom-columns="wide"] #placeDrawer .location-findings-empty {
+ display:none!important;
 }
 html.stage-locked #app[data-washroom-columns="wide"] #travelFeed {
  left:var(--wash-left)!important;top:var(--wash-top)!important;
@@ -8545,7 +8553,7 @@ function renderPlaceDrawer(){
  const heading=document.createElement('div');heading.className='location-resource-heading';heading.textContent='本地調查紀錄';
  resources.appendChild(heading);
  for(const text of findings.size?findings:['尚無調查紀錄']){
-  const line=document.createElement('p');line.className='location-summary-description';line.textContent=text;resources.appendChild(line);
+  const line=document.createElement('p');line.className='location-summary-description';line.classList.toggle('location-findings-empty',findings.size===0);line.textContent=text;resources.appendChild(line);
  }
  out.appendChild(resources);
  normalizeExploration();
