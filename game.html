@@ -4557,67 +4557,6 @@ html #app[data-city-native=true] #placeDrawerList .city-facility-grid > button.c
  background:#4b6452!important;
 }
 </style>
-
-<style id="washroom-columns-trial-style">
-/* Explicit opt-in, fixed-stage coordinates. The three widths divide the inner
-   rail after two gaps, using the same geometry for the scene and its footer. */
-html.stage-locked #app[data-washroom-columns="wide"] {
- --wash-left:27px;--wash-right:61px;--wash-gap:16px;
- --wash-available:calc(1536px - var(--wash-left) - var(--wash-right) - 2 * var(--wash-gap));
- --wash-left-w:calc(var(--wash-available) * .18);
- --central-column-width:calc(var(--wash-available) * .58);
- --right-column-width:calc(var(--wash-available) * .24);
- --central-column-left:calc(var(--wash-left) + var(--wash-left-w) + var(--wash-gap));
- --right-column-left:calc(var(--central-column-left) + var(--central-column-width) + var(--wash-gap));
- --wash-top:163px;
- --wash-left-bottom:calc(var(--wash-top) + var(--central-column-width) * .5625 + 57px);
- --wash-right-bottom:calc(var(--wash-left-bottom) - 24px);
- --wash-footer-top:558px;
- --wash-footer-h:calc(var(--wash-right-bottom) - var(--wash-footer-top));
- --wash-scene-h:calc(var(--wash-footer-top) - var(--wash-top) - 9px);
-}
-html.stage-locked #app[data-washroom-columns="wide"] #sceneStage {
- top:var(--wash-top)!important;
- height:var(--wash-scene-h)!important;
-}
-/* Cover the shorter frame with a 16:9 viewport. Clip the top and bottom at
-   the scene frame instead of stretching the room or showing side bands. */
-html.stage-locked #app[data-washroom-columns="wide"] #citySceneRenderer{
- inset:50% 0 auto;width:100%;height:auto;aspect-ratio:16 / 9;
- transform:translateY(-50%);
-}
-html.stage-locked #app[data-washroom-columns="wide"] #sceneFuturePanel {
- top:var(--wash-footer-top)!important;height:var(--wash-footer-h)!important;
-}
-/* Match the tighter right rail in the approved visual reference.
-   Keep the four tabs and fixed-height action group; reclaim space from the scroll area. */
-html.stage-locked #app[data-washroom-columns="wide"] #placeDrawer {
- height:calc(var(--wash-right-bottom) - 173px)!important;
-}
-html.stage-locked #app[data-washroom-columns="wide"] #placeDrawerPanel.is-location-tab #placeDrawerList{
- padding-bottom:8px!important;
-}
-html.stage-locked #app[data-washroom-columns="wide"] #placeDrawer .location-findings-empty {
- display:none!important;
-}
-html.stage-locked #app[data-washroom-columns="wide"] #travelFeed {
- left:var(--wash-left)!important;top:var(--wash-top)!important;
- width:var(--wash-left-w)!important;
- height:calc(var(--wash-left-bottom) - var(--wash-top))!important;
-}
-html.stage-locked #app[data-washroom-columns="wide"] .story-panel,
-html.stage-locked #app[data-washroom-columns="wide"] #travelFeed .travel-footer,
-html.stage-locked #app[data-washroom-columns="wide"] #travelFeed.collapsed :is(.diary-time,.diary-thought) {
- display:none!important;
-}
-html.stage-locked #app[data-washroom-columns="wide"] #travelToggle {
- flex:0 0 auto!important;width:auto!important;min-width:4em!important;
- padding-inline:9px!important;white-space:nowrap!important;writing-mode:horizontal-tb!important;
-}
-html.stage-locked #app[data-washroom-columns="wide"] #travelLogScroll {
- overflow-y:auto!important;overscroll-behavior:contain;
-}
-</style>
 </head>
 <body>
 <div id="app"><div id="worldFrame" aria-hidden="true">
@@ -5038,10 +4977,7 @@ const CITY_NATIVE=window.DungeonRenderResourcesV1.campaignProfile(location.searc
 const AINO_TRIAL_MODE=CITY_NATIVE?new URLSearchParams(location.search).get('aino-trial'):null;
 const AINO_TRIAL=['meet','wash','bath','after','away','before','reroute','stall-near','departed','curtain','entry-door','hall-door'].includes(AINO_TRIAL_MODE);
 const BAG_TRIAL=CITY_NATIVE&&!AINO_TRIAL&&new URLSearchParams(location.search).get('bag-trial')==='1';
-const WASHROOM_LAYOUT_MODE=CITY_NATIVE?new URLSearchParams(location.search).get('washroom-layout'):null;
-const WASHROOM_LAYOUT_TRIAL=['wide','classic'].includes(WASHROOM_LAYOUT_MODE);
-let washroomWideLayout=WASHROOM_LAYOUT_MODE==='wide';
-const CITY_TRANSIENT=BAG_TRIAL||AINO_TRIAL||WASHROOM_LAYOUT_TRIAL;
+const CITY_TRANSIENT=BAG_TRIAL||AINO_TRIAL;
 const cityCore=window.DungeonCityOpeningV1,cityInvest=window.DungeonCityInvestigationV1,citySlot=window.DungeonCityCampaignSaveV1;
 const cityJournal=window.DungeonJournalSaveV1.create({key:citySlot.key+'_journal_v1',valid:citySlot.valid,capacity:5});
 let citySaveBlocked=false,cityObserving=false,cityFrame=null,cityBusy=false,cityCurtainAnimating=false;
@@ -8561,7 +8497,7 @@ function renderPlaceDrawer(){
  const heading=document.createElement('div');heading.className='location-resource-heading';heading.textContent='本地調查紀錄';
  resources.appendChild(heading);
  for(const text of findings.size?findings:['尚無調查紀錄']){
-  const line=document.createElement('p');line.className='location-summary-description';line.classList.toggle('location-findings-empty',findings.size===0);line.textContent=text;resources.appendChild(line);
+  const line=document.createElement('p');line.className='location-summary-description';line.textContent=text;resources.appendChild(line);
  }
  out.appendChild(resources);
  normalizeExploration();
@@ -8766,12 +8702,6 @@ function validSave(j){return window.DungeonSaveV1.valid(j,names);}
 function load(){try{return window.DungeonSaveV1.read(localStorage,KEY,names);}catch{return null;}}
 function cityInitial(){const a=cityCore.create();return {...initial(),...a,cityCampaign:true,cityInvestigated:{},visits:{'rental-room':1}};}
 function loadCityNative(){
- if(WASHROOM_LAYOUT_TRIAL){
-  const actor=cityInitial();
-  actor.scene='rental-washroom';actor.visits[actor.scene]=1;
-  window.DungeonEventsV1.appendTravel(actor,'daily','走進公共盥洗間。');
-  return actor;
- }
  if(AINO_TRIAL){
   const actor=cityInitial(),core=window.DungeonNpcCoreV1,clock=window.DungeonGameTimeV1,trace=window.DungeonLifeTracesV1;
   if(['before','reroute','stall-near'].includes(AINO_TRIAL_MODE)){
@@ -8876,9 +8806,8 @@ function renderFeed(){
  $('travelToggle').title=compact?'展開旅途紀錄':'收合旅途紀錄';
  $('travelToggle').setAttribute('aria-expanded',String(!compact));
  const scroll=$('travelLogScroll'),recent=$('travelRecent');
- const wide=feed.closest('#app').dataset.washroomColumns==='wide';
- const logs=journalEntries(),shown=compact?logs.slice(wide?-2:-3):logs;
- const key=JSON.stringify([compact,wide,shown]);
+ const logs=journalEntries(),shown=compact?logs.slice(-3):logs;
+ const key=JSON.stringify([compact,shown]);
  if(feedRenderedKey!==key){
   feedRenderedKey=key;recent.replaceChildren();
   if(!shown.length){const p=document.createElement('p');p.textContent='旅途從這裡開始。';recent.appendChild(p);}
@@ -9767,9 +9696,7 @@ function renderSceneInfoBar(){
  [observation,companions,clues].forEach((node,i)=>{node.scrollTop=previousScene===s.scene?lastScrolls[i]:0;});
 }
 
-function render(){
- if(WASHROOM_LAYOUT_TRIAL){const app=$('app');if(washroomWideLayout&&s.scene==='rental-washroom')app.dataset.washroomColumns='wide';else delete app.dataset.washroomColumns;}
- window.DungeonUIAudioV1?.setEnabled(!!s.sound);if(!names[s.scene])s.scene='wreck';normalizeGameTime();tickBeetleCare();$('place').textContent=names[s.scene][0];$('hudPlace').textContent=names[s.scene][0];$('hudChapter').textContent=s.flags.morning?'CHAPTER 02':'CHAPTER 01';syncTimeAtmosphere();$('partyChip').textContent=s.flags.rescued?'與冒險者相遇':'獨自探索';$('hpChip').textContent=`體力 ${s.hp}/${s.maxHp}`;renderPlayerStatus();$('chapterChip').textContent=s.flags.morning?'第二章 · 清晨':s.flags.chapterDone?'第一章片段完成':'第一章';const texts={
+function render(){window.DungeonUIAudioV1?.setEnabled(!!s.sound);if(!names[s.scene])s.scene='wreck';normalizeGameTime();tickBeetleCare();$('place').textContent=names[s.scene][0];$('hudPlace').textContent=names[s.scene][0];$('hudChapter').textContent=s.flags.morning?'CHAPTER 02':'CHAPTER 01';syncTimeAtmosphere();$('partyChip').textContent=s.flags.rescued?'與冒險者相遇':'獨自探索';$('hpChip').textContent=`體力 ${s.hp}/${s.maxHp}`;renderPlayerStatus();$('chapterChip').textContent=s.flags.morning?'第二章 · 清晨':s.flags.chapterDone?'第一章片段完成':'第一章';const texts={
  wreck:openingView().exhausted?'天色漸暗。循著車輪旁的車轍找到道路，或許能找到其他人。':'你從毀壞的車篷下爬出來，泥土的涼意讓你逐漸清醒。',
  trail:s.flags.rescued?'你沿著車轍走到林道，遠方的城鎮逐漸清晰。可以回望事故現場，也可以繼續前進。':'樹影遮住前方道路。你可以搜索林邊的舊物與生物痕跡，或花一點時間辨認道路，將發現的岔路逐一記入地圖。',
  clearing:'陌生的風聲、樹根間的微光。你可以接近，也可以完全不理會。',
@@ -10759,22 +10686,10 @@ function frame(ms){
  }
 }if(CITY_NATIVE){
  $('startVeil').classList.add('hidden');
- if(AINO_TRIAL&&!WASHROOM_LAYOUT_TRIAL){sceneActionView={actor:s,scene:s.scene};$('restartBtn').hidden=true;$('menuStatus').textContent='艾諾獨立測試：不會覆寫正式旅程。';ainoTrialLinks($('menuVeil').querySelector('.panel'));}
+ if(AINO_TRIAL){sceneActionView={actor:s,scene:s.scene};$('restartBtn').hidden=true;$('menuStatus').textContent='艾諾獨立測試：不會覆寫正式旅程。';ainoTrialLinks($('menuVeil').querySelector('.panel'));}
  for(const id of ['importBtn','restorePreviousBtn','exportPreviousBtn','exportBtn','battlePlaytestBtn'])if($(id))$(id).hidden=true;
  const home=document.createElement('a');home.className='choice';home.href='./';home.textContent='返回遊戲主選單';$('menuVeil').querySelector('.panel').appendChild(home);
- if(WASHROOM_LAYOUT_TRIAL){
-  $('restartBtn').hidden=true;
-  $('menuStatus').textContent='盥洗間版面測試：不會覆寫正式旅程。';
-  const toggle=document.createElement('button');toggle.id='washroomLayoutToggle';toggle.className='choice';toggle.type='button';
-  const label=()=>toggle.textContent=washroomWideLayout?'切回原版排版':'試用 18／58／24 排版';
-  label();toggle.onclick=()=>{
-   washroomWideLayout=!washroomWideLayout;label();
-   const url=new URL(location.href);url.searchParams.set('washroom-layout',washroomWideLayout?'wide':'classic');history.replaceState(null,'',url);
-   $('menuVeil').classList.add('hidden');render();
-  };
-  $('menuVeil').querySelector('.panel').prepend(toggle);
- }
- try{history.replaceState(null,'',location.pathname+'?campaign=city'+(WASHROOM_LAYOUT_TRIAL?'&washroom-layout='+WASHROOM_LAYOUT_MODE:AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:''));}catch{}
+ try{history.replaceState(null,'',location.pathname+'?campaign=city'+(AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:''));}catch{}
 }
 requestAnimationFrame(frame);render();
  if(!CITY_NATIVE&&!DEV_PREVIEW_MODE){const launch=new URLSearchParams(location.search).get('launch');if(launch==='new')$('startBtn').click();else if(launch==='continue'&&hasSave)$('continueBtn').click();if(launch==='new'||launch==='continue'){try{const u=new URL(location.href);u.searchParams.delete('launch');history.replaceState(null,'',u.pathname+u.search+u.hash);}catch{}}}
