@@ -4664,7 +4664,6 @@ html.stage-locked #app #journeyMiniMap:has(#miniMapChart[data-map-kind="floor-pl
 }
 #miniMapChart[data-map-kind="floor-plan"] .mini-map-active-pin{width:13px;height:17px;}
 #journeyMiniMap[data-scene="rental-washroom-entry"] #miniMapChart[data-map-kind="floor-plan"] .mini-map-active-pin{width:9px;height:11px;}
-#miniMapChart .mini-map-threshold{fill:#e2c27944;}
 #miniMapChart .mini-map-floor{fill:#203c31;}
 #miniMapChart .mini-map-floor.is-shell{fill:#192f2a;}
 #miniMapChart .mini-map-floor.is-current{fill:#4a5135;}
@@ -4672,8 +4671,11 @@ html.stage-locked #app #journeyMiniMap:has(#miniMapChart[data-map-kind="floor-pl
 #miniMapChart .mini-map-wall.is-shell{stroke:#7e7559;stroke-dasharray:3 2;}
 #miniMapChart .mini-map-door{stroke:#f3d088;stroke-width:1.9;fill:none;vector-effect:non-scaling-stroke;stroke-linecap:square;}
 #miniMapChart .mini-map-door.is-shell{stroke:#82765f;stroke-width:1.2;}
-#miniMapChart .mini-map-door-swing{stroke:#e2bd76;stroke-width:1;fill:none;opacity:.38;vector-effect:non-scaling-stroke;}
-#miniMapChart .mini-map-door-leaf{stroke:#f3d088;stroke-width:1.7;fill:none;stroke-linecap:round;vector-effect:non-scaling-stroke;}
+#miniMapChart .mini-map-door-swing{stroke:#ac7856;stroke-width:1;fill:none;opacity:.56;vector-effect:non-scaling-stroke;}
+#miniMapChart .mini-map-door-leaf{
+ stroke:#b48765;stroke-width:2.5;fill:none;stroke-linecap:round;vector-effect:non-scaling-stroke;
+ filter:drop-shadow(0 1px .6px #271d16);
+}
 #miniMapChart .mini-map-shell-label{
  position:absolute;transform:translate(-50%,-50%);white-space:nowrap;
  color:#aba080;font-size:13px;line-height:1.2;
@@ -10448,22 +10450,18 @@ function drawAtlasFloorPlan(art,world,plan){
  }
  const movable=new Map();
  for(const d of plan.doors){
-  if(!d.shell)art.appendChild(miniMapSvg('rect',{x:d.x1+1,y:d.y-1.2,width:d.x2-d.x1-2,height:2.4,class:'mini-map-threshold'}));
-  if(d.kind==='inward-door'){
-   const leaf=(d.x2-d.x1)*.88,rise=leaf*.43;
-   art.appendChild(miniMapSvg('path',{d:'M'+d.x1+' '+(d.y-rise)+'a'+leaf+' '+rise+' 0 0 1 '+leaf+' '+rise,class:'mini-map-door-swing'}));
-  }
-  const depth=d.shell ? .85 : 1.55;
-  const marks=[d.x1,d.x2].map((x,i)=>{
-   const dx=(i?1:-1)*(d.shell?0:2);
-   return 'M'+(x+dx)+' '+(d.y-depth)+'H'+x+'V'+(d.y+depth)+'H'+(x+dx);
-  }).join(' ');
-  art.appendChild(miniMapSvg('path',{d:marks,class:'mini-map-door'+(d.shell?' is-shell':'')+(d.kind==='inward-door'?' is-inward':'')}));
   if(!d.shell&&d.kind){
+   if(d.kind==='inward-door'){
+    const length=(d.x2-d.x1)*.88,rise=length*.43;
+    art.appendChild(miniMapSvg('path',{d:'M'+d.x1+' '+(d.y-rise)+'a'+length+' '+rise+' 0 0 1 '+length+' '+rise,class:'mini-map-door-swing'}));
+   }
    const leaf=miniMapSvg('path',{class:'mini-map-door-leaf','data-map-door':d.id});
    const door={spec:d,leaf};
    art.appendChild(leaf);movable.set(d.id,door);paintAtlasDoor(door,0);
+   continue;
   }
+  const marks=[d.x1,d.x2].map(x=>'M'+x+' '+(d.y-.85)+'v1.7').join(' ');
+  art.appendChild(miniMapSvg('path',{d:marks,class:'mini-map-door'+(d.shell?' is-shell':'')}));
  }
  return movable;
 }
@@ -10518,29 +10516,48 @@ function atlasDoorCrossing(segments,door){
  }
  return null;
 }
+function atlasDoorTimeline(crossing,total,duration){
+ if(!(crossing>0&&crossing<total))return null;
+ const approach=crossing-Math.min(12,crossing*.75);
+ const near=crossing-Math.min(1.7,crossing*.22);
+ const through=crossing+Math.min(4,(total-crossing)*.57);
+ const approachTime=duration*approach/total;
+ const openTime=310,passTime=170,closeTime=330;
+ const openedAt=approachTime+openTime,passedAt=openedAt+passTime;
+ const tailTime=Math.max(closeTime,duration*(total-through)/total);
+ const ease=t=>t*t*(3-2*t);
+ return {duration:passedAt+tailTime,sample(ms){
+  if(ms<approachTime)return {distance:approach*ms/approachTime,open:0};
+  if(ms<openedAt){
+   const t=ease((ms-approachTime)/openTime);
+   return {distance:approach+(near-approach)*t,open:t};
+  }
+  if(ms<passedAt){
+   const t=(ms-openedAt)/passTime;
+   return {distance:near+(through-near)*t,open:1};
+  }
+  const tail=Math.min(1,(ms-passedAt)/tailTime);
+  return {distance:through+(total-through)*tail,open:1-ease(Math.min(1,(ms-passedAt)/closeTime))};
+ }};
+}
 function animateAtlasPin(points,doorId){
  const st=atlasState;
  const segments=points.slice(1).map((to,i)=>({from:points[i],to,length:Math.hypot(to[0]-points[i][0],to[1]-points[i][1])})).filter(seg=>seg.length);
  const total=segments.reduce((n,seg)=>n+seg.length,0),duration=Math.min(620,Math.max(280,total*2.1));
  if(!total||miniMapReducedMotion.matches){positionAtlasPin(points.at(-1));return;}
- const door=st.doors?.get(doorId),crossing=atlasDoorCrossing(segments,door);
- const lead=crossing===null?0:Math.min(crossing,10);
- const tail=crossing===null?0:Math.min(total-crossing,10);
- const start=performance.now();
- const crossingDoor=lead>0&&tail>0;
- let elapsed=0,last=start,passedDoor=false;
+ const door=st.doors?.get(doorId);
+ const timeline=atlasDoorTimeline(atlasDoorCrossing(segments,door),total,duration);
+ const start=performance.now(),end=timeline?.duration??duration;
+ let elapsed=0,last=start;
  st.chart.dataset.moving='true';
  function step(now){
-  // Scene decoding can stall a frame. Do not skip the open phase on return.
+  // Do not skip across a doorway if scene artwork stalls a frame.
   elapsed+=Math.min(34,Math.max(0,now-last));last=now;
-  const t=Math.min(1,(crossingDoor?elapsed:now-start)/duration);
+  const ms=Math.min(end,timeline?elapsed:now-start),t=ms/end;
   let distance=total*t*t*(3-2*t);
-  if(crossingDoor&&!passedDoor&&distance>=crossing){distance=crossing;passedDoor=true;}
-  if(crossingDoor){
-   // Open just before the actual doorway, and close once the pin is past it.
-   const ramp=distance<=crossing?(distance-crossing+lead)/(lead*.72):(crossing+tail-distance)/(tail*.72);
-   const f=Math.max(0,Math.min(1,ramp));
-   paintAtlasDoor(door,f*f*(3-2*f));
+  if(timeline){
+   const state=timeline.sample(ms);
+   distance=state.distance;paintAtlasDoor(door,state.open);
   }
   for(const seg of segments){
    if(distance<=seg.length){
@@ -10550,7 +10567,7 @@ function animateAtlasPin(points,doorId){
    }
    distance-=seg.length;
   }
-  if(t<1)st.frame=requestAnimationFrame(step);
+  if(ms<end)st.frame=requestAnimationFrame(step);
   else{positionAtlasPin(points.at(-1));if(door)paintAtlasDoor(door,0);st.frame=0;delete st.chart.dataset.moving;}
  }
  st.frame=requestAnimationFrame(step);
