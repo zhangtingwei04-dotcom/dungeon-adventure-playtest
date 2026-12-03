@@ -4570,13 +4570,20 @@ html.stage-locked #app[data-washroom-columns="wide"] {
  --central-column-left:calc(var(--wash-left) + var(--wash-left-w) + var(--wash-gap));
  --right-column-left:calc(var(--central-column-left) + var(--central-column-width) + var(--wash-gap));
  --wash-top:163px;
- --wash-scene-h:calc(var(--central-column-width) * .5625);
- --wash-footer-top:calc(var(--wash-top) + var(--wash-scene-h) + 9px);
- --wash-footer-h:48px;
+ --wash-left-bottom:calc(var(--wash-top) + var(--central-column-width) * .5625 + 57px);
+ --wash-right-bottom:calc(var(--wash-left-bottom) - 24px);
+ --wash-footer-top:558px;
+ --wash-footer-h:calc(var(--wash-right-bottom) - var(--wash-footer-top));
+ --wash-scene-h:calc(var(--wash-footer-top) - var(--wash-top) - 9px);
 }
 html.stage-locked #app[data-washroom-columns="wide"] #sceneStage {
  top:var(--wash-top)!important;
  height:var(--wash-scene-h)!important;
+}
+/* Keep the complete 16:9 washroom artwork in the shallower scene frame. */
+html.stage-locked #app[data-washroom-columns="wide"] #citySceneRenderer{
+ left:50%;right:auto;width:auto;height:100%;max-width:100%;aspect-ratio:16 / 9;
+ transform:translateX(-50%);
 }
 html.stage-locked #app[data-washroom-columns="wide"] #sceneFuturePanel {
  top:var(--wash-footer-top)!important;height:var(--wash-footer-h)!important;
@@ -4584,7 +4591,7 @@ html.stage-locked #app[data-washroom-columns="wide"] #sceneFuturePanel {
 /* Match the tighter right rail in the approved visual reference.
    Keep the four tabs and fixed-height action group; reclaim space from the scroll area. */
 html.stage-locked #app[data-washroom-columns="wide"] #placeDrawer {
- height:calc(var(--wash-footer-top) + var(--wash-footer-h) - 173px - 24px)!important;
+ height:calc(var(--wash-right-bottom) - 173px)!important;
 }
 html.stage-locked #app[data-washroom-columns="wide"] #placeDrawerPanel.is-location-tab #placeDrawerList{
  padding-bottom:8px!important;
@@ -4595,7 +4602,7 @@ html.stage-locked #app[data-washroom-columns="wide"] #placeDrawer .location-find
 html.stage-locked #app[data-washroom-columns="wide"] #travelFeed {
  left:var(--wash-left)!important;top:var(--wash-top)!important;
  width:var(--wash-left-w)!important;
- height:calc(var(--wash-footer-top) + var(--wash-footer-h) - var(--wash-top))!important;
+ height:calc(var(--wash-left-bottom) - var(--wash-top))!important;
 }
 html.stage-locked #app[data-washroom-columns="wide"] .story-panel,
 html.stage-locked #app[data-washroom-columns="wide"] #travelFeed .travel-footer,
