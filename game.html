@@ -4787,6 +4787,37 @@ html.stage-locked #app[data-city-native="true"] #sceneStage{
   0 5px 8px 4px #091b1770!important;
 }
 </style>
+<style id="right-actions-washroom-trial">
+@supports (display:flex){
+html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-action-trial] #placeActionPanel{
+ flex:0 0 112px!important;justify-content:flex-end;
+}
+html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-action-trial] #placePrimaryActions button[data-tone="route"]:not(:active){
+ background:linear-gradient(#655638,#443927)!important;border-color:#c5a36c!important;
+ color:#fff0d1!important;box-shadow:inset 0 1px #f3d6a33d!important;
+}
+html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-action-home] #placeActionPanel{flex-basis:64px!important}
+html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-action-home] #placeDrawerPanel.is-location-tab .place-drawer-head{display:none!important}
+#placeDrawer[data-washroom-action-home] .washroom-trial-location{
+ display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 8px;
+ background:#1d3b30;border:1px solid #8d7952;border-radius:7px;color:#eee4ca;font-size:16px;
+}
+#placeDrawer[data-washroom-action-home] .washroom-trial-location .washroom-trial-detail{
+ min-height:35px;padding:3px 6px;color:#e4cb9e;background:transparent;border:0;
+ font-size:15px;cursor:pointer;
+}
+#placeDrawer[data-washroom-action-home] .washroom-trial-detail::after{content:'⌄';margin-inline-start:5px}
+#placeDrawer[data-washroom-action-home] .washroom-trial-detail[aria-expanded="true"]::after{content:'⌃'}
+#placeDrawer[data-washroom-action-home] .washroom-trial-heading{
+ padding:0 0 5px;margin:9px 0 7px;color:#e7d0a4;font-size:18px;border-bottom:1px solid #a18a5954;
+}
+#placeDrawer[data-washroom-action-home] .washroom-trial-actions{display:flex;flex-direction:column;gap:6px}
+#placeDrawer[data-washroom-action-home] .washroom-trial-actions button.city-action-row{
+ width:100%!important;margin:0!important;cursor:pointer;
+}
+#placeDrawer[data-washroom-action-home] .washroom-trial-actions button.city-action-row[data-trial-object]::after{content:'›';color:#d3b884;font-size:21px}
+}
+</style>
 </head>
 <body>
 <div id="app"><div id="worldFrame" aria-hidden="true">
@@ -7766,9 +7797,9 @@ $('sceneStage').addEventListener('click',event=>{
  const id=renderer.hitTest((event.clientX-bounds.left)*cityFrame.clientWidth/bounds.width,(event.clientY-bounds.top)*cityFrame.clientHeight/bounds.height);
  guardedAction(()=>{if(id){if(s.sound)void window.DungeonUIAudioV1?.play('select');cityObject(id);}else cityClearSelection();});
 });
-function cityDiscover(){
+function cityDiscover(stayOnActions=false){
  const found=cityInvest.discover(s,cityCore,window.DungeonGameTimeV1,window.DungeonEventsV1);
- sceneActionView={actor:s,scene:s.scene};render();
+ sceneActionView=stayOnActions?null:{actor:s,scene:s.scene};render();
  if(found.length)openSceneDialogue([{kind:'narration',text:s.scene==='rental-room'?'你環顧房間，家具和昨晚收拾好的衣物都在原處。':s.scene==='rental-corridor'?'長廊兩側排列著房門，一端是採光窗，另一端是下樓的樓梯。':s.scene==='rental-washroom-entry'?'前室設有置物長椅與洗手台，正前方的雙拉門通往盥洗間。':s.scene==='rental-washroom'?'你環顧盥洗間，洗手盆、鏡子與遮簾隔間供住戶共用。':'你留意到附近的住宅入口與燈火會事務所。'}],'investigation-entry');
 }
 function cityLeaveWardrobe(){if(cityCore.leaveWardrobe(s))render();}
@@ -8614,6 +8645,36 @@ function renderSceneActionView(out){
  }
  appendInvestigationCards(list,cards,append);
 }
+// A linked washroom-only trial; never changes discovery, occupancy, or travel authority.
+const rightActionsTrialEnabled=CITY_NATIVE&&new URLSearchParams(location.search).get('right-actions')==='1';
+let rightActionsDetailsOpen=false;
+function renderRightActionsHeader(out){
+ const row=document.createElement('div');row.className='washroom-trial-location';
+ const where=document.createElement('span');where.textContent='住宅區・二樓';
+ const details=document.createElement('button');details.type='button';details.className='washroom-trial-detail';
+ details.textContent=rightActionsDetailsOpen?'收合地點詳情':'地點詳情';
+ details.setAttribute('aria-expanded',String(rightActionsDetailsOpen));
+ details.onclick=()=>{if(cityBusy||activeDialogueSurface())return;rightActionsDetailsOpen=!rightActionsDetailsOpen;renderPlaceDrawer();out.scrollTop=0;out.querySelector('.washroom-trial-detail')?.focus({preventScroll:true});};
+ row.append(where,details);out.appendChild(row);
+}
+function renderRightActionsList(out){
+ const title=document.createElement('h3');title.className='washroom-trial-heading';title.textContent='調查／其他行動';out.appendChild(title);
+ const list=document.createElement('div');list.className='washroom-trial-actions';out.appendChild(list);
+ function add(label,fn,kind='primary',id=''){
+  const button=document.createElement('button');button.type='button';
+  paintCityAction(button,label,kind);button.disabled=cityBusy;
+  if(id)button.dataset.trialObject=id;
+  button.onclick=fn;list.appendChild(button);
+ }
+ if(cityInvest.objects(cityCore,s.scene).some(o=>!cityInvest.known(s).includes(o.id)))add('調查周遭 · 2分鐘',()=>runSceneAction(()=>cityDiscover(true)),'investigation');
+ for(const resident of window.DungeonNpcCoreV1?.encounterOptions(s)||[])add('與'+resident.label+'交談',()=>guardedAction(()=>cityNpcConversation(resident.id)));
+ for(const object of cityInvest.visible(s,cityCore)){
+  if(object.id==='return')continue;
+  add(object.name,()=>guardedAction(()=>cityObject(object.id)),'primary',object.id);
+ }
+ if(!list.childElementCount)sideInfoText(list,'目前沒有可調查的項目。');
+ ainoTrialLinks(list);
+}
 function renderPlaceDrawer(){
  if($('battleSurface').dataset.embeddedTrial==='true')return;
  if(sceneActionView&&(sceneActionView.actor!==s||sceneActionView.scene!==s.scene||s.flags.inBattle))sceneActionView=null;
@@ -8622,7 +8683,13 @@ function renderPlaceDrawer(){
  // Keep location-list scroll position when a new event, item, or route causes a render.
  // Reuse the existing image element so embedded art is not decoded on every update.
  const combat=!!s.flags.inBattle;
- $('placeDrawer').dataset.combat=String(combat);
+ const trial=rightActionsTrialEnabled&&!combat&&s.scene==='rental-washroom';
+ const trialHome=trial&&!sceneActionView&&activeSideTab==='locations';
+ const drawer=$('placeDrawer');
+ drawer.dataset.combat=String(combat);
+ drawer.toggleAttribute('data-washroom-action-trial',trial);
+ drawer.toggleAttribute('data-washroom-action-home',trialHome);
+ if(!trial) rightActionsDetailsOpen=false;
  const shownTab=combat?'combat':sceneActionView?'investigation':activeSideTab;
  const shownObject=cityObjectSelection()?.objectId||'';
  const sameContext=out.dataset.renderedTab===shownTab&&out.dataset.renderedScene===s.scene&&(out.dataset.renderedObject||'')===shownObject;
@@ -8635,6 +8702,7 @@ function renderPlaceDrawer(){
  out.replaceChildren();
  const actionHost=$('placePrimaryActions');actionHost.replaceChildren();
  if(!combat)renderSceneActionDock(actionHost);
+ if(trialHome)actionHost.querySelector('button[aria-label="調查／其他行動"]')?.remove();
  const namesByTab={locations:'地點資訊',character:'角色狀態',equipment:'裝備欄',inventory:'背包'};
  $('sidePanelTitle').textContent=namesByTab[activeSideTab];
  $('placeDrawerSummary').textContent='';
@@ -8660,6 +8728,10 @@ function renderPlaceDrawer(){
  if(cityObjectSelection()){renderCityObjectPanel(out);out.scrollTop=priorScroll;return;}
  if(sceneActionView){renderSceneActionView(out);out.scrollTop=priorScroll;return;}
  if(activeSideTab!=='locations'){renderSideTab(activeSideTab,out);out.scrollTop=priorScroll;return;}
+ if(trialHome){
+  renderRightActionsHeader(out);
+  if(!rightActionsDetailsOpen){renderRightActionsList(out);out.scrollTop=priorScroll;return;}
+ }
  const previewTitle=names[previewId][0];
  const locationMeta=previewId==='wreck'&&wreckCleared()?{...LOCATION_CARD_META.wreck,description:'馬車和散落的貨物已移走，林道旁只剩車輪壓過的泥痕。'}:
   LOCATION_CARD_META[previewId]||{area:'未知區域',kind:'探索地點',description:names[previewId]?.[1]||''};
