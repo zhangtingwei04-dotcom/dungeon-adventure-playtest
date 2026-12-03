@@ -4605,6 +4605,45 @@ html #app #travelFeed:not(.collapsed) #travelRecent .diary-thought{
  display:block;font-size:13px;font-weight:600;letter-spacing:.08em;color:#c4d2ba;
 }
 </style>
+<style id="journey-mini-map-style">
+#journeyMiniMap{display:none}
+html.stage-locked #app #journeyMiniMap{
+ position:absolute;z-index:3;left:27px;top:425px;width:338px;height:142px;
+ display:flex;flex-direction:column;overflow:hidden;border:1px solid #b29c70;
+ border-radius:12px;background:linear-gradient(160deg,#193a31,#102c29 70%);color:#efe3c7;
+}
+#journeyMiniMap .mini-map-head{
+ min-height:31px;display:flex;justify-content:space-between;align-items:center;padding:2px 10px;
+ border-bottom:1px solid #b9a16b65;background:#244a3b;font-size:18px;line-height:1.2;
+}
+#journeyMiniMap .mini-map-kicker{font-size:14px;color:#ded1a9;}
+#miniMapChart{
+ position:relative;flex:1 1 auto;min-height:0;margin:3px 9px;
+ background:radial-gradient(ellipse,#c9ae6b19,transparent 72%),
+  repeating-linear-gradient(0deg,transparent 0 17px,#b6bb8d14 17px 18px),
+  repeating-linear-gradient(90deg,transparent 0 17px,#b6bb8d14 17px 18px);
+}
+#miniMapChart svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;}
+#miniMapChart .mini-map-link{stroke:#b8ac7c;stroke-width:1.4;fill:none;}
+#miniMapChart .mini-map-link.is-blocked{stroke-dasharray:3 3;opacity:.65;}
+#miniMapChart .mini-map-node{
+ position:absolute;transform:translate(-50%,-50%);max-width:33%;overflow:hidden;
+ white-space:nowrap;text-overflow:ellipsis;font-size:16px;line-height:1.15;padding:3px 5px;
+ border:1px solid #8e8a62;border-radius:5px;background:#203d32;color:#eee6d0;
+}
+#miniMapChart .mini-map-halo{fill:#eebc6529;stroke:#dfba70;stroke-width:1;}
+#miniMapChart .mini-map-pin{fill:#ffe09a;stroke:#503c21;stroke-width:1.2;}
+#miniMapChart .mini-map-pin-center{fill:#624a28;}
+#journeyMiniMap .mini-map-caption{
+ display:flex;align-items:center;gap:8px;min-height:31px;padding:2px 10px;
+ border-top:1px solid #b9a16b55;background:#102923;font-size:17px;line-height:1.2;
+}
+#journeyMiniMap .mini-map-here{flex:none;color:#ffe09a;font-size:15px;}
+#miniMapPlace{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+html.stage-locked #app .story-panel{top:575px!important;height:54px!important;padding-bottom:0!important;}
+html.stage-locked #app .story-ornament{display:none;}
+html.stage-locked #app .story-panel .narrative{padding:0 4px!important;}
+</style>
 </head>
 <body>
 <div id="app"><div id="worldFrame" aria-hidden="true">
@@ -4808,6 +4847,11 @@ html #app #travelFeed:not(.collapsed) #travelRecent .diary-thought{
 <div id="toast" role="status"></div>
 <div id="saveFaultNotice" role="alert" hidden style="position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:9999;max-width:90vw;padding:6px 12px;border:1px solid #e0b67b;background:#492e20;color:#fff2d5;font-size:12px;border-radius:6px;pointer-events:none">存檔尚未成功，請勿關閉遊戲，先確認存檔或匯出資料。</div>
 <section id="travelFeed" class="travel-feed" aria-label="生活與冒險紀錄"><div class="travel-head"><svg class="travel-book" aria-hidden="true" viewBox="0 0 28 25" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 5C10 2.6 5.1 2.3 2 3.3v16.5c4.3-1.4 8.5-.5 12 2.1V5Zm0 0c4-2.4 8.9-2.7 12-1.7v16.5c-4.3-1.4-8.5-.5-12 2.1V5Z" fill="#c5a472" stroke="#f1d39b" stroke-width="1.2"/><path d="M14 6.1v14.1M5.4 7.3c2.2-.2 4 .2 5.6 1M5.4 11c2.2-.2 4 .2 5.6 1m11.6-4.7c-2.2-.2-4 .2-5.6 1m5.6 2.7c-2.2-.2-4 .2-5.6 1" stroke="#6b5435" stroke-width="1.1" stroke-linecap="round"/></svg><strong>旅途紀錄</strong><button id="travelToggle" type="button" aria-controls="travelLogScroll" aria-expanded="false">展開</button></div><div class="travel-inner"><div class="travel-log-scroll" id="travelLogScroll" role="log" aria-label="旅途訊息" aria-live="polite" aria-relevant="additions"><div id="travelRecent"></div></div><div class="travel-footer"><div class="travel-target-label">目前可前往／互動</div><div class="travel-targets" id="travelTargets"></div><button class="travel-journal-link" id="travelOpenJournal" type="button">全部旅途紀錄</button></div></div></section>
+<section id="journeyMiniMap" aria-labelledby="miniMapTitle">
+ <div class="mini-map-head"><strong id="miniMapTitle">區域地圖</strong><span class="mini-map-kicker">路線示意</span></div>
+ <div id="miniMapChart" role="img"></div>
+ <div class="mini-map-caption" aria-live="polite"><span class="mini-map-here">你在這裡</span><strong id="miniMapPlace"></strong></div>
+</section>
 <section class="story-panel" aria-label="目前場景敘事"><div class="story-ornament" aria-hidden="true"><svg viewBox="0 0 330 24" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
  <path d="M3 12H138 M190 12H327" stroke="#caa66d" stroke-width="1.2" fill="none" opacity=".86"/>
  <path d="M134 12l7-3 4 3-4 3z M196 12l-7-3-4 3 4 3z" fill="#caa66d"/>
@@ -9805,7 +9849,7 @@ function render(){window.DungeonUIAudioV1?.setEnabled(!!s.sound);if(!names[s.sce
 };$('narrative').textContent=CITY_NATIVE?names[s.scene][1]:texts[s.scene];$('actions').replaceChildren();const available=splitSceneActions(entries()).scene;const primary=available.find(a=>a.primary)||available[0];
 if(primary){const b=document.createElement('button');b.className='action primary';setActionVisual(b,/探索|觀察/.test(primary.title)?'explore':'route',primary.title);b.title='主要行動；點擊執行';b.onclick=()=>runSceneAction(primary.fn);$('actions').appendChild(b);}
 const quick=available.find(a=>a.quick&&a!==primary);if(quick){const b=document.createElement('button');b.className='action explore';setActionVisual(b,'explore',quick.title);b.onclick=()=>runSceneAction(quick.fn);$('actions').appendChild(b);}
-/* Secondary interactions are now grouped under the right-side place drawer. */renderHotspots();renderFeed();renderPlaceDrawer();renderSceneInfoBar();renderOpeningObjective();renderBattleSurface();save();}
+/* Secondary interactions are now grouped under the right-side place drawer. */renderHotspots();renderFeed();renderJourneyMiniMap();renderPlaceDrawer();renderSceneInfoBar();renderOpeningObjective();renderBattleSurface();save();}
 function openingMonsterTrialVisible(){return s.scene==='wreck'&&!s.flags.inBattle&&new URLSearchParams(location.search).get('combat-trial')==='1';}
 function inspectOpeningMonsterTrial(){
  if(!openingMonsterTrialVisible()||activeDialogueSurface()||encounterPending)return;
@@ -10287,6 +10331,53 @@ function renderHotspots(){
   const destinationLabel=to?routeDestinationLabel(to):label;
   b.title=destinationLabel;b.setAttribute('aria-label',routeCue?'新地點：'+destinationLabel:destinationLabel);b.onclick=()=>runSceneAction(()=>{if(!encounterPending&&!modal&&!sceneDialogueState.open)fn();});if(showHints){const hint=document.createElement('span');hint.textContent=destinationLabel;b.appendChild(hint);}el.appendChild(b);
  }
+}
+const MINI_MAP_SHORT_NAMES=Object.freeze({
+ 'rental-room':'出租屋','rental-corridor':'二樓走廊','rental-street':'城鎮街道',
+ 'rental-washroom-entry':'盥洗前室','rental-washroom':'盥洗間',
+ wreck:'破損馬車',trail:'林間小徑',clearing:'林間空地',ruin:'苔生石門',
+ gate:'城鎮入口',inn:'旅店客房',lobby:'旅店大廳',street:'城鎮街道',
+ guild:'冒險者公會',outskirts:'近郊路口',home:'小隊起居室'
+});
+function miniMapNeighbors(scene){
+ if(CITY_NATIVE)return cityInvest.routes(s,cityCore).map(r=>({id:r.to,allowed:r.allowed}));
+ return ROUTE_TIMES.flatMap(r=>{
+  const id=r.a===scene?r.b:r.b===scene?r.a:null;
+  if(!id||!routeKnown(scene,id)||!routeAllowedToSearch(scene,id))return [];
+  return [{id,allowed:id!=='gate'||!!s.flags.rescued}];
+ });
+}
+function renderJourneyMiniMap(){
+ const scene=s.scene,place=names[scene]?.[0];
+ const map=$('journeyMiniMap'),chart=$('miniMapChart');
+ if(!place||!chart)return;
+ const neighbors=miniMapNeighbors(scene).filter(r=>names[r.id]);
+ const key=JSON.stringify([scene,neighbors]);
+ if(map.dataset.renderKey===key)return;
+ map.dataset.renderKey=key;map.dataset.scene=scene;
+ $('miniMapPlace').textContent=place;
+ $('miniMapPlace').title=place;
+ chart.setAttribute('aria-label',neighbors.length?'相連地點：'+neighbors.map(r=>names[r.id][0]+(r.allowed?'':'（暫不可通行）')).join('、'):'附近沒有已標記的路線');
+ const shown=neighbors.slice(0,4);
+ const positions=({1:[[17,50]],2:[[17,50],[83,50]],3:[[17,26],[83,50],[17,74]],4:[[17,26],[83,26],[17,74],[83,74]]})[shown.length]||[];
+ const svgNode=(tag,attrs)=>{
+  const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));
+  return node;
+ };
+ const svg=svgNode('svg',{viewBox:'0 0 320 72',preserveAspectRatio:'none','aria-hidden':'true'});
+ const nodes=shown.map((r,i)=>{
+  const [x,y]=positions[i];
+  svg.appendChild(svgNode('path',{d:'M160 36 L'+x*3.2+' '+y*.72,class:'mini-map-link'+(r.allowed?'':' is-blocked')}));
+  const label=document.createElement('span');
+  label.className='mini-map-node';label.textContent=MINI_MAP_SHORT_NAMES[r.id]||names[r.id][0];
+  label.title=names[r.id][0];label.dataset.place=r.id;label.style.left=x+'%';label.style.top=y+'%';
+  return label;
+ });
+ svg.append(svgNode('circle',{cx:160,cy:36,r:19,class:'mini-map-halo'}),
+  svgNode('path',{d:'M160 51c-2-5-11-11-11-19a11 11 0 0 1 22 0c0 8-9 14-11 19Z',class:'mini-map-pin'}),
+  svgNode('circle',{cx:160,cy:32,r:4,class:'mini-map-pin-center'}));
+ chart.replaceChildren(svg,...nodes);
 }
 function renderRouteMap(out){
  if(CITY_NATIVE){
