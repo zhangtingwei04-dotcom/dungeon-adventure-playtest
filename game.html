@@ -4629,42 +4629,23 @@ html.stage-locked #app #journeyMiniMap{
 #miniMapChart .mini-map-halo{fill:#eebc6529;stroke:#dfba70;stroke-width:1;}
 #miniMapChart .mini-map-pin{fill:#ffe09a;stroke:#503c21;stroke-width:1.2;}
 #miniMapChart .mini-map-pin-center{fill:#624a28;}
-#journeyMiniMap:has(#miniMapChart[data-layout="atlas"]){
- border-color:#a68d5e;
- background:radial-gradient(ellipse at 18% 4%,#244238 0%,transparent 80%),linear-gradient(180deg,#152f2c,#0c2323);
- box-shadow:inset 0 0 0 2px #10201f,inset 0 0 0 3px #9d88543c,0 2px 7px #05151345;
+#miniMapChart[data-layout="atlas"] .mini-map-link{
+ stroke:#d9bd7f;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
+}
+#miniMapChart[data-layout="atlas"] .mini-map-link.is-blocked{
+ stroke:#a48c5b;stroke-dasharray:3 4;opacity:.9;
 }
 #miniMapChart[data-layout="atlas"]{
  overflow:hidden;
- background:radial-gradient(circle,#bda5752d .7px,transparent .9px) 0 0/18px 18px,
-  radial-gradient(ellipse at 48% 50%,#56715a26,transparent 72%);
  -webkit-mask-image:linear-gradient(90deg,transparent,#000 9px,#000 calc(100% - 9px),transparent);
  mask-image:linear-gradient(90deg,transparent,#000 9px,#000 calc(100% - 9px),transparent);
 }
-#miniMapChart[data-layout="atlas"] .mini-map-link{
- stroke:#d0b678;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;
- filter:drop-shadow(0 1px 1px #091b18);
-}
-#miniMapChart[data-layout="atlas"] .mini-map-link.is-blocked{
- stroke:#9c8b6b;stroke-dasharray:3 4;opacity:.85;
-}
-#miniMapChart[data-layout="atlas"] .mini-map-waypoint{fill:#142e28;stroke:#d8bd85;stroke-width:1.45;}
-#miniMapChart[data-layout="atlas"] .mini-map-stairs{
- fill:none;stroke:#d2bd8d;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;
-}
-#miniMapChart[data-layout="atlas"] .mini-map-stairs.is-blocked{opacity:.57;}
-#miniMapChart[data-layout="atlas"] .mini-map-node{
- overflow:visible;max-width:none;border-color:transparent;border-radius:4px;
- background:transparent;color:#e3dcc3;text-shadow:0 1px 2px #021715;
-}
-#miniMapChart[data-layout="atlas"] .mini-map-node.is-current{
- border-color:#bb9a62;background:#66533464;color:#fff0cd;
- box-shadow:inset 0 0 0 1px #e3c38a16;
-}
+#miniMapChart[data-layout="atlas"] .mini-map-node{overflow:visible;max-width:none;}
+#miniMapChart .mini-map-node.is-current{border-color:#e9c782;background:#415040;color:#fff0ce;}
 #miniMapChart .mini-map-world{position:absolute;top:0;left:0;height:100%;will-change:transform;}
 #miniMapChart .mini-map-world .mini-map-active-pin{
  width:16px;height:22px;transform:translate(-50%,-95%);z-index:1;
- filter:drop-shadow(0 0 3px #e8b45b72) drop-shadow(0 1px 2px #101d17);
+ filter:drop-shadow(0 1px 2px #12221b);
 }
 /* Keep the map title and exact current place available to screen readers only. */
 #miniMapTitle,#journeyMiniMap .mini-map-caption{
@@ -5013,7 +4994,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <script src="./assets/battle_scene_layers_v1.js?v=ground-depth-v124"></script>
 <script src="./assets/encounter_motion_v1.js?v=rest-front-v125"></script>
 <script src="./assets/battle_playtest_v1.js?v=single-wreck-v122"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=11-wash-up-8min"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/npc_core_v1.js?v=9-personal-items"></script><script src="./assets/npc_catalog_v1.js?v=2-unknown"></script><script src="./assets/washroom_npc_props_v1.js?v=3-shared-resident"></script><script src="./assets/life_traces_v2.js?v=13-drying"></script><script src="./assets/city_opening_v1.js?v=78-facility-grid"></script><script src="./assets/interior_furniture_v1.js?v=24-washroom"></script><script src="./assets/city_campaign_save_v1.js?v=18-player-claims"></script><script src="./assets/journal_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=11-facility-grid"></script><script src="./assets/city_transitions_v1.js?v=11-hall-npc"></script><script src="./assets/minimap_atlas_v1.js?v=1"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=11-wash-up-8min"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/npc_core_v1.js?v=9-personal-items"></script><script src="./assets/npc_catalog_v1.js?v=2-unknown"></script><script src="./assets/washroom_npc_props_v1.js?v=3-shared-resident"></script><script src="./assets/life_traces_v2.js?v=13-drying"></script><script src="./assets/city_opening_v1.js?v=78-facility-grid"></script><script src="./assets/interior_furniture_v1.js?v=24-washroom"></script><script src="./assets/city_campaign_save_v1.js?v=18-player-claims"></script><script src="./assets/journal_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=11-facility-grid"></script><script src="./assets/city_transitions_v1.js?v=11-hall-npc"></script><script src="./assets/minimap_atlas_v1.js?v=2"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -10372,7 +10353,7 @@ const MINI_MAP_SHORT_NAMES=Object.freeze({
  guild:'冒險者公會',outskirts:'近郊路口',home:'小隊起居室'
 });
 const miniMapReducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
-const atlasState={area:null,scene:null,world:null,pin:null,labels:[],chart:null,signature:null,camera:0,point:null,frame:0};
+const atlasState={area:null,scene:null,world:null,pin:null,chart:null,signature:null,camera:0,point:null,frame:0};
 function miniMapSvg(tag,attrs){
  const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
  for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));
@@ -10386,8 +10367,9 @@ function atlasRoutesFrom(id){
  });
 }
 function atlasLinks(area,scene){
- const bySource=new Map([...new Set(area.routes.flatMap(r=>[r.from,r.to]))].map(id=>[id,atlasRoutesFrom(id)]));
- return area.routes.flatMap(edge=>{
+ const local=area.routes.filter(({from,to})=>Object.hasOwn(area.nodes,from)&&Object.hasOwn(area.nodes,to));
+ const bySource=new Map([...new Set(local.flatMap(r=>[r.from,r.to]))].map(id=>[id,atlasRoutesFrom(id)]));
+ return local.flatMap(edge=>{
   const out=bySource.get(edge.from).find(r=>r.to===edge.to);
   const back=bySource.get(edge.to).find(r=>r.to===edge.from);
   const entry=(scene===edge.to?back:out)??out??back;
@@ -10404,29 +10386,20 @@ function buildAtlasWorld(chart,area,links,scene){
   const blocked=edge.allowed?'':' is-blocked';
   const path=edge.points.slice(edge.drawFrom||0).map((point,i)=>(i?'L':'M')+point.join(' ')).join('');
   art.appendChild(miniMapSvg('path',{d:path,class:'mini-map-link'+blocked,'data-from':edge.from,'data-to':edge.to}));
-  if(edge.portal==='stairs'){
-   const [x,y]=edge.points.at(-1);
-   art.appendChild(miniMapSvg('path',{d:'M0 6h4V3h4V0h4',transform:'translate('+(x+7)+' '+(y-12)+')',class:'mini-map-stairs'+blocked}));
-  }
  }
  world.appendChild(art);
- const labels=[];
  for(const [id,node] of Object.entries(area.nodes)){
   if(!places.has(id))continue;
-  art.appendChild(miniMapSvg('circle',{cx:node.at[0],cy:node.at[1],r:3.2,class:'mini-map-waypoint'}));
   const label=document.createElement('span');label.className='mini-map-node';label.dataset.place=id;
   label.textContent=node.name||names[id]?.[0]||id;label.title=names[id]?.[0]||label.textContent;
-  const labelX=node.at[0]+(node.labelDx??0);
-  label.style.left=labelX+'px';label.style.top=(node.at[1]+(node.labelDy??-34))/0.76+'%';
-  world.appendChild(label);labels.push({label,x:labelX});
+  label.style.left=(node.at[0]+(node.labelDx??0))+'px';label.style.top=(node.at[1]+(node.labelDy??-34))/0.76+'%';
+  world.appendChild(label);
  }
  const pin=miniMapSvg('svg',{viewBox:'0 0 16 22',class:'mini-map-active-pin','aria-hidden':'true'});
  pin.append(miniMapSvg('path',{d:'M8 21C6 16 1 12 1 8a7 7 0 0 1 14 0c0 4-5 8-7 13Z',class:'mini-map-pin'}),
   miniMapSvg('circle',{cx:8,cy:8,r:2.5,class:'mini-map-pin-center'}));
  world.appendChild(pin);chart.replaceChildren(world);
- // Cache text widths once, so the following camera never needs to measure labels mid-animation.
- for(const item of labels)item.half=Math.ceil(item.label.offsetWidth/2);
- return {world,pin,labels};
+ return {world,pin};
 }
 function positionAtlasPin(point,center=false){
  const st=atlasState,[x,y]=point,view=st.chart.clientWidth||318;
@@ -10436,22 +10409,7 @@ function positionAtlasPin(point,center=false){
  st.camera=Math.max(0,Math.min(Math.max(0,st.area.width-view),offset));
  st.world.style.transform='translateX('+(-st.camera)+'px)';
  st.pin.style.left=x+'px';st.pin.style.top=y/.76+'%';
- setAtlasLabelOpacity(st,view);
 }
-function setAtlasLabelOpacity(st,view){
- for(const item of st.labels){
-  const edge=Math.min(item.x-st.camera-item.half,st.camera+view-item.x-item.half);
-  item.label.style.opacity=String(Math.max(0,Math.min(1,edge/8)));
- }
-}
-function refreshAtlasLabels(){
- const st=atlasState,view=st.chart?.clientWidth;
- if(!view)return;
- for(const item of st.labels)item.half=Math.ceil(item.label.offsetWidth/2);
- setAtlasLabelOpacity(st,view);
-}
-window.addEventListener('resize',()=>requestAnimationFrame(refreshAtlasLabels),{passive:true});
-document.fonts?.ready.then(refreshAtlasLabels);
 function animateAtlasPin(points){
  const st=atlasState;
  const segments=points.slice(1).map((to,i)=>({from:points[i],to,length:Math.hypot(to[0]-points[i][0],to[1]-points[i][1])})).filter(seg=>seg.length);
@@ -10500,7 +10458,7 @@ function renderAtlas(chart,area,scene,links){
 }
 function resetAtlasMap(chart){
  if(atlasState.frame)cancelAnimationFrame(atlasState.frame);
- Object.assign(atlasState,{area:null,scene:null,world:null,pin:null,labels:[],chart:null,signature:null,camera:0,point:null,frame:0});
+ Object.assign(atlasState,{area:null,scene:null,world:null,pin:null,chart:null,signature:null,camera:0,point:null,frame:0});
  delete chart.dataset.mapArea;delete chart.dataset.layout;delete chart.dataset.moving;
 }
 function miniMapNeighbors(scene){
