@@ -4608,15 +4608,10 @@ html #app #travelFeed:not(.collapsed) #travelRecent .diary-thought{
 <style id="journey-mini-map-style">
 #journeyMiniMap{display:none}
 html.stage-locked #app #journeyMiniMap{
- position:absolute;z-index:3;left:27px;top:425px;width:338px;height:110px;
+ position:absolute;z-index:3;left:27px;top:425px;width:338px;height:86px;
  display:flex;flex-direction:column;overflow:hidden;border:1px solid #b29c70;
  border-radius:12px;background:linear-gradient(160deg,#193a31,#102c29 70%);color:#efe3c7;
 }
-#journeyMiniMap .mini-map-head{
- min-height:24px;display:flex;justify-content:flex-end;align-items:center;padding:2px 10px;
- border-bottom:1px solid #b9a16b55;background:#204036;line-height:1.2;
-}
-#journeyMiniMap .mini-map-kicker{font-size:14px;color:#ded1a9;}
 #miniMapChart{
  position:relative;flex:1 1 auto;min-height:0;margin:3px 9px;
  background:radial-gradient(ellipse,#c9ae6b19,transparent 72%),
@@ -4848,7 +4843,7 @@ html.stage-locked #app .story-panel .narrative{padding:0 4px!important;}
 <div id="saveFaultNotice" role="alert" hidden style="position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:9999;max-width:90vw;padding:6px 12px;border:1px solid #e0b67b;background:#492e20;color:#fff2d5;font-size:12px;border-radius:6px;pointer-events:none">存檔尚未成功，請勿關閉遊戲，先確認存檔或匯出資料。</div>
 <section id="travelFeed" class="travel-feed" aria-label="生活與冒險紀錄"><div class="travel-head"><svg class="travel-book" aria-hidden="true" viewBox="0 0 28 25" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 5C10 2.6 5.1 2.3 2 3.3v16.5c4.3-1.4 8.5-.5 12 2.1V5Zm0 0c4-2.4 8.9-2.7 12-1.7v16.5c-4.3-1.4-8.5-.5-12 2.1V5Z" fill="#c5a472" stroke="#f1d39b" stroke-width="1.2"/><path d="M14 6.1v14.1M5.4 7.3c2.2-.2 4 .2 5.6 1M5.4 11c2.2-.2 4 .2 5.6 1m11.6-4.7c-2.2-.2-4 .2-5.6 1m5.6 2.7c-2.2-.2-4 .2-5.6 1" stroke="#6b5435" stroke-width="1.1" stroke-linecap="round"/></svg><strong>旅途紀錄</strong><button id="travelToggle" type="button" aria-controls="travelLogScroll" aria-expanded="false">展開</button></div><div class="travel-inner"><div class="travel-log-scroll" id="travelLogScroll" role="log" aria-label="旅途訊息" aria-live="polite" aria-relevant="additions"><div id="travelRecent"></div></div><div class="travel-footer"><div class="travel-target-label">目前可前往／互動</div><div class="travel-targets" id="travelTargets"></div><button class="travel-journal-link" id="travelOpenJournal" type="button">全部旅途紀錄</button></div></div></section>
 <section id="journeyMiniMap" aria-labelledby="miniMapTitle">
- <div class="mini-map-head"><strong id="miniMapTitle">區域地圖</strong><span class="mini-map-kicker">路線示意</span></div>
+ <strong id="miniMapTitle">區域地圖</strong>
  <div id="miniMapChart" role="img"></div>
  <div class="mini-map-caption" aria-live="polite"><span class="mini-map-here">你在這裡</span><strong id="miniMapPlace"></strong></div>
 </section>
