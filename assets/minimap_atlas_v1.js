@@ -19,10 +19,11 @@
   doors:openings.map(d=>{
    const left=floorPoint([d.centerX-d.width/2,d.wallY]);
    const right=floorPoint([d.centerX+d.width/2,d.wallY]);
-   return {x1:left[0],x2:right[0],y:left[1],shell:rects.some(r=>r.id===d.to&&r.shell),kind:d.to==='rental-room'?'inward-door':null};
+   const kind=({'rental-room':'inward-door','rental-washroom-entry':'outward-door','rental-washroom':'slide'})[d.to]||null;
+   return {id:d.to,x1:left[0],x2:right[0],y:left[1],shell:rects.some(r=>r.id===d.to&&r.shell),kind};
   })
  };
- const route=(from,to,...points)=>({from,to,points:points.map(floorPoint)});
+ const route=(from,to,...points)=>({from,to,doorId:to,points:points.map(floorPoint)});
  const areas=[
   {
    id:'residence-floor-2',width:318,plan:residencePlan,

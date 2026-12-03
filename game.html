@@ -4672,7 +4672,8 @@ html.stage-locked #app #journeyMiniMap:has(#miniMapChart[data-map-kind="floor-pl
 #miniMapChart .mini-map-wall.is-shell{stroke:#7e7559;stroke-dasharray:3 2;}
 #miniMapChart .mini-map-door{stroke:#f3d088;stroke-width:1.9;fill:none;vector-effect:non-scaling-stroke;stroke-linecap:square;}
 #miniMapChart .mini-map-door.is-shell{stroke:#82765f;stroke-width:1.2;}
-#miniMapChart .mini-map-door-swing{stroke:#e2bd76;stroke-width:1;fill:none;opacity:.78;vector-effect:non-scaling-stroke;}
+#miniMapChart .mini-map-door-swing{stroke:#e2bd76;stroke-width:1;fill:none;opacity:.38;vector-effect:non-scaling-stroke;}
+#miniMapChart .mini-map-door-leaf{stroke:#f3d088;stroke-width:1.7;fill:none;stroke-linecap:round;vector-effect:non-scaling-stroke;}
 #miniMapChart .mini-map-shell-label{
  position:absolute;transform:translate(-50%,-50%);white-space:nowrap;
  color:#aba080;font-size:13px;line-height:1.2;
@@ -5027,7 +5028,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <script src="./assets/battle_scene_layers_v1.js?v=ground-depth-v124"></script>
 <script src="./assets/encounter_motion_v1.js?v=rest-front-v125"></script>
 <script src="./assets/battle_playtest_v1.js?v=single-wreck-v122"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=11-wash-up-8min"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/npc_core_v1.js?v=9-personal-items"></script><script src="./assets/npc_catalog_v1.js?v=2-unknown"></script><script src="./assets/washroom_npc_props_v1.js?v=3-shared-resident"></script><script src="./assets/life_traces_v2.js?v=13-drying"></script><script src="./assets/city_opening_v1.js?v=78-facility-grid"></script><script src="./assets/interior_furniture_v1.js?v=24-washroom"></script><script src="./assets/city_campaign_save_v1.js?v=18-player-claims"></script><script src="./assets/journal_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=11-facility-grid"></script><script src="./assets/city_transitions_v1.js?v=11-hall-npc"></script><script src="./assets/minimap_atlas_v1.js?v=5"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=11-wash-up-8min"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/npc_core_v1.js?v=9-personal-items"></script><script src="./assets/npc_catalog_v1.js?v=2-unknown"></script><script src="./assets/washroom_npc_props_v1.js?v=3-shared-resident"></script><script src="./assets/life_traces_v2.js?v=13-drying"></script><script src="./assets/city_opening_v1.js?v=78-facility-grid"></script><script src="./assets/interior_furniture_v1.js?v=24-washroom"></script><script src="./assets/city_campaign_save_v1.js?v=18-player-claims"></script><script src="./assets/journal_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=11-facility-grid"></script><script src="./assets/city_transitions_v1.js?v=11-hall-npc"></script><script src="./assets/minimap_atlas_v1.js?v=6"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -10386,7 +10387,7 @@ const MINI_MAP_SHORT_NAMES=Object.freeze({
  guild:'冒險者公會',outskirts:'近郊路口',home:'小隊起居室'
 });
 const miniMapReducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
-const atlasState={area:null,scene:null,world:null,pin:null,chart:null,signature:null,camera:0,point:null,frame:0};
+const atlasState={area:null,scene:null,world:null,pin:null,doors:null,chart:null,signature:null,camera:0,point:null,frame:0};
 function miniMapSvg(tag,attrs){
  const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
  for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));
@@ -10408,6 +10409,17 @@ function atlasLinks(area,scene){
   const entry=(scene===edge.to?back:out)??out??back;
   return entry?[{...edge,allowed:!!entry.allowed}]:[];
  });
+}
+function paintAtlasDoor(door,open){
+ const d=door.spec,{x1,x2,y}=d,span=x2-x1;
+ if(d.kind==='slide'){
+  const half=span*.48*(1-open);
+  door.leaf.setAttribute('d',open>=.995?'':'M'+x1+' '+y+'h'+half+' M'+x2+' '+y+'h'+(-half));
+ }else{
+  const angle=open*Math.PI/2,length=span*.88,sign=d.kind==='inward-door'?-1:1;
+  door.leaf.setAttribute('d','M'+x1+' '+y+'l'+(length*Math.cos(angle))+' '+(sign*length*.43*Math.sin(angle)));
+ }
+ door.leaf.dataset.openAmount=String(open);
 }
 function drawAtlasFloorPlan(art,world,plan){
  for(const room of plan.rooms){
@@ -10434,28 +10446,33 @@ function drawAtlasFloorPlan(art,world,plan){
    world.appendChild(label);
   }
  }
+ const movable=new Map();
  for(const d of plan.doors){
   if(!d.shell)art.appendChild(miniMapSvg('rect',{x:d.x1+1,y:d.y-1.2,width:d.x2-d.x1-2,height:2.4,class:'mini-map-threshold'}));
   if(d.kind==='inward-door'){
-   const leaf=(d.x2-d.x1)*.73,rise=leaf*.43;
-   art.append(miniMapSvg('path',{d:'M'+d.x1+' '+d.y+'v'+(-rise)+' M'+d.x2+' '+(d.y-.65)+'v1.3',class:'mini-map-door is-inward'}),
-    miniMapSvg('path',{d:'M'+d.x1+' '+(d.y-rise)+'a'+leaf+' '+rise+' 0 0 1 '+leaf+' '+rise,class:'mini-map-door-swing'}));
-   continue;
+   const leaf=(d.x2-d.x1)*.88,rise=leaf*.43;
+   art.appendChild(miniMapSvg('path',{d:'M'+d.x1+' '+(d.y-rise)+'a'+leaf+' '+rise+' 0 0 1 '+leaf+' '+rise,class:'mini-map-door-swing'}));
   }
   const depth=d.shell ? .85 : 1.55;
   const marks=[d.x1,d.x2].map((x,i)=>{
    const dx=(i?1:-1)*(d.shell?0:2);
    return 'M'+(x+dx)+' '+(d.y-depth)+'H'+x+'V'+(d.y+depth)+'H'+(x+dx);
   }).join(' ');
-  art.appendChild(miniMapSvg('path',{d:marks,class:'mini-map-door'+(d.shell?' is-shell':'')}));
+  art.appendChild(miniMapSvg('path',{d:marks,class:'mini-map-door'+(d.shell?' is-shell':'')+(d.kind==='inward-door'?' is-inward':'')}));
+  if(!d.shell&&d.kind){
+   const leaf=miniMapSvg('path',{class:'mini-map-door-leaf','data-map-door':d.id});
+   const door={spec:d,leaf};
+   art.appendChild(leaf);movable.set(d.id,door);paintAtlasDoor(door,0);
+  }
  }
+ return movable;
 }
 function buildAtlasWorld(chart,area,links,scene){
  chart.dataset.layout='atlas';chart.dataset.mapArea=area.id;
  if(area.plan)chart.dataset.mapKind='floor-plan';else delete chart.dataset.mapKind;
  const world=document.createElement('div');world.className='mini-map-world';world.style.width=area.width+'px';
  const art=miniMapSvg('svg',{viewBox:'0 0 '+area.width+' 76',preserveAspectRatio:'none','aria-hidden':'true'});
- if(area.plan)drawAtlasFloorPlan(art,world,area.plan);
+ const doors=area.plan?drawAtlasFloorPlan(art,world,area.plan):new Map();
  const places=new Set([scene]);
  for(const edge of links){
   places.add(edge.from);places.add(edge.to);
@@ -10475,7 +10492,7 @@ function buildAtlasWorld(chart,area,links,scene){
  pin.append(miniMapSvg('path',{d:'M8 21C6 16 1 12 1 8a7 7 0 0 1 14 0c0 4-5 8-7 13Z',class:'mini-map-pin'}),
   miniMapSvg('circle',{cx:8,cy:8,r:2.5,class:'mini-map-pin-center'}));
  world.appendChild(pin);chart.replaceChildren(world);
- return {world,pin};
+ return {world,pin,doors};
 }
 function positionAtlasPin(point,center=false){
  const st=atlasState,[x,y]=point,view=st.chart.clientWidth||318;
@@ -10486,16 +10503,45 @@ function positionAtlasPin(point,center=false){
  st.world.style.transform='translateX('+(-st.camera)+'px)';
  st.pin.style.left=x+'px';st.pin.style.top=y/.76+'%';
 }
-function animateAtlasPin(points){
+function atlasDoorCrossing(segments,door){
+ if(!door)return null;
+ const {x1,x2,y}=door.spec;
+ let before=0;
+ for(const seg of segments){
+  const dy=seg.to[1]-seg.from[1];
+  if(dy){
+   const f=(y-seg.from[1])/dy;
+   const x=seg.from[0]+(seg.to[0]-seg.from[0])*f;
+   if(f>=0&&f<=1&&x>=x1&&x<=x2)return before+seg.length*f;
+  }
+  before+=seg.length;
+ }
+ return null;
+}
+function animateAtlasPin(points,doorId){
  const st=atlasState;
  const segments=points.slice(1).map((to,i)=>({from:points[i],to,length:Math.hypot(to[0]-points[i][0],to[1]-points[i][1])})).filter(seg=>seg.length);
  const total=segments.reduce((n,seg)=>n+seg.length,0),duration=Math.min(620,Math.max(280,total*2.1));
  if(!total||miniMapReducedMotion.matches){positionAtlasPin(points.at(-1));return;}
+ const door=st.doors?.get(doorId),crossing=atlasDoorCrossing(segments,door);
+ const lead=crossing===null?0:Math.min(crossing,10);
+ const tail=crossing===null?0:Math.min(total-crossing,10);
  const start=performance.now();
+ const crossingDoor=lead>0&&tail>0;
+ let elapsed=0,last=start,passedDoor=false;
  st.chart.dataset.moving='true';
  function step(now){
-  const t=Math.min(1,(now-start)/duration);
+  // Scene decoding can stall a frame. Do not skip the open phase on return.
+  elapsed+=Math.min(34,Math.max(0,now-last));last=now;
+  const t=Math.min(1,(crossingDoor?elapsed:now-start)/duration);
   let distance=total*t*t*(3-2*t);
+  if(crossingDoor&&!passedDoor&&distance>=crossing){distance=crossing;passedDoor=true;}
+  if(crossingDoor){
+   // Open just before the actual doorway, and close once the pin is past it.
+   const ramp=distance<=crossing?(distance-crossing+lead)/(lead*.72):(crossing+tail-distance)/(tail*.72);
+   const f=Math.max(0,Math.min(1,ramp));
+   paintAtlasDoor(door,f*f*(3-2*f));
+  }
   for(const seg of segments){
    if(distance<=seg.length){
     const f=distance/seg.length;
@@ -10505,7 +10551,7 @@ function animateAtlasPin(points){
    distance-=seg.length;
   }
   if(t<1)st.frame=requestAnimationFrame(step);
-  else{positionAtlasPin(points.at(-1));st.frame=0;delete st.chart.dataset.moving;}
+  else{positionAtlasPin(points.at(-1));if(door)paintAtlasDoor(door,0);st.frame=0;delete st.chart.dataset.moving;}
  }
  st.frame=requestAnimationFrame(step);
 }
@@ -10516,6 +10562,7 @@ function renderAtlas(chart,area,scene,links){
  if(oldScene===scene&&!changed)return;
  if(st.frame)cancelAnimationFrame(st.frame);
  st.frame=0;delete chart.dataset.moving;
+ if(st.doors)for(const door of st.doors.values())paintAtlasDoor(door,0);
  if(changed){
   Object.assign(st,buildAtlasWorld(chart,area,links,scene),{signature,chart,area});
   if(crossed)st.camera=0;
@@ -10527,7 +10574,7 @@ function renderAtlas(chart,area,scene,links){
  const direct=!crossed&&oldScene!==scene&&links.find(r=>(r.from===oldScene&&r.to===scene)||(r.to===oldScene&&r.from===scene));
  if(direct){
   const points=direct.from===oldScene?direct.points:[...direct.points].reverse();
-  positionAtlasPin(points[0]);animateAtlasPin(points);
+  positionAtlasPin(points[0]);animateAtlasPin(points,direct.doorId);
  }else{
   positionAtlasPin(target,crossed);
   if(crossed&&oldScene&&!miniMapReducedMotion.matches)st.world.animate?.([{opacity:.35},{opacity:1}],{duration:180});
@@ -10535,7 +10582,7 @@ function renderAtlas(chart,area,scene,links){
 }
 function resetAtlasMap(chart){
  if(atlasState.frame)cancelAnimationFrame(atlasState.frame);
- Object.assign(atlasState,{area:null,scene:null,world:null,pin:null,chart:null,signature:null,camera:0,point:null,frame:0});
+ Object.assign(atlasState,{area:null,scene:null,world:null,pin:null,doors:null,chart:null,signature:null,camera:0,point:null,frame:0});
  delete chart.dataset.mapArea;delete chart.dataset.layout;delete chart.dataset.mapKind;delete chart.dataset.moving;
 }
 function miniMapNeighbors(scene){
