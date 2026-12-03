@@ -4568,7 +4568,7 @@ html #app[data-city-native=true] #placeDrawerList .city-facility-grid > button.c
 #app #travelFeed #travelLogScroll{
  overflow-anchor:none;overflow-x:hidden!important;overscroll-behavior:contain;
 }
-#app #travelFeed.collapsed #travelLogScroll{overflow-y:hidden!important;}
+#app #travelFeed.collapsed #travelLogScroll{overflow-y:hidden!important;padding-right:32px!important;}
 #app #travelFeed:not(.collapsed) #travelLogScroll{overflow-y:auto!important;}
 #app #travelFeed.collapsed .travel-footer,#app #travelFeed .travel-target-label{display:none!important;}
 #app #travelFeed #travelRecent .diary-entry{
@@ -8824,7 +8824,41 @@ function journeySummary(e){
 }
 function journalEntries(){return (Array.isArray(s.travelLog)?s.travelLog:[]).filter(e=>e&&typeof e.message==='string');}
 let feedRenderedKey=null,feedRenderedActor=null,feedRenderedCompact=true;
-let travelHudExpanded=false;
+let travelHudExpanded=false,compactFeedLogs=[],compactFeedFrame=0;
+function makeTravelFeedEntry(e,isLatest,compact){
+ const box=document.createElement('div');box.className='travel-event diary-entry '+(isLatest?'diary-latest':'diary-earlier');
+ const clock=document.createElement('div');clock.className='diary-time';clock.textContent=journeyDay(e)?'第 '+journeyDay(e)+' 日 · '+journeyClock(e):'早期紀錄';
+ const main=document.createElement('div');main.className='diary-main';main.textContent=compact?journeySummary(e):e.message;
+ box.append(clock,main);
+ if(!compact&&e.thought){const thought=document.createElement('div');thought.className='diary-thought';thought.textContent=e.thought;box.appendChild(thought);}
+ return box;
+}
+function travelFeedMessage(recent,message){
+ const p=document.createElement('p');p.textContent=message;recent.appendChild(p);
+}
+function fitCompactTravelFeed(){
+ const scroll=$('travelLogScroll'),recent=$('travelRecent');
+ if(travelHudExpanded||!scroll?.clientHeight||!recent)return;
+ recent.replaceChildren();
+ if(!compactFeedLogs.length)travelFeedMessage(recent,'旅途從這裡開始。');
+ for(let i=compactFeedLogs.length-1;i>=0;i--){
+  const row=makeTravelFeedEntry(compactFeedLogs[i],i===compactFeedLogs.length-1,true);
+  recent.prepend(row);
+  if(scroll.scrollHeight>scroll.clientHeight){row.remove();break;}
+ }
+ if(compactFeedLogs.length&&!recent.firstChild)travelFeedMessage(recent,'展開查看旅途紀錄。');
+ scroll.scrollTop=0;
+}
+function scheduleCompactTravelFeed(){
+ if(travelHudExpanded||compactFeedFrame)return;
+ compactFeedFrame=requestAnimationFrame(()=>{compactFeedFrame=0;fitCompactTravelFeed();});
+}
+if(typeof ResizeObserver==='function'){
+ const observer=new ResizeObserver(scheduleCompactTravelFeed);
+ observer.observe($('travelLogScroll'));
+}
+window.addEventListener('resize',scheduleCompactTravelFeed);
+document.fonts?.ready.then(scheduleCompactTravelFeed);
 function renderFeed(){
  const feed=$('travelFeed');if(!feed)return;
  const compact=!travelHudExpanded;
@@ -8835,22 +8869,21 @@ function renderFeed(){
  $('travelToggle').setAttribute('aria-expanded',String(!compact));
  const scroll=$('travelLogScroll'),recent=$('travelRecent');
  scroll.tabIndex=compact?-1:0;
- const logs=journalEntries(),shown=compact?logs.slice(-2):logs;
- const key=JSON.stringify([compact,shown]);
+ const logs=journalEntries();
+ const key=JSON.stringify([compact,logs]);
  if(feedRenderedKey!==key||feedRenderedActor!==s){
   const previousTop=scroll.scrollTop;
   const followLatest=feedRenderedActor!==s||feedRenderedCompact||scroll.scrollHeight-scroll.clientHeight-previousTop<=8;
-  feedRenderedKey=key;feedRenderedActor=s;feedRenderedCompact=compact;recent.replaceChildren();
-  if(!shown.length){const p=document.createElement('p');p.textContent='旅途從這裡開始。';recent.appendChild(p);}
-  shown.forEach((e,i)=>{
-   const box=document.createElement('div');box.className='travel-event diary-entry '+(i===shown.length-1?'diary-latest':'diary-earlier');
-   const clock=document.createElement('div');clock.className='diary-time';clock.textContent=journeyDay(e)?'第 '+journeyDay(e)+' 日 · '+journeyClock(e):'早期紀錄';
-   const main=document.createElement('div');main.className='diary-main';main.textContent=compact?journeySummary(e):e.message;
-   box.append(clock,main);
-   if(!compact&&e.thought){const thought=document.createElement('div');thought.className='diary-thought';thought.textContent=e.thought;box.appendChild(thought);}
-   recent.appendChild(box);
-  });
-  scroll.scrollTop=compact?0:followLatest?scroll.scrollHeight:previousTop;
+  feedRenderedKey=key;feedRenderedActor=s;feedRenderedCompact=compact;
+  if(compact){
+   compactFeedLogs=logs;
+   fitCompactTravelFeed();
+  }else{
+   recent.replaceChildren();
+   if(!logs.length)travelFeedMessage(recent,'旅途從這裡開始。');
+   logs.forEach((e,i)=>recent.appendChild(makeTravelFeedEntry(e,i===logs.length-1,false)));
+   scroll.scrollTop=followLatest?scroll.scrollHeight:previousTop;
+  }
  }
  // Navigation always reuses existing scene actions; it never unlocks hidden areas.
  const links=$('travelTargets');links.replaceChildren();
