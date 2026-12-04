@@ -4793,6 +4793,13 @@ html.stage-locked #app[data-city-native="true"] #sceneStage{
 }
 </style>
 <style id="clean-ui-backdrop-trial">
+/* Only the viewport outside the fixed stage gets this soft, symmetric edge treatment. */
+html.stage-locked[data-clean-ui-backdrop],
+html.stage-locked[data-clean-ui-backdrop] body{
+ background:#102923;
+ background-image:linear-gradient(90deg,#102923 0%,#193a31 var(--stage-left,7vw),
+  #193a31 calc(100% - var(--stage-left,7vw)),#102923 100%);
+}
 /* Hide only decorative overlays, keeping the solid frame and every layout box intact. */
 html[data-clean-ui-backdrop] #worldFrame :is(.worldFrameArt,.painted-ornaments,.frameEmblem,.frameDivider),
 html[data-clean-ui-backdrop] #sceneStage .scene-corner,
