@@ -4941,16 +4941,16 @@ html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial
  content:"";flex:1 1 auto;border-top:1px solid #a18a5952;
 }
 html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions>button[data-trial-object]{
- flex-direction:column;justify-content:flex-start!important;gap:3px!important;
- min-height:59px!important;padding:4px 2px!important;text-align:center!important;
+ flex-direction:column;justify-content:flex-start!important;gap:4px!important;
+ min-height:74px!important;padding:6px 3px!important;text-align:center!important;
  background:#173e33!important;border-color:#9f8b61!important;border-radius:5px!important;
 }
 html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions>button[data-trial-object]:active{background:#426450!important}
 html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions>button[data-trial-object]>.action-title{
- flex:0 0 auto;width:100%;font-size:13px!important;line-height:1.2!important;text-align:center;overflow-wrap:anywhere;
+ flex:0 0 auto;width:100%;font-size:14px!important;line-height:1.2!important;text-align:center;overflow-wrap:anywhere;
 }
 #placeDrawerList .washroom-trial-actions .washroom-trial-object-art:not([hidden]){
- display:block;box-sizing:border-box;flex:0 0 28px;width:36px;height:28px;max-width:100%;object-fit:contain;
+ display:block;box-sizing:border-box;flex:0 0 36px;width:48px;height:36px;max-width:100%;object-fit:contain;
  image-rendering:pixelated;pointer-events:none;
 }
 #placeDrawerList .washroom-trial-actions button:has(>.washroom-trial-object-art:not([hidden]))>.city-action-icon{display:none!important}
@@ -4971,7 +4971,9 @@ html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-inspe
  align-items:baseline;gap:2px 6px;line-height:1.2;
 }
 #placeDrawerList .washroom-summary-about > strong{grid-area:1 / 1 / 2 / -1;padding-block:4px}
-#placeDrawerList .washroom-summary-about .washroom-summary-count{grid-area:2 / 2}
+#placeDrawerList .washroom-summary-about .washroom-summary-count{
+ grid-area:2 / 2;padding-inline-start:6px;border-inline-start:1px solid var(--city-ui-seam,#a18a5954);
+}
 #placeDrawerList .washroom-summary-facilities{
  grid-area:3 / 1 / 4 / -1;display:flex;flex-wrap:wrap;gap:2px 10px;padding-top:3px;border-top:1px solid #a18a5940;
 }
