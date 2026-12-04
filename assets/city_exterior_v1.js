@@ -42,17 +42,20 @@ function mountPaneWeather(host,source,options={}){
   const sheet=doc.createElement('style');
   sheet.id='shared-window-weather-style';
   sheet.textContent=`
-.world-window-pane-live,.world-window-pane-art{position:absolute;inset:0;pointer-events:none}
+.world-window-pane-live,.world-window-pane-art,.world-window-pane-twilight{position:absolute;inset:0;pointer-events:none}
 .world-window-pane-live{overflow:hidden;isolation:isolate}
 .world-window-pane-art{background-position:center;background-repeat:no-repeat;background-size:100% 100%;filter:brightness(var(--pane-brightness,1)) saturate(var(--pane-saturation,1));transition:filter 900ms ease}
+.world-window-pane-twilight{background-color:var(--pane-twilight-color,#c7834a);mix-blend-mode:color;opacity:var(--pane-twilight,0);transition:opacity 900ms ease,background-color 900ms ease}
 .world-window-pane-live::before,.world-window-pane-live::after{content:"";position:absolute;inset:0;pointer-events:none}
+.world-window-pane-live::before{z-index:1}
+.world-window-pane-live::after{z-index:2}
 .world-window-pane-live::before{background:var(--pane-haze,transparent);opacity:var(--pane-haze-opacity,0);transition:opacity 900ms ease}
 .world-window-pane-live::after{opacity:var(--pane-precip,0);transition:opacity 400ms ease}
 .world-window-pane-live[data-kind=rain]::after,.world-window-pane-live[data-kind=storm]::after,.world-window-pane-live[data-kind=drizzle]::after{background:repeating-linear-gradient(106deg,transparent 0 12px,#cadbea85 13px,transparent 14px 25px);background-size:54px 80px;animation:weather-pane-rain 750ms linear infinite}
 .world-window-pane-live[data-kind=snow]::after,.world-window-pane-live[data-kind=blizzard]::after{background:radial-gradient(circle,#ecf5fb 0 1px,transparent 2px) 3px 2px / 19px 23px,radial-gradient(circle,#dceaf5 0 1px,transparent 2px) 7px 11px / 37px 29px;animation:weather-pane-snow 4s linear infinite}
 @keyframes weather-pane-rain{to{background-position:0 80px}}
 @keyframes weather-pane-snow{to{background-position:19px 117px,37px 156px}}
-@media(prefers-reduced-motion:reduce){.world-window-pane-live::before,.world-window-pane-live::after,.world-window-pane-art{transition:none;animation:none}}
+@media(prefers-reduced-motion:reduce){.world-window-pane-live::before,.world-window-pane-live::after,.world-window-pane-art,.world-window-pane-twilight{transition:none;animation:none}}
   `;
   doc.head.appendChild(sheet);
  }
@@ -63,15 +66,32 @@ function mountPaneWeather(host,source,options={}){
  art.style.backgroundImage='url("'+source+'")';
  if(options.mask){const mask='url("'+options.mask+'") center / 100% 100% no-repeat';layer.style.setProperty('-webkit-mask',mask);layer.style.setProperty('mask',mask);}
  if(options.clip)layer.style.clipPath=options.clip;
- layer.appendChild(art);
+ const twilight=doc.createElement('div');twilight.className='world-window-pane-twilight';
+ layer.append(art,twilight);
  if(options.after)options.after.after(layer);else host.appendChild(layer);
  return layer;
 }
+// Continuous time curve: the named game periods are labels, not light switches.
+const windowTwilightKeys=Object.freeze([
+ [900,0,[237,174,114]], [960,.38,[235,171,107]], [1020,.74,[226,152,95]],
+ [1080,.67,[201,132,95]], [1110,.48,[139,105,112]],
+ [1140,.24,[85,87,118]], [1180,.09,[61,78,112]], [1230,0,[52,68,92]]
+]);
+function windowTwilight(minute){
+ const t=((minute%1440)+1440)%1440;
+ if(t<=windowTwilightKeys[0][0]||t>=windowTwilightKeys.at(-1)[0])return {amount:0,color:[52,68,92]};
+ let i=1;while(t>windowTwilightKeys[i][0])i++;
+ const [lo,sa,ca]=windowTwilightKeys[i-1],[hi,sb,cb]=windowTwilightKeys[i],q=(t-lo)/(hi-lo);
+ return {amount:sa+(sb-sa)*q,color:ca.map((c,j)=>Math.round(c+(cb[j]-c)*q))};
+}
 function paintPaneWeather(layer,light,weather,minute){
- const view=windowAppearance(light,weather,minute),kind=weather.kind||'clear';
+ const view=windowAppearance(light,weather,minute),kind=weather.kind||'clear',twilight=windowTwilight(minute);
  const fog=Math.max(0,weather.fog||0),snow=Math.max(0,weather.snow||0),rain=Math.max(0,weather.rain||0);
  layer.dataset.kind=kind;
  layer.dataset.windowPhase=view.night?'night':'day';
+ const warmVisibility=({clear:1,cloudy:.78,fog:.67,drizzle:.56,rain:.5,storm:.38,snow:.70,blizzard:.42})[kind]??.75;
+ layer.style.setProperty('--pane-twilight-color','rgb('+twilight.color.join(',')+')');
+ layer.style.setProperty('--pane-twilight',(twilight.amount*warmVisibility).toFixed(3));
  layer.style.setProperty('--pane-brightness',Math.min(1.08,.09+view.brightness*.99).toFixed(3));
  layer.style.setProperty('--pane-saturation',String(light.outsideSaturation??1));
  layer.style.setProperty('--pane-haze',fog>0?'linear-gradient(#c0cad0,#818c92)':view.glassTint);
@@ -79,5 +99,5 @@ function paintPaneWeather(layer,light,weather,minute){
  layer.style.setProperty('--pane-precip',Math.min(.36,(rain*.26+snow*.36)*(view.night?.32:1)).toFixed(3));
  return view;
 }
-root.DungeonCityExteriorV1=Object.freeze({version:'1.5.0',area,views,ambient,sample,windowAppearance,mountPaneWeather,paintPaneWeather});
+root.DungeonCityExteriorV1=Object.freeze({version:'1.5.1',area,views,ambient,sample,windowAppearance,mountPaneWeather,paintPaneWeather,windowTwilight});
 })(window);
