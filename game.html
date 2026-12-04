@@ -4811,6 +4811,18 @@ html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-inspe
 #placeDrawerList .washroom-inspection-summary figcaption{display:none}
 #placeDrawerList .washroom-inspection-summary strong{display:block;font-size:17px}
 #placeDrawerList .washroom-inspection-summary small{display:block;color:#d1c7aa;font-size:14px}
+#placeDrawerList .washroom-summary-about{min-width:0;flex:1;line-height:1.2}
+#placeDrawerList .washroom-summary-facilities{
+ display:grid;gap:2px;padding-block:3px;margin-block:2px;border-top:1px solid #a18a5940;
+}
+#placeDrawerList .washroom-summary-facilities:empty{display:none}
+#placeDrawerList .washroom-summary-facility{
+ display:flex;justify-content:space-between;align-items:baseline;gap:5px;white-space:nowrap;
+ color:#d1ddcc;font-size:14px;
+}
+#placeDrawerList .washroom-summary-facility span:last-child{color:#e4c68d;font-variant-numeric:tabular-nums}
+#placeDrawerList .washroom-summary-about .washroom-summary-count{color:#c7b68e;font-size:13px;line-height:1.2}
+
 html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions{
  gap:4px;max-height:140px;overflow:auto;overscroll-behavior-y:contain;touch-action:pan-y;
  scrollbar-width:thin;scrollbar-color:#a99160 #143329;
@@ -8640,7 +8652,19 @@ const washroomTrialObjectIcons={
 function renderRightActionsList(out,retainedPreview){
  const summary=document.createElement('div');summary.className='washroom-inspection-summary';
  const about=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small');
- name.textContent=names[s.scene][0];meta.textContent='住宅區・二樓 · 探索地點';about.append(name,meta);
+ const facilities=document.createElement('div'),count=document.createElement('small');
+ const objects=cityInvest.visible(s,cityCore);
+ about.className='washroom-summary-about';facilities.className='washroom-summary-facilities';count.className='washroom-summary-count';
+ name.textContent=names[s.scene][0];meta.textContent='住宅區・二樓';
+ for(const [id,label] of [['washbasin','洗手台'],['wash-area','淋浴間']]){
+  if(!objects.some(item=>item.id===id))continue;
+  const slots=cityCore.facilitySlots(s,id);if(!slots.length)continue;
+  const row=document.createElement('div'),left=document.createElement('span'),right=document.createElement('span');
+  row.className='washroom-summary-facility';row.dataset.facility=id;left.textContent=label;
+  right.textContent='可用 '+slots.filter(slot=>slot.enabled&&!cityBusy).length+'/'+slots.length;
+  row.append(left,right);facilities.appendChild(row);
+ }
+ about.append(name,meta,facilities,count);
  summary.append(locationPreviewFigure(s.scene,name.textContent,retainedPreview),about);out.appendChild(summary);
  const list=document.createElement('div');list.className='washroom-trial-actions';
  list.tabIndex=0;list.setAttribute('role','region');list.setAttribute('aria-label','可捲動的調查行動');out.appendChild(list);
@@ -8656,11 +8680,13 @@ function renderRightActionsList(out,retainedPreview){
  }
  if(cityInvest.objects(cityCore,s.scene).some(o=>!cityInvest.known(s).includes(o.id)))add('調查周遭 · 2分鐘',()=>runSceneAction(cityDiscover),'investigation');
  for(const resident of window.DungeonNpcCoreV1?.encounterOptions(s)||[])add('與'+resident.label+'交談',()=>guardedAction(()=>cityNpcConversation(resident.id)));
- for(const object of cityInvest.visible(s,cityCore)){
+ for(const object of objects){
   if(object.id==='return')continue;
   add(object.name,()=>guardedAction(()=>cityObject(object.id)),'primary',object.id);
  }
- if(!list.childElementCount)sideInfoText(list,'目前沒有可調查的項目。');
+ const actionCount=list.childElementCount;
+ count.textContent=actionCount?'共 '+actionCount+' 項行動'+(actionCount>3?'・上滑查看更多':''):'目前沒有可調查的項目';
+ if(!actionCount)sideInfoText(list,'目前沒有可調查的項目。');
  ainoTrialLinks(list);
 }
 function renderSceneActionView(out,retainedPreview){
