@@ -203,7 +203,7 @@
     {x:307,y:284,s:1.00,water:[297,298],on:1150,off:1345}
   ];
 
-  function mountTownLights(host, before, panes) {
+  function mountTownLights(host, before, panes, artwork) {
     const ns='http://www.w3.org/2000/svg';
     const node=(tag,attrs={})=>{
       const el=host.ownerDocument.createElementNS(ns,tag);
@@ -222,13 +222,35 @@
     marketGlow.append(node('stop',{'stop-color':'#ffc77c','stop-opacity':.48}),
       node('stop',{offset:'.42','stop-color':'#dfa063','stop-opacity':.22}),
       node('stop',{offset:'1','stop-color':'#c5793e','stop-opacity':0}));
-    defs.append(clip,glow,marketGlow);
+    // Reveal only the existing wall and quay texture beneath the lights.
+    // This layer is clipped to the glass and uses no window-wide brightness boost.
+    const spillMask=node('mask',{id:'rental-town-spill-mask',maskUnits:'userSpaceOnUse',maskContentUnits:'userSpaceOnUse',x:0,y:0,width:456,height:349});
+    const falloff=node('radialGradient',{id:'rental-town-spill-falloff'});
+    falloff.append(node('stop',{'stop-color':'white','stop-opacity':.91}),
+      node('stop',{offset:'.42','stop-color':'white','stop-opacity':.60}),
+      node('stop',{offset:'.73','stop-color':'white','stop-opacity':.25}),
+      node('stop',{offset:'1','stop-color':'white','stop-opacity':0}));
+    const grade=node('filter',{id:'rental-town-spill-grade','color-interpolation-filters':'sRGB'});
+    grade.append(node('feColorMatrix',{type:'matrix',values:
+      '.58 0 0 0 .02  0 .43 0 0 .01  0 0 .30 0 .003  0 0 0 1 0'}));
+    defs.append(clip,glow,marketGlow,spillMask,falloff,grade);
     const group=node('g',{'clip-path':'url(#rental-town-lights-pane-clip)'});
+    if(artwork){
+      group.append(node('image',{href:artwork,x:0,y:0,width:456,height:349,
+        mask:'url(#rental-town-spill-mask)',filter:'url(#rental-town-spill-grade)',class:'rental-town-spill-art'}));
+    }
+    const spill=(x,y,rx,ry,tilt)=>{
+      const el=node('ellipse',{cx:x,cy:y,rx,ry,transform:`rotate(${tilt} ${x} ${y})`,
+        fill:'url(#rental-town-spill-falloff)',opacity:0,class:'rental-town-spill'});
+      spillMask.append(el);
+      return el;
+    };
+    const marketSpill=marketStalls.map(({x,y,s})=>spill(x,y+5*s,13*s,5.0*s,14));
+    const wallSpill=townWindows.map(({x,y,w,h})=>spill(x,y+h*.58,w*2.35,h*.92,-4));
     const market=marketStalls.map(({x,y,s,water:[rx,ry]})=>{
       const lamp=node('g',{class:'rental-town-light rental-market-light',opacity:0});
       const stall=node('g',{transform:`translate(${x} ${y}) scale(${s})`});
       stall.append(
-        node('ellipse',{cx:0,cy:5,rx:8.6,ry:4.4,fill:'url(#rental-market-light-glow)'}),
         node('ellipse',{rx:5.9,ry:5.2,fill:'url(#rental-market-light-glow)'}),
         node('path',{d:'M-2 -1.25H2L1.6 1.15H-1.6Z',fill:'#ffbd71'}),
         node('rect',{x:-1.02,y:-.82,width:2.04,height:1.65,fill:'#ffe5ad'})
@@ -252,10 +274,10 @@
     });
     layer.append(defs,group);
     host.insertBefore(layer,before);
-    return {lamps,market};
+    return {lamps,market,wallSpill,marketSpill};
   }
 
-  function paintTownLights({lamps,market}, minute, weather, curtain){
+  function paintTownLights({lamps,market,wallSpill,marketSpill}, minute, weather, curtain){
     const day=((minute%1440)+1440)%1440;
     const time=day<360?day+1440:day;
     const clamp=n=>Math.max(0,Math.min(1,n));
@@ -268,11 +290,15 @@
     };
     lamps.forEach((lamp,i)=>{
       const {on,off,strength}=townWindows[i];
-      set(lamp,strength*visibility*ease((time-on)/14)*ease((off-time)/17));
+      const level=strength*visibility*ease((time-on)/14)*ease((off-time)/17);
+      set(lamp,level);
+      set(wallSpill[i],level*.66);
     });
     market.forEach((lamp,i)=>{
       const {on,off}=marketStalls[i];
-      set(lamp,.84*visibility*ease((time-on)/11)*ease((off-time)/14));
+      const level=.84*visibility*ease((time-on)/11)*ease((off-time)/14);
+      set(lamp,level);
+      set(marketSpill[i],level*.86);
     });
   }
 

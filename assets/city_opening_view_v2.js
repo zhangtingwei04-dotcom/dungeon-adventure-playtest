@@ -360,7 +360,7 @@
         const twilight=shade.cloneNode(true);
         twilight.classList.add('window-pane-twilight');
         element.insertBefore(twilight,glassWeather);
-        rentalTownLights=window.DungeonRentalWindowSkyV1.mountTownLights(element,glassWeather,shade.querySelector('path').getAttribute('d'));
+        rentalTownLights=window.DungeonRentalWindowSkyV1.mountTownLights(element,glassWeather,shade.querySelector('path').getAttribute('d'),catalog[item.id]);
       }
       const curtains = document.createElement('span');
       curtains.className = 'curtain-cover';
