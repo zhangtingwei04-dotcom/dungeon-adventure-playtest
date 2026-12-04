@@ -46,6 +46,11 @@ act(b,'stairs','downstairs');ck(b.scene==='rental-street','street route');
 act(b,'return','return');act(b,'return','return');ck(b.scene==='rental-room','return route');
 ck(save.valid(b),'round trip save valid');
 // Preparation runs before the first door exit, regardless of what the player does afterward.
+const starter=c.create(),plain=JSON.parse(JSON.stringify(starter));
+ck(c.prepareDeparture(starter).ok&&c.academyReady(starter),'indoor base clothing defaults to the full academy uniform');
+const starterGear=c.sleepVisualSteps(plain,starter,'departure').filter(x=>x.kind!=='wardrobe');
+ck(starterGear.map(x=>x.id).join(',')==='academy_uniform,academy_trousers,academy_boots,travel-bag'&&starterGear.every(x=>x.mode==='take'),'animate uniform items and bag in order');
+ck(c.departurePrep(starter).minutes===0&&act(starter,'door','leave').minutes===3,'door does not re-equip or double-charge after animated preparation');
 const outing=c.create();
 act(outing,'wardrobe','open');act(outing,'wardrobe-item:academy_uniform','item-equip');
 const outingStart=outing.worldMinutes,outingPlan=c.departurePrep(outing);

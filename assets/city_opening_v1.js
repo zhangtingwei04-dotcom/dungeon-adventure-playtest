@@ -62,7 +62,7 @@
  function sleepVisualPreparation(a){const snapshot=visualCopy(a),result=prepareSleep(snapshot,{visual:true});return result.ok?snapshot:null;}
  // Shared clothing presentation: remove displaced garments before equipping replacements.
  function sleepVisualSteps(from,to,mode){
-  const state=visualCopy(from),steps=[],taking=mode==='take',changing=mode==='change';
+  const state=visualCopy(from),steps=[],taking=mode==='take'||mode==='departure',changing=mode==='change';
   const differs=item=>itemLocation(from,item.id)!==itemLocation(to,item.id);
   const slotOrder=(item,putOn)=>({feet:putOn?2:0,chest:putOn?0:1,legs:putOn?1:2}[item.slot]??3);
   const stores=wardrobeItems.filter(item=>differs(item)&&itemLocation(to,item.id)===storage.home(item)).sort((a,b)=>slotOrder(a,false)-slotOrder(b,false));
@@ -80,7 +80,7 @@
   }
   if(!changing)for(const bag of bags(from)){const target=bagById(to,bag.id);if(!target||target.location===bag.location||(taking?target.location!=='carried':bag.location!=='carried'))continue;
    const before=visualCopy(state),result=moveBag(state,bag.id,target.location,{sleep:true});
-   if(result.ok)steps.push({kind:'bag',id:bag.id,label:bag.label,mode,before,state:visualCopy(state)});
+   if(result.ok)steps.push({kind:'bag',id:bag.id,label:bag.label,mode:taking?'take':mode,before,state:visualCopy(state)});
   }
   return steps;
  }
@@ -112,11 +112,14 @@
  // The saved toggle retains its original key; preparation now happens at the room door.
  function departurePrep(a){
   if(a.scene!=='rental-room'||!life.preference(a,'autoStreetPrep'))return null;
+  const slots=Object.keys(outfits.daily);
+  const wearing=slots.filter(slot=>equipment.hasSlots(a,[slot]));
+  const preferred=!wearing.length||wearing.some(slot=>a.equipmentV1[slot]===outfits.academy[slot])?outfits.academy:outfits.daily;
   const clothes=[];
-  for(const [slot,defaultId] of Object.entries(outfits.daily)){
+  for(const [slot,defaultId] of Object.entries(preferred)){
    if(equipment.hasSlots(a,[slot]))continue;
    const options=[itemById(defaultId),...wardrobeItems.filter(item=>item.slot===slot&&item.id!==defaultId)];
-   const item=options.find(item=>itemLocation(a,item.id)==='carried')||options.find(item=>itemLocation(a,item.id)===storage.home(item));
+   const item=options.find(item=>['carried',storage.home(item)].includes(itemLocation(a,item.id)));
    if(item)clothes.push({id:item.id,to:storage.equip(item)});
   }
   const bag=carriedBags(a).length?null:bedBag(a);
@@ -471,5 +474,5 @@
    events.appendTravel(a,'daily',(storing?'將物品存入':'從'+target+'取出')+(storing?target+'：':'：')+moved.join('、')+'。','');
   }});
  }
- return Object.freeze({version:"1.26.0",departurePrep,facilitySlots,objectOccupancy,washroomHours,washroomAccess,washroomStock,validWashroomStock,washroomCycle,scheduledAccess,itemCatalog,locationGraph,sleepVisualPreparation,sleepVisualSteps,lightVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,entryBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,seatedAtDesk,deskContext,leaveDesk,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
+ return Object.freeze({version:"1.27.0",departurePrep,prepareDeparture,facilitySlots,objectOccupancy,washroomHours,washroomAccess,washroomStock,validWashroomStock,washroomCycle,scheduledAccess,itemCatalog,locationGraph,sleepVisualPreparation,sleepVisualSteps,lightVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,entryBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,seatedAtDesk,deskContext,leaveDesk,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
 })(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.16.0',requires:['items.catalog','engine.time','engine.events','character.life-actions','items.containers','scene.object-interaction','scene.action-flow','character.equipment','world.access','world.locations'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);
