@@ -4565,6 +4565,8 @@ html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #placeDr
 }
 html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-mirror-reflection .equip-guide{left:20.5%;z-index:2;}
 html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-mirror-reflection .paperdoll-stage{height:80%;max-height:100px;}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-mirror-panel{column-gap:4px;}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-object-actions button.city-action-row:not(:active):not(:disabled){background:linear-gradient(180deg,#62615d,#52514f)!important;border-color:#303132!important;}
 </style>
 <style id="city-facility-segments-v2">
 #app[data-city-native=true] #placeDrawerList .city-object-actions .city-facility-grid{
@@ -8890,7 +8892,8 @@ function renderCityMirrorReflection(list){
  const title=document.createElement('strong');title.textContent='鏡中身影';summary.append(title);
  const clothing=document.createElement('p');clothing.textContent=cityCore.wornNames(actor).join('、')||'室內衣著';summary.append(clothing);
  const stats=document.createElement('div');stats.className='city-mirror-stats';
- for(const [label,value] of [['活力',life.vitality+'/100'],['清潔',life.cleanliness+'/100'],['生命',actor.hp+'/'+actor.maxHp]]){const row=document.createElement('div'),name=document.createElement('span'),number=document.createElement('b');name.textContent=label;number.textContent=value;row.append(name,number);stats.append(row);}summary.append(stats);
+ const mirrorStats=document.documentElement.dataset.uiTheme==='slate'?[['清潔',life.cleanliness+'/100']]:[['活力',life.vitality+'/100'],['清潔',life.cleanliness+'/100'],['生命',actor.hp+'/'+actor.maxHp]];
+ for(const [label,value] of mirrorStats){const row=document.createElement('div'),name=document.createElement('span'),number=document.createElement('b');name.textContent=label;number.textContent=value;row.append(name,number);stats.append(row);}summary.append(stats);
  if(['academy_uniform','academy_trousers','academy_boots'].some(id=>Object.values(actor.equipmentV1).includes(id))){const note=document.createElement('small');note.textContent='軍校制服專用外觀素材尚未完成；衣著名稱以實際裝備為準。';summary.append(note);}
  panel.append(frame,summary);list.append(panel);
  // Canvases need a connected stage; render only while this mirror remains open.
