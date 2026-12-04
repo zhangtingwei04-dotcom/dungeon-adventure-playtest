@@ -360,7 +360,17 @@
         const twilight=shade.cloneNode(true);
         twilight.classList.add('window-pane-twilight');
         element.insertBefore(twilight,glassWeather);
-        rentalTownLights=window.DungeonRentalWindowSkyV1.mountTownLights(element,glassWeather,shade.querySelector('path').getAttribute('d'),catalog[item.id]);
+        const panePath=shade.querySelector('path').getAttribute('d');
+        rentalTownLights=window.DungeonRentalWindowSkyV1.mountTownLights(element,glassWeather,panePath,catalog[item.id]);
+        // Fog and droplets must reach the narrow panes behind the curtain ties too.
+        // Use the original pane outlines, not the approximate centre-only weather polygon.
+        const paneMaskSvg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 456 349" preserveAspectRatio="none"><path fill="white" d="'+panePath+'"/></svg>';
+        const paneMask='url("data:image/svg+xml,'+encodeURIComponent(paneMaskSvg)+'") center / 100% 100% no-repeat';
+        for(const surface of [glassWeather,wetGlass]){
+          surface.style.clipPath='none';
+          surface.style.setProperty('-webkit-mask',paneMask);
+          surface.style.setProperty('mask',paneMask);
+        }
       }
       const curtains = document.createElement('span');
       curtains.className = 'curtain-cover';
