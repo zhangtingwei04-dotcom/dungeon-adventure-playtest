@@ -4788,59 +4788,30 @@ html.stage-locked #app[data-city-native="true"] #sceneStage{
 }
 </style>
 <style id="right-actions-washroom-trial">
-@supports (display:flex){
-html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-action-trial] #placeActionPanel{
- flex:0 0 112px!important;justify-content:flex-end;
+/* Optional washroom trial: only the list opened with 調查／其他行動. */
+html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions{
+ display:flex;flex-direction:column;gap:6px;
 }
-html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-action-trial] #placePrimaryActions button[data-tone="route"]:not(:active){
- background:linear-gradient(#655638,#443927)!important;border-color:#c5a36c!important;
- color:#fff0d1!important;box-shadow:inset 0 1px #f3d6a33d!important;
-}
-html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-action-home] #placeActionPanel{flex-basis:64px!important}
-html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-action-home] #placeDrawerPanel.is-location-tab .place-drawer-head{display:none!important}
-#placeDrawer[data-washroom-action-home] .washroom-trial-location{
- display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 8px;
- background:#1d3b30;border:1px solid #8d7952;border-radius:7px;color:#eee4ca;font-size:16px;
-}
-#placeDrawer[data-washroom-action-home] .washroom-trial-location .washroom-trial-detail{
- min-height:35px;padding:3px 6px;color:#e4cb9e;background:transparent;border:0;
- font-size:15px;cursor:pointer;
-}
-#placeDrawer[data-washroom-action-home] .washroom-trial-detail::after{content:'⌄';margin-inline-start:5px}
-#placeDrawer[data-washroom-action-home] .washroom-trial-detail[aria-expanded="true"]::after{content:'⌃'}
-#placeDrawer[data-washroom-action-home] .washroom-trial-heading{
- padding:0;margin:4px 0 4px;color:#e7d0a4;font-size:18px;line-height:1.24;
-}
-#placeDrawer[data-washroom-action-home] .washroom-trial-actions{display:flex;flex-direction:column;gap:4px}
-html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-action-home] #placeDrawerList{
- padding:6px 10px 8px!important;
-}
-#placeDrawer[data-washroom-action-home] .washroom-trial-location{padding-block:1px}
-#placeDrawer[data-washroom-action-home] .washroom-trial-location .washroom-trial-detail{min-height:34px}
-html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-action-home] #placeDrawerList .washroom-trial-summary{
- margin:5px 0 0!important;padding:0 0 5px!important;border:0!important;border-bottom:1px solid #a18a5954!important;
- background:transparent!important;border-radius:0!important;
-}
-html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-action-home] .washroom-trial-summary .location-hero{
- grid-template-columns:98px minmax(0,1fr);gap:8px;
-}
-html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-action-home] .washroom-trial-summary .location-hero .side-scene-preview{
- box-sizing:border-box;width:98px!important;height:58px!important;padding:2px!important;border-radius:6px!important;
-}
-html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-action-home] .washroom-trial-summary .location-preview-title-row{
- margin:0!important;padding:0 0 1px!important;border-color:#9d87553f!important;
-}
-html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-action-home] .washroom-trial-summary .location-meta{
- font-size:14px!important;line-height:1.13!important;
-}
-#placeDrawer[data-washroom-action-home] .washroom-trial-more:not([hidden]){
- margin-top:10px;padding-top:8px;border-top:1px solid #a18a5954;
-}
-#placeDrawer[data-washroom-action-home] .washroom-trial-actions button.city-action-row{
+html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions button.city-action-row{
  width:100%!important;margin:0!important;cursor:pointer;
 }
-#placeDrawer[data-washroom-action-home] .washroom-trial-actions button.city-action-row[data-trial-object]::after{content:'›';color:#d3b884;font-size:21px}
+#placeDrawerList .washroom-trial-actions button.city-action-row:disabled{cursor:default}
+html.stage-locked #app[data-city-native="true"] #placeDrawer:has(.washroom-inspection-summary) #placeActionPanel{
+ flex:0 0 112px!important;
 }
+#placeDrawerList .washroom-inspection-summary{
+ display:flex;align-items:center;gap:9px;padding:0 0 6px;margin-bottom:6px;
+ border-bottom:1px solid #a18a5954;color:#e7d6b3;
+}
+html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-inspection-summary .side-scene-preview{
+ box-sizing:border-box;flex:0 0 91px;display:block!important;width:91px!important;height:52px!important;
+ margin:0!important;padding:2px!important;border:1px solid #a18a59;border-radius:5px;overflow:hidden;
+}
+#placeDrawerList .washroom-inspection-summary .side-scene-preview canvas{display:block;width:100%;height:100%;object-fit:contain}
+#placeDrawerList .washroom-inspection-summary figcaption{display:none}
+#placeDrawerList .washroom-inspection-summary strong{display:block;font-size:17px}
+#placeDrawerList .washroom-inspection-summary small{display:block;color:#d1c7aa;font-size:14px}
+html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions{gap:4px;}
 </style>
 </head>
 <body>
@@ -7821,9 +7792,9 @@ $('sceneStage').addEventListener('click',event=>{
  const id=renderer.hitTest((event.clientX-bounds.left)*cityFrame.clientWidth/bounds.width,(event.clientY-bounds.top)*cityFrame.clientHeight/bounds.height);
  guardedAction(()=>{if(id){if(s.sound)void window.DungeonUIAudioV1?.play('select');cityObject(id);}else cityClearSelection();});
 });
-function cityDiscover(stayOnActions=false){
+function cityDiscover(){
  const found=cityInvest.discover(s,cityCore,window.DungeonGameTimeV1,window.DungeonEventsV1);
- sceneActionView=stayOnActions?null:{actor:s,scene:s.scene};render();
+ sceneActionView={actor:s,scene:s.scene};render();
  if(found.length)openSceneDialogue([{kind:'narration',text:s.scene==='rental-room'?'你環顧房間，家具和昨晚收拾好的衣物都在原處。':s.scene==='rental-corridor'?'長廊兩側排列著房門，一端是採光窗，另一端是下樓的樓梯。':s.scene==='rental-washroom-entry'?'前室設有置物長椅與洗手台，正前方的雙拉門通往盥洗間。':s.scene==='rental-washroom'?'你環顧盥洗間，洗手盆、鏡子與遮簾隔間供住戶共用。':'你留意到附近的住宅入口與燈火會事務所。'}],'investigation-entry');
 }
 function cityLeaveWardrobe(){if(cityCore.leaveWardrobe(s))render();}
@@ -8628,12 +8599,46 @@ function ainoTrialLinks(host){
  }
  const exit=document.createElement('a');exit.className='choice';exit.href='?campaign=city';exit.textContent='退出測試，返回正式旅程';section.append(exit);host.append(section);
 }
-function renderSceneActionView(out){
+// The opt-in washroom preview changes list presentation, not exploration rules.
+const rightActionsTrialEnabled=CITY_NATIVE&&new URLSearchParams(location.search).get('right-actions')==='1';
+function locationPreviewFigure(previewId,previewTitle,retainedPreview){
+  const preview=retainedPreview?.dataset.scene===previewId?retainedPreview:document.createElement('figure');
+  if(!preview.querySelector('canvas')){
+   preview.replaceChildren();preview.className='side-scene-preview';preview.dataset.scene=previewId;
+   const picture=document.createElement('canvas');picture.width=240;picture.height=135;
+   picture.setAttribute('role','img');picture.setAttribute('aria-label',previewTitle+'的場景預覽');
+   const caption=document.createElement('figcaption');caption.textContent='場景預覽';preview.append(picture,caption);
+  }
+ return preview;
+}
+function renderRightActionsList(out,retainedPreview){
+ const summary=document.createElement('div');summary.className='washroom-inspection-summary';
+ const about=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small');
+ name.textContent=names[s.scene][0];meta.textContent='住宅區・二樓 · 探索地點';about.append(name,meta);
+ summary.append(locationPreviewFigure(s.scene,name.textContent,retainedPreview),about);out.appendChild(summary);
+ const list=document.createElement('div');list.className='washroom-trial-actions';out.appendChild(list);
+ function add(label,fn,kind='primary',id=''){
+  const button=document.createElement('button');button.type='button';
+  paintCityAction(button,label,kind);button.disabled=cityBusy;
+  if(id)button.dataset.trialObject=id;
+  button.onclick=fn;list.appendChild(button);
+ }
+ if(cityInvest.objects(cityCore,s.scene).some(o=>!cityInvest.known(s).includes(o.id)))add('調查周遭 · 2分鐘',()=>runSceneAction(cityDiscover),'investigation');
+ for(const resident of window.DungeonNpcCoreV1?.encounterOptions(s)||[])add('與'+resident.label+'交談',()=>guardedAction(()=>cityNpcConversation(resident.id)));
+ for(const object of cityInvest.visible(s,cityCore)){
+  if(object.id==='return')continue;
+  add(object.name,()=>guardedAction(()=>cityObject(object.id)),'primary',object.id);
+ }
+ if(!list.childElementCount)sideInfoText(list,'目前沒有可調查的項目。');
+ ainoTrialLinks(list);
+}
+function renderSceneActionView(out,retainedPreview){
  const title='調查／其他行動';
  $('sidePanelTitle').textContent=title;
  $('placeDrawerSummary').textContent='';
  $('placeDrawerSummary').removeAttribute('aria-label');
  $('placeDrawerPanel').setAttribute('aria-label',title);
+ if(rightActionsTrialEnabled&&s.scene==='rental-washroom'){renderRightActionsList(out,retainedPreview);return;}
  const list=document.createElement('div');list.className='scene-action-list';
  out.appendChild(list);
  function append(label,fn,parent=list){
@@ -8669,45 +8674,6 @@ function renderSceneActionView(out){
  }
  appendInvestigationCards(list,cards,append);
 }
-// A linked washroom-only trial; never changes discovery, occupancy, or travel authority.
-const rightActionsTrialEnabled=CITY_NATIVE&&new URLSearchParams(location.search).get('right-actions')==='1';
-let rightActionsDetailsOpen=false;
-function renderRightActionsHeader(out){
- const row=document.createElement('div');row.className='washroom-trial-location';
- const where=document.createElement('span');where.textContent='住宅區・二樓';
- const details=document.createElement('button');details.type='button';details.className='washroom-trial-detail';
- const update=()=>{details.textContent=rightActionsDetailsOpen?'收合地點詳情':'地點詳情';details.setAttribute('aria-expanded',String(rightActionsDetailsOpen));};
- details.setAttribute('aria-controls','washroomTrialMore');update();
- details.onclick=()=>{
-  if(cityBusy||activeDialogueSurface())return;
-  const more=out.querySelector('#washroomTrialMore');if(!more)return;
-  rightActionsDetailsOpen=!rightActionsDetailsOpen;more.hidden=!rightActionsDetailsOpen;update();
-  if(rightActionsDetailsOpen){
-   // Reveal supplemental details underneath the action list; neither list nor dock shifts.
-   const gap=(more.getBoundingClientRect().top-out.getBoundingClientRect().bottom)*out.offsetHeight/Math.max(1,out.getBoundingClientRect().height);
-   if(gap>-38)out.scrollTop+=gap+62;
-  }else out.scrollTop=0;
- };
- row.append(where,details);out.appendChild(row);
-}
-function renderRightActionsList(out){
- const title=document.createElement('h3');title.className='washroom-trial-heading';title.textContent='調查／其他行動';out.appendChild(title);
- const list=document.createElement('div');list.className='washroom-trial-actions';out.appendChild(list);
- function add(label,fn,kind='primary',id=''){
-  const button=document.createElement('button');button.type='button';
-  paintCityAction(button,label,kind);button.disabled=cityBusy;
-  if(id)button.dataset.trialObject=id;
-  button.onclick=fn;list.appendChild(button);
- }
- if(cityInvest.objects(cityCore,s.scene).some(o=>!cityInvest.known(s).includes(o.id)))add('調查周遭 · 2分鐘',()=>runSceneAction(()=>cityDiscover(true)),'investigation');
- for(const resident of window.DungeonNpcCoreV1?.encounterOptions(s)||[])add('與'+resident.label+'交談',()=>guardedAction(()=>cityNpcConversation(resident.id)));
- for(const object of cityInvest.visible(s,cityCore)){
-  if(object.id==='return')continue;
-  add(object.name,()=>guardedAction(()=>cityObject(object.id)),'primary',object.id);
- }
- if(!list.childElementCount)sideInfoText(list,'目前沒有可調查的項目。');
- ainoTrialLinks(list);
-}
 function renderPlaceDrawer(){
  if($('battleSurface').dataset.embeddedTrial==='true')return;
  if(sceneActionView&&(sceneActionView.actor!==s||sceneActionView.scene!==s.scene||s.flags.inBattle))sceneActionView=null;
@@ -8716,13 +8682,7 @@ function renderPlaceDrawer(){
  // Keep location-list scroll position when a new event, item, or route causes a render.
  // Reuse the existing image element so embedded art is not decoded on every update.
  const combat=!!s.flags.inBattle;
- const trial=rightActionsTrialEnabled&&!combat&&s.scene==='rental-washroom';
- const trialHome=trial&&!sceneActionView&&activeSideTab==='locations';
- const drawer=$('placeDrawer');
- drawer.dataset.combat=String(combat);
- drawer.toggleAttribute('data-washroom-action-trial',trial);
- drawer.toggleAttribute('data-washroom-action-home',trialHome);
- if(!trial) rightActionsDetailsOpen=false;
+ $('placeDrawer').dataset.combat=String(combat);
  const shownTab=combat?'combat':sceneActionView?'investigation':activeSideTab;
  const shownObject=cityObjectSelection()?.objectId||'';
  const sameContext=out.dataset.renderedTab===shownTab&&out.dataset.renderedScene===s.scene&&(out.dataset.renderedObject||'')===shownObject;
@@ -8735,7 +8695,6 @@ function renderPlaceDrawer(){
  out.replaceChildren();
  const actionHost=$('placePrimaryActions');actionHost.replaceChildren();
  if(!combat)renderSceneActionDock(actionHost);
- if(trialHome)actionHost.querySelector('button[aria-label="調查／其他行動"]')?.remove();
  const namesByTab={locations:'地點資訊',character:'角色狀態',equipment:'裝備欄',inventory:'背包'};
  $('sidePanelTitle').textContent=namesByTab[activeSideTab];
  $('placeDrawerSummary').textContent='';
@@ -8759,9 +8718,8 @@ function renderPlaceDrawer(){
   out.scrollTop=priorScroll;return;
  }
  if(cityObjectSelection()){renderCityObjectPanel(out);out.scrollTop=priorScroll;return;}
- if(sceneActionView){renderSceneActionView(out);out.scrollTop=priorScroll;return;}
+ if(sceneActionView){renderSceneActionView(out,retainedPreview);out.scrollTop=priorScroll;return;}
  if(activeSideTab!=='locations'){renderSideTab(activeSideTab,out);out.scrollTop=priorScroll;return;}
- if(trialHome)renderRightActionsHeader(out);
  const previewTitle=names[previewId][0];
  const locationMeta=previewId==='wreck'&&wreckCleared()?{...LOCATION_CARD_META.wreck,description:'馬車和散落的貨物已移走，林道旁只剩車輪壓過的泥痕。'}:
   LOCATION_CARD_META[previewId]||{area:'未知區域',kind:'探索地點',description:names[previewId]?.[1]||''};
@@ -8771,14 +8729,7 @@ function renderPlaceDrawer(){
  // Reuse the actual scene renderer, never substitute another location's art.
  if(names[previewId]){
   summary.classList.add('has-image');
-  const preview=retainedPreview?.dataset.scene===previewId?retainedPreview:document.createElement('figure');
-  if(!preview.querySelector('canvas')){
-   preview.replaceChildren();preview.className='side-scene-preview';preview.dataset.scene=previewId;
-   const picture=document.createElement('canvas');picture.width=240;picture.height=135;
-   picture.setAttribute('role','img');picture.setAttribute('aria-label',previewTitle+'的場景預覽');
-   const caption=document.createElement('figcaption');caption.textContent='場景預覽';preview.append(picture,caption);
-  }
-  hero.appendChild(preview);
+  hero.appendChild(locationPreviewFigure(previewId,previewTitle,retainedPreview));
  }else{
   const placeholder=document.createElement('div');placeholder.className='location-scene-placeholder';
   placeholder.textContent='▧';placeholder.setAttribute('role','img');placeholder.setAttribute('aria-label','此調查點尚無獨立場景圖');hero.appendChild(placeholder);
@@ -8787,24 +8738,14 @@ function renderPlaceDrawer(){
  const titleRow=document.createElement('div');titleRow.className='location-preview-title-row';
  const title=document.createElement('strong');title.textContent=previewTitle;
  titleRow.appendChild(title);intro.appendChild(titleRow);
- for(const [icon,label,value] of [['◈','區域',trialHome?'住宅區':locationMeta.area],['♟','類型',locationMeta.kind]]){
+ for(const [icon,label,value] of [['◈','區域',locationMeta.area],['♟','類型',locationMeta.kind]]){
   const row=document.createElement('span');row.className='location-meta';
   const symbol=document.createElement('b');symbol.textContent=icon;
   row.append(symbol,document.createTextNode(label+'：'+value));intro.appendChild(row);
  }
  hero.appendChild(intro);summary.appendChild(hero);
- const detailsHost=trialHome?document.createElement('section'):summary;
- if(trialHome){
-  summary.classList.add('washroom-trial-summary');out.appendChild(summary);
-  renderRightActionsList(out);
-  detailsHost.id='washroomTrialMore';detailsHost.className='washroom-trial-more';
-  detailsHost.hidden=!rightActionsDetailsOpen;
-  detailsHost.setAttribute('aria-label','地點詳情');
-  out.appendChild(detailsHost);
- }
- const locationBody=trialHome?detailsHost:out;
  const description=document.createElement('p');description.className='location-summary-description';
- description.textContent=locationMeta.description;detailsHost.appendChild(description);
+ description.textContent=locationMeta.description;summary.appendChild(description);
 
  if(currentWeather){
   const engine=window.DungeonWeatherV1,indoor=INDOOR_SCENES.has(previewId);
@@ -8817,11 +8758,11 @@ function renderPlaceDrawer(){
   if(!indoor){weatherInfo.dataset.weatherPrefix=prefix+' · 地表';weatherInfo.textContent=weatherInfo.dataset.weatherPrefix+state+' · '+wind;}
   else weatherInfo.textContent=prefix+' · '+(indoor?'室內 · ':'地表'+state+' · ')+wind;
   if(previewId==='wreck')weatherInfo.textContent+=' · 水域'+engine.waterIceLabel(env);
-  detailsHost.appendChild(weatherInfo);
+  summary.appendChild(weatherInfo);
  }
- if(!trialHome)out.appendChild(summary);
+ out.appendChild(summary);
  const findings=new Set();
- if(CITY_NATIVE){const report=cityCore.reportStatus(s);sideInfoHeading(locationBody,'今日事項');sideInfoText(locationBody,report.completed?report.message:!report.read?'尚未閱讀校方通知。':'第1日 09:00–11:00｜'+report.message);if(report.read&&!report.completed)for(const r of report.requirements)sideInfoText(locationBody,(r.ok?'✓ ':'○ ')+r.label);for(const item of cityInvest.visible(s,cityCore))findings.add(item.name+' · 已發現');}
+ if(CITY_NATIVE){const report=cityCore.reportStatus(s);sideInfoHeading(out,'今日事項');sideInfoText(out,report.completed?report.message:!report.read?'尚未閱讀校方通知。':'第1日 09:00–11:00｜'+report.message);if(report.read&&!report.completed)for(const r of report.requirements)sideInfoText(out,(r.ok?'✓ ':'○ ')+r.label);for(const item of cityInvest.visible(s,cityCore))findings.add(item.name+' · 已發現');}
  for(const event of s.travelLog||[]){
   if(event.scene===s.scene&&event.type==='discovery')findings.add(event.message);
  }
@@ -8841,7 +8782,7 @@ function renderPlaceDrawer(){
  for(const text of findings.size?findings:['尚無調查紀錄']){
   const line=document.createElement('p');line.className='location-summary-description';line.textContent=text;resources.appendChild(line);
  }
- locationBody.appendChild(resources);
+ out.appendChild(resources);
  normalizeExploration();
  const queue=s.exploration.pending[s.scene]||[];
  if(queue.length){
@@ -8849,8 +8790,8 @@ function renderPlaceDrawer(){
   const heading=document.createElement('div');heading.className='place-pending-heading';
   const caption=document.createElement('strong');caption.textContent='材料所在物件 · '+queue.length;
   const quota=document.createElement('span');quota.textContent='今日可收 '+remaining+' 份';
-  heading.append(caption,quota);locationBody.appendChild(heading);
-   const hint=document.createElement('p');hint.className='location-summary-description';hint.textContent='請點擊場景中的對應物件，再選擇採集。';locationBody.appendChild(hint);
+  heading.append(caption,quota);out.appendChild(heading);
+   const hint=document.createElement('p');hint.className='location-summary-description';hint.textContent='請點擊場景中的對應物件，再選擇採集。';out.appendChild(hint);
   const list=document.createElement('div');list.className='place-pending-list';
   for(const item of queue){
    const source=collectionSource(s.scene,item.id);if(!source)continue;
@@ -8858,7 +8799,7 @@ function renderPlaceDrawer(){
    const label=document.createElement('span');label.textContent=(source.name||source.label)+'：'+item.material+' ×1';
    row.append(label);list.appendChild(row);
   }
-  locationBody.appendChild(list);
+  out.appendChild(list);
  }
  out.scrollTop=priorScroll;
 }
