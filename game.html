@@ -4863,7 +4863,7 @@ html.stage-locked[data-clean-ui-backdrop] #stageEdgeLight{
 }
 #stageEdgeLight[data-residence-backdrop]::before{
  background-image:linear-gradient(90deg,#07151032,transparent 17%,transparent 82%,#09171624),
-  url('./assets/interiors/residence-floor-2-backdrop-v2.svg');
+  url('./assets/interiors/residence-floor-2-backdrop-v1.svg');
  background-position:center;background-size:100% 100%;background-repeat:no-repeat;
 }
 /* Use the clock's detailed presentation phase: sunset already starts at 16:00.
@@ -4873,7 +4873,7 @@ html.stage-locked[data-clean-ui-backdrop] #stageEdgeLight{
 /* Only the two recessed window panes receive exterior light; never tint the wood or stone. */
 #stageEdgeLight[data-residence-backdrop] [data-residence-daylight],
 #stageEdgeLight[data-residence-backdrop]::after{
- clip-path:url(#residence-window-aperture-v2);
+ clip-path:url(#residence-window-aperture-v1);
 }
 #stageEdgeLight[data-residence-backdrop] [data-residence-daylight]{
  display:block;position:absolute;inset:0;opacity:0;transition:opacity 1450ms ease;
@@ -4987,8 +4987,17 @@ html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-trial
 <div id="stageEdgeLight" aria-hidden="true"><span class="stage-edge-gutter"></span><span class="stage-edge-gutter"></span><i data-residence-daylight="dawn"></i><i data-residence-daylight="day"></i><i data-residence-daylight="dusk"></i>
 <!-- Normalized inner pane coordinates for residence-floor-2-backdrop-v2. -->
 <svg width="0" height="0" style="position:absolute" focusable="false"><defs>
-<clipPath id="residence-window-aperture-v2" clipPathUnits="objectBoundingBox">
-<polygon points="0.959939,0.317104 0.974924,0.304619 0.974924,0.431960 0.959939,0.436954"/><polygon points="0.959939,0.456929 0.974924,0.451935 0.974924,0.619226 0.959939,0.609238"/>
+<clipPath id="residence-window-aperture-v1" clipPathUnits="objectBoundingBox">
+<polygon points="0.975000,0.156463 0.986806,0.139456 0.986806,0.212585 0.979167,0.195578 0.974306,0.188776"/>
+<polygon points="0.974306,0.198980 0.978472,0.209184 0.981944,0.217687 0.985417,0.229592 0.974306,0.239796"/>
+<polygon points="0.990278,0.136054 0.999931,0.122449 0.999931,0.154762 0.997917,0.170068 0.993750,0.185374 0.990278,0.192177"/>
+<polygon points="0.991667,0.212585 0.999931,0.181973 0.999931,0.224490 0.991667,0.232993"/>
+<polygon points="0.974306,0.272109 0.986806,0.256803 0.986806,0.358844 0.974306,0.365646"/>
+<polygon points="0.991667,0.255102 0.999931,0.246599 0.999931,0.355442 0.991667,0.360544"/>
+<polygon points="0.974306,0.387755 0.986111,0.375850 0.985417,0.464286 0.974306,0.467687"/>
+<polygon points="0.992361,0.377551 0.999931,0.369048 0.999931,0.464286 0.992361,0.465986"/>
+<polygon points="0.974306,0.488095 0.985417,0.486395 0.986806,0.569728 0.974306,0.568027"/>
+<polygon points="0.992361,0.482993 0.999931,0.482993 0.999931,0.576531 0.991667,0.573129"/>
 </clipPath>
 </defs></svg></div>
 <div id="app"><div id="worldFrame" aria-hidden="true">
