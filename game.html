@@ -4840,7 +4840,7 @@ html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial
 html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions button[data-trial-object] .city-action-icon{
  color:#d5b786!important;stroke-width:1.55;
 }
-html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-trial-dock] #placeActionPanel #placePrimaryActions button[data-washroom-trial-back]:not(:active){
+html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-trial-dock] #placeActionPanel #placePrimaryActions button[data-washroom-trial-back="object"]:not(:active){
  background:transparent!important;border-color:transparent!important;
  box-shadow:none!important;color:#dbcfaf!important;
 }
@@ -8427,7 +8427,7 @@ function renderSceneActionDock(host){
   if(sceneActionView&&CITY_NATIVE){if(s.scene!=='rental-room')cityDiscover();else cityActionDialogue('你環顧房間，家具與生活用品都在熟悉的位置。');return;}
   if(sceneActionView)openSceneDialogue([{kind:'narration',text:openingExitOnly()?'天色漸暗，現在得先確認離開的道路。':'你環顧四周，看看有沒有值得留意的地方。'}],'investigation-entry');
  },'investigation');
- if(rightActionsTrialEnabled&&s.scene==='rental-washroom'&&(objectReturn||investigationReturn))investigationButton.setAttribute('data-washroom-trial-back','');
+ if(rightActionsTrialEnabled&&s.scene==='rental-washroom'&&(objectReturn||investigationReturn))investigationButton.dataset.washroomTrialBack=objectReturn?'object':'location';
 
  if(CITY_NATIVE&&s.scene==='rental-corridor')add(cityCorridorFacing==='stairs'?'轉向採光窗':'轉向樓梯',cityTurnCorridor,'turn');
  if(CITY_NATIVE)for(const route of cityInvest.routes(s,cityCore)){add('前往'+names[route.to][0]+' · '+route.minutes+'分鐘',()=>{if(!route.allowed){inspectInScene(route.action==='downstairs'?'請先換上外出衣物及鞋子。':'房門已上鎖，需要對應的鑰匙。',[{label:'知道了',fn:()=>{}}]);return;}cityAction(route.id,route.action);},'route');}
