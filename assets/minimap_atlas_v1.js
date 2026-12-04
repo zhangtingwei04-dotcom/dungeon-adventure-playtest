@@ -26,7 +26,11 @@
  });
  const residencePlan=buildResidencePlan(rects);
  const trialResidencePlan=buildResidencePlan([
-  ...rects.map(r=>r.id==='storage-room'?{...r,rect:[1.2,6,3.8,5]}:r),
+  ...rects.map(r=>{
+   if(r.id==='storage-room')return {...r,rect:[1.2,6,3.8,5]};
+   if(r.id==='rental-washroom-entry')return {...r,rect:[9,6,4,2]};
+   return r;
+  }),
   {id:'storage-side-room',name:'小房間',rect:[5,6,3,5],shell:true,
    outline:[[5,6],[9,6],[9,8],[8,8],[8,11],[5,11]]}
  ]);
