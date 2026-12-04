@@ -4805,10 +4805,10 @@ html.stage-locked[data-clean-ui-backdrop] body{
 html.stage-locked[data-clean-ui-backdrop] #stageEdgeLight{
  display:block;position:fixed;inset:0;z-index:0;pointer-events:none;
 }
-#stageEdgeLight{--warm:.68;--cool:.17;--offset:0%}
-#stageEdgeLight[data-period="dawn"]{--warm:.76;--cool:.22}
-#stageEdgeLight[data-period="dusk"]{--warm:.58;--cool:.32}
-#stageEdgeLight[data-period="night"]{--warm:.07;--cool:.72}
+#stageEdgeLight{--warm:.86;--cool:.03;--offset:0%}
+#stageEdgeLight[data-period="dawn"]{--warm:.76;--cool:.14}
+#stageEdgeLight[data-period="dusk"]{--warm:.58;--cool:.30}
+#stageEdgeLight[data-period="night"]{--warm:.03;--cool:.88}
 #stageEdgeLight[data-zone="washroom"]{--offset:-8%}
 #stageEdgeLight[data-zone="hall"]{--offset:10%}
 #stageEdgeLight[data-zone="outdoors"]{--offset:-15%}
@@ -4816,7 +4816,11 @@ html.stage-locked[data-clean-ui-backdrop] #stageEdgeLight{
  position:absolute;top:0;bottom:0;width:var(--stage-left,7vw);overflow:hidden;
 }
 #stageEdgeLight .stage-edge-gutter:first-child{left:0}
-#stageEdgeLight .stage-edge-gutter:last-child{right:0}
+#stageEdgeLight .stage-edge-gutter:last-child{
+ right:0;
+ --window-bars:linear-gradient(90deg,transparent 37%,#172c24d9 42% 51%,transparent 56%),
+  linear-gradient(180deg,transparent 40%,#172c24d9 45% 51%,transparent 56%);
+}
 #stageEdgeLight .stage-edge-gutter::before,
 #stageEdgeLight .stage-edge-gutter::after{
  content:"";position:absolute;inset:0;
@@ -4825,17 +4829,27 @@ html.stage-locked[data-clean-ui-backdrop] #stageEdgeLight{
 }
 #stageEdgeLight .stage-edge-gutter::before{opacity:var(--warm)}
 #stageEdgeLight .stage-edge-gutter::after{opacity:var(--cool)}
+/* Broad falloff and a brighter core read as a lamp, even in a narrow gutter. */
 #stageEdgeLight .stage-edge-gutter:first-child::before{
- background:radial-gradient(ellipse 67% 17% at 61% 44%,#b88b548f 3%,#8f673548 45%,transparent 100%);
+ background:radial-gradient(ellipse 38% 10% at 61% 46%,#ffd593 2%,#e8a254 33%,#a2602b59 73%,transparent 100%),
+  radial-gradient(ellipse 92% 27% at 57% 47%,#b47b438f,#84542c4d 49%,transparent 100%);
+}
+#stageEdgeLight[data-period="night"]:not([data-zone="outdoors"]) .stage-edge-gutter:first-child::before{opacity:.39}
+#stageEdgeLight .stage-edge-gutter:first-child::after{
+ background:radial-gradient(ellipse 88% 31% at 65% 51%,#58758d95 6%,#39576f70 49%,transparent 100%);
+}
+/* A blurred pane silhouette rather than a flat glow. It clips at the screen edge,
+   behind the existing copper frame, and never overlaps controls. */
+#stageEdgeLight .stage-edge-gutter:last-child::before,
+#stageEdgeLight .stage-edge-gutter:last-child::after{
+ inset:20% -26% 23% 9%;border-radius:38% 38% 7% 7% / 15% 15% 7% 7%;
+ filter:blur(clamp(2px,.37vw,5px));
 }
 #stageEdgeLight .stage-edge-gutter:last-child::before{
- background:radial-gradient(ellipse 72% 28% at 33% 32%,#bca3778c 7%,#91875c58 46%,transparent 100%);
-}
-#stageEdgeLight .stage-edge-gutter:first-child::after{
- background:radial-gradient(ellipse 75% 27% at 65% 48%,#55798b96 5%,#3e617966 45%,transparent 100%);
+ background:var(--window-bars),linear-gradient(158deg,#ead8ad,#b0b792 36%,#718c73 68%,#26473a 100%);
 }
 #stageEdgeLight .stage-edge-gutter:last-child::after{
- background:radial-gradient(ellipse 70% 30% at 32% 30%,#7396af9e 5%,#4d718c60 48%,transparent 100%);
+ background:var(--window-bars),linear-gradient(155deg,#93b6d0,#5e8aa9 35%,#375b76 68%,#152e3b 100%);
 }
 @media(prefers-reduced-motion:reduce){
  #stageEdgeLight .stage-edge-gutter::before,#stageEdgeLight .stage-edge-gutter::after{transition:none}
