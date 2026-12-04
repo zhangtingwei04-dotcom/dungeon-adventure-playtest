@@ -4684,6 +4684,25 @@ html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #journey
 #miniMapChart .mini-map-door{stroke:#f3d088;stroke-width:1.9;fill:none;vector-effect:non-scaling-stroke;stroke-linecap:square;}
 #miniMapChart .mini-map-door.is-shell{stroke:#82765f;stroke-width:1.2;}
 #miniMapChart .mini-map-door-swing{stroke:#ac7856;stroke-width:1;fill:none;opacity:.56;vector-effect:non-scaling-stroke;}
+#miniMapChart .mini-map-door-jamb{display:none}
+html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #miniMapChart[data-map-kind="floor-plan"] .mini-map-door-swing{display:none}
+html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #miniMapChart[data-map-kind="floor-plan"] .mini-map-door-jamb{
+ display:inline;fill:none;stroke:#d4b681;stroke-width:1.25;vector-effect:non-scaling-stroke;stroke-linecap:round;
+}
+/* Idle offsets are visual only: the atlas keeps its original movement points. */
+html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #miniMapChart[data-map-kind="floor-plan"] .mini-map-active-pin{
+ transform:translate(calc(-50% + var(--mini-map-idle-x,0px)),calc(-95% - var(--mini-map-idle-rise,0px)));
+ transition:transform .16s ease-out;
+}
+html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #journeyMiniMap[data-scene="rental-room"] #miniMapChart:not([data-moving]) .mini-map-active-pin{
+ --mini-map-idle-rise:5px;
+}
+html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #journeyMiniMap[data-scene="rental-washroom-entry"] #miniMapChart:not([data-moving]) .mini-map-active-pin{
+ --mini-map-idle-x:10px;--mini-map-idle-rise:1px;
+}
+@media(prefers-reduced-motion:reduce){
+ html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #miniMapChart[data-map-kind="floor-plan"] .mini-map-active-pin{transition:none}
+}
 #miniMapChart .mini-map-door-leaf{
  stroke:#b48765;stroke-width:2.5;fill:none;stroke-linecap:round;vector-effect:non-scaling-stroke;
  filter:drop-shadow(0 1px .6px #271d16);
@@ -10911,6 +10930,8 @@ function drawAtlasFloorPlan(art,world,plan){
     const length=(d.x2-d.x1)*.88,rise=length*.43;
     art.appendChild(miniMapSvg('path',{d:'M'+d.x1+' '+(d.y-rise)+'a'+length+' '+rise+' 0 0 1 '+length+' '+rise,class:'mini-map-door-swing'}));
    }
+   const jambs=[d.x1,d.x2].map(x=>'M'+x+' '+(d.y-1.05)+'v2.1').join(' ');
+   art.appendChild(miniMapSvg('path',{d:jambs,class:'mini-map-door-jamb'}));
    const leaf=miniMapSvg('path',{class:'mini-map-door-leaf','data-map-door':d.id});
    const door={spec:d,leaf};
    art.appendChild(leaf);movable.set(d.id,door);paintAtlasDoor(door,0);
