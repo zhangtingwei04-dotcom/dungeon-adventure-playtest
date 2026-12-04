@@ -8,8 +8,12 @@
 <meta name="apple-mobile-web-app-title" content="迷宮盡頭的燈火">
 <title>迷宮盡頭的燈火｜城鎮開場</title>
 <script>
-if(new URLSearchParams(location.search).get('right-actions')==='1'){
- document.documentElement.setAttribute('data-clean-ui-backdrop','');
+{
+ const previewParams=new URLSearchParams(location.search);
+ if(previewParams.get('right-actions')==='1'){
+  document.documentElement.setAttribute('data-clean-ui-backdrop','');
+  if(previewParams.get('ui-theme')==='slate')document.documentElement.dataset.uiTheme='slate';
+ }
 }
 </script>
 <style>
@@ -5010,6 +5014,152 @@ html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-trial
 html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-trial-dock] #placePrimaryActions button[data-washroom-trial-back] .city-action-icon{
  color:#c2a77a!important;
 }
+</style>
+<style id="city-slate-ui-preview">
+/* Opt-in slate palette: no scene artwork, layout or gameplay changes. */
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"]{
+ --city-ui-ivory:#eef0f2;--city-ui-gold:#d2d9de;
+ --city-ui-edge:#6b747c;--city-ui-seam:#a1adb236;
+ --city-ui-surface:linear-gradient(145deg,#464e56,#353b41 82%);
+ --city-ui-heading:linear-gradient(95deg,#515961,#444b52);
+ --city-ui-button:linear-gradient(180deg,#525a62,#414951);
+ --city-ui-inset:inset 0 1px 0 #e5edf01d;
+ --slate-ink:#2d3339;--slate-muted:#cbd2d7;--slate-line:#6b747c;--slate-active:#cbd0d4;
+ color:#eef0f2;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #worldFrame{
+ background:linear-gradient(135deg,#383e45,#2d3339 79%)!important;
+ border-color:#626a72 #535b63 #454c53!important;
+ box-shadow:inset 0 0 0 1px #c8ced529,inset 0 0 0 4px #23282d,0 4px 16px #1a1e2360!important;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #topGameHud{
+ background:linear-gradient(115deg,#464e56,#383f46 80%)!important;
+ border-color:var(--slate-line)!important;box-shadow:var(--city-ui-inset),0 3px 8px #181c2040!important;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #topGameHud .top-hud-meter{
+ background:#2d343b!important;border-color:#78828d!important;box-shadow:inset 0 2px 4px #1b2026a0;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #topGameHud :is(.top-hud-controls button,#hudWeatherBtn){
+ border-color:var(--slate-line)!important;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #topGameHud :is(#hudChapter,.top-hud-title,.top-hud-stat,.top-hud-clock,.top-hud-location){
+ color:var(--city-ui-ivory)!important;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawerPanel .place-drawer-head>div::before,
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawerPanel .place-drawer-head>div::after{
+ background:var(--city-ui-surface)!important;border-color:var(--slate-line)!important;
+ color:var(--city-ui-ivory)!important;box-shadow:var(--city-ui-inset),0 2px 7px #181c2040!important;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] :is(#travelFeed,#placeDrawerPanel) :is(.travel-head,.place-drawer-head){
+ background:var(--city-ui-heading)!important;border-color:var(--city-ui-seam)!important;color:var(--city-ui-ivory)!important;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawerPanel .place-drawer-head>div::before,
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawerPanel .place-drawer-head>div::after{
+ color:#b3bdc4;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] :is(#travelFeed .travel-head strong,#placeDrawerPanel .place-drawer-head strong,#travelFeed #travelRecent .diary-main,#sceneFuturePanel .scene-info-heading,#sceneFuturePanel .scene-info-heading strong){
+ color:var(--city-ui-ivory)!important;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] :is(#travelFeed #travelRecent .diary-time,#sceneFuturePanel .scene-info-count,#sceneFuturePanel .scene-info-scroll){
+ color:var(--slate-muted)!important;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #travelFeed #travelRecent .diary-entry{
+ border-color:var(--city-ui-seam)!important;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #travelFeed .travel-book path:first-child{
+ fill:#aab4be;stroke:#d5dce2;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #travelFeed .travel-book path:last-child{
+ stroke:#4c555f;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawerPanel :is(.location-meta b,.location-summary-description,.location-resource-heading,.location-preview-title-row strong,.location-preview-position,.location-resource-note,.washroom-action-category,.washroom-inspection-summary,.city-object-card-name,.city-object-description,.city-object-state,.washroom-summary-count,#placeDrawerSummary){
+ color:var(--city-ui-ivory)!important;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawerPanel :is(.location-preview-title-row,.side-scene-preview,.washroom-inspection-summary,.city-object-card-head,.washroom-summary-facilities,.city-facility-grid){
+ border-color:var(--slate-line)!important;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawerPanel :is(.location-resource-heading,.washroom-action-category)::after{
+ background:var(--city-ui-seam);border-color:var(--city-ui-seam);
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawerPanel .location-resource-heading::before{
+ background:var(--city-ui-seam);
+}
+html.stage-locked[data-ui-theme="slate"][data-clean-ui-backdrop] #app[data-city-native="true"] #journeyMiniMap:has(#miniMapChart){
+ background:linear-gradient(150deg,#424950,#343b43)!important;
+ border-color:var(--slate-line)!important;box-shadow:var(--city-ui-inset)!important;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #journeyMiniMap #miniMapChart{
+ background:
+  repeating-linear-gradient(0deg,transparent 0 17px,#c3c7ce12 17px 18px),
+  repeating-linear-gradient(90deg,transparent 0 17px,#c3c7ce12 17px 18px);
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #miniMapChart[data-map-kind="floor-plan"] .mini-map-floor[data-floor-room="rental-room"]{
+ --floor-rest:#4b4e52;--floor-active:#5d6267;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #miniMapChart[data-map-kind="floor-plan"] .mini-map-floor[data-floor-room="rental-corridor"]{
+ --floor-rest:#505354;--floor-active:#62676a;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #miniMapChart[data-map-kind="floor-plan"] .mini-map-floor[data-floor-room="rental-washroom-entry"]{
+ --floor-rest:#444e59;--floor-active:#586574;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #miniMapChart[data-map-kind="floor-plan"] .mini-map-floor[data-floor-room="rental-washroom"]{
+ --floor-rest:#495563;--floor-active:#5f6c7a;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #miniMapChart[data-map-kind="floor-plan"] .mini-map-floor.is-shell{
+ fill:#3c4249;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #miniMapChart[data-map-kind="floor-plan"] .mini-map-wall:not(.is-shell){
+ stroke:#a5aeb6;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #miniMapChart[data-map-kind="floor-plan"] .mini-map-wall.is-shell{
+ stroke:#8a959f;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #miniMapChart[data-map-kind="floor-plan"] .mini-map-node{
+ color:var(--city-ui-ivory);
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #miniMapChart .mini-map-shell-label{
+ color:#c1c8cf;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #sideInfoTabs button:not(.selected){
+ border-color:var(--slate-line)!important;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #sideInfoTabs button.selected{
+ background:var(--slate-active)!important;border-color:#dce2e6!important;
+ color:#222932!important;box-shadow:inset 0 1px 0 #f5f8fa40!important;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #sideInfoTabs button.has-unseen:not(.selected){
+ border-color:#a3b4c3!important;box-shadow:inset 0 0 0 1px #dce7f04d!important;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] :is(#travelFeed #travelToggle,#travelFeed #travelOpenJournal,#placeDrawerList .location-preview-arrow,#placeDrawerList .city-object-quick-claim,#placeDrawerList .city-facility-grid button.choice,#placeDrawerList button.city-action-row,#placeActionPanel #placePrimaryActions button.city-action-row){
+ background:var(--city-ui-button)!important;border-color:var(--slate-line)!important;
+ color:var(--city-ui-ivory)!important;box-shadow:var(--city-ui-inset)!important;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeActionPanel #placePrimaryActions button.city-action-row[data-tone="route"]{
+ background:linear-gradient(180deg,#505a65,#404a54)!important;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] :is(#placeDrawerList,#placeActionPanel) button:is(.city-action-row,.choice):active:not(:disabled){
+ background:#626d77!important;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] :is(#travelFeed,#placeDrawer,#placeActionPanel) button:focus-visible{
+ outline-color:#eef2f6!important;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] :is(#placeDrawerList,#placeActionPanel) .city-action-row :is(.city-action-icon,.city-action-time){
+ color:var(--slate-muted)!important;border-color:var(--city-ui-seam);
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions button[data-last-viewed]{
+ border-color:#c7d0d8!important;box-shadow:inset 3px 0 #c7d0d8!important;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions{
+ scrollbar-color:#9ba7b2 #343b43;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #travelFeed .travel-inner{background:none!important;}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawerPanel .location-hero .side-scene-preview{background:#30363c!important;border-color:var(--slate-line)!important;}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawerPanel :is(.location-weather-info,.location-meta,.side-current-place strong){color:var(--city-ui-ivory)!important;border-color:var(--city-ui-seam)!important;}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #sceneFuturePanel{border-color:var(--slate-line)!important;}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #sceneFuturePanel :is(.scene-info-description,.scene-info-empty,.scene-clue-entry,.scene-companion-entry,.scene-info-senses span){color:var(--slate-muted)!important;}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeActionPanel #placePrimaryActions button.city-action-row[data-tone="route"]:not(:active){border-color:var(--slate-line)!important;}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawerList .city-facility-grid button.choice:disabled{background:#30373e!important;color:#9ea7b0!important;}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawerList .city-facility-grid button.choice+button.choice{border-left-color:var(--slate-line)!important;}
 </style>
 </head>
 <body>
