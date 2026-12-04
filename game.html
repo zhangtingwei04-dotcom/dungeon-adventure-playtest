@@ -9,10 +9,12 @@
 <title>迷宮盡頭的燈火｜城鎮開場</title>
 <script>
 {
- const previewParams=new URLSearchParams(location.search);
- if(previewParams.get('right-actions')==='1'){
+ const params=new URLSearchParams(location.search);
+ // Paint the released city UI on the first frame; keep ?right-actions=0 as a rollback.
+ const city=params.get('campaign')==='city'&&params.get('dev-preview')!=='1';
+ if(city&&params.get('right-actions')!=='0'){
   document.documentElement.setAttribute('data-clean-ui-backdrop','');
-  if(previewParams.get('ui-theme')==='slate')document.documentElement.dataset.uiTheme='slate';
+  if((params.get('ui-theme')??'slate')==='slate')document.documentElement.dataset.uiTheme='slate';
  }
 }
 </script>
@@ -9030,7 +9032,7 @@ function ainoTrialLinks(host){
  const exit=document.createElement('a');exit.className='choice';exit.href='?campaign=city';exit.textContent='退出測試，返回正式旅程';section.append(exit);host.append(section);
 }
 // The opt-in city preview shares the washroom's action blocks without changing routes or discoveries.
-const rightActionsTrialEnabled=CITY_NATIVE&&new URLSearchParams(location.search).get('right-actions')==='1';
+const rightActionsTrialEnabled=CITY_NATIVE&&document.documentElement.hasAttribute('data-clean-ui-backdrop');
 function usesCityActionBlocks(scene=s.scene){
  return rightActionsTrialEnabled&&['rental-room','rental-corridor','rental-washroom-entry','rental-washroom','rental-street'].includes(scene);
 }
