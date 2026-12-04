@@ -4816,7 +4816,7 @@ html.stage-locked[data-clean-ui-backdrop] #stageEdgeLight{
  position:absolute;top:0;bottom:0;width:var(--stage-left,7vw);overflow:hidden;
 }
 #stageEdgeLight .stage-edge-gutter:first-child{left:0}
-#stageEdgeLight .stage-edge-gutter:last-child{
+#stageEdgeLight .stage-edge-gutter:last-of-type{
  right:0;
  --window-bars:linear-gradient(90deg,transparent 37%,#172c24d9 42% 51%,transparent 56%),
   linear-gradient(180deg,transparent 40%,#172c24d9 45% 51%,transparent 56%);
@@ -4840,15 +4840,15 @@ html.stage-locked[data-clean-ui-backdrop] #stageEdgeLight{
 }
 /* A blurred pane silhouette rather than a flat glow. It clips at the screen edge,
    behind the existing copper frame, and never overlaps controls. */
-#stageEdgeLight .stage-edge-gutter:last-child::before,
-#stageEdgeLight .stage-edge-gutter:last-child::after{
+#stageEdgeLight .stage-edge-gutter:last-of-type::before,
+#stageEdgeLight .stage-edge-gutter:last-of-type::after{
  inset:20% -26% 23% 9%;border-radius:38% 38% 7% 7% / 15% 15% 7% 7%;
  filter:blur(clamp(2px,.37vw,5px));
 }
-#stageEdgeLight .stage-edge-gutter:last-child::before{
+#stageEdgeLight .stage-edge-gutter:last-of-type::before{
  background:var(--window-bars),linear-gradient(158deg,#ead8ad,#b0b792 36%,#718c73 68%,#26473a 100%);
 }
-#stageEdgeLight .stage-edge-gutter:last-child::after{
+#stageEdgeLight .stage-edge-gutter:last-of-type::after{
  background:var(--window-bars),linear-gradient(155deg,#93b6d0,#5e8aa9 35%,#375b76 68%,#152e3b 100%);
 }
 @media(prefers-reduced-motion:reduce){
@@ -4866,11 +4866,38 @@ html.stage-locked[data-clean-ui-backdrop] #stageEdgeLight{
   url('./assets/interiors/residence-floor-2-backdrop-v1.svg');
  background-position:center;background-size:100% 100%;background-repeat:no-repeat;
 }
-#stageEdgeLight[data-residence-backdrop]::after{
- background:linear-gradient(90deg,#1e180d38 0%,transparent 20%,transparent 56%,#0a182bda 92%,#0a182be8 100%);
- opacity:var(--cool);transition:opacity 1450ms ease;
+/* Use the clock's detailed presentation phase: sunset already starts at 16:00.
+   Light layers crossfade over the same artwork, with no new request per phase. */
+#stageEdgeLight [data-residence-daylight]{display:none}
+#stageEdgeLight[data-residence-backdrop]{isolation:isolate}
+#stageEdgeLight[data-residence-backdrop] [data-residence-daylight]{
+ display:block;position:absolute;inset:0;opacity:0;transition:opacity 1450ms ease;
 }
+#stageEdgeLight[data-residence-backdrop] [data-residence-daylight="dawn"]{
+ background:linear-gradient(90deg,transparent 77%,#d7a875aa 91%,#efd0a3df 100%);
+ mix-blend-mode:soft-light;
+}
+#stageEdgeLight[data-residence-backdrop] [data-residence-daylight="day"]{
+ background:linear-gradient(90deg,transparent 81%,#f7edcd18 93%,#fff3d852 100%);
+ mix-blend-mode:screen;
+}
+#stageEdgeLight[data-residence-backdrop] [data-residence-daylight="dusk"]{
+ background:linear-gradient(90deg,transparent 75%,#a86136aa 92%,#e69557 100%);
+ mix-blend-mode:color;
+ z-index:1;
+}
+#stageEdgeLight[data-residence-backdrop]::after{
+ background:linear-gradient(90deg,#2116072c 0%,transparent 18%,transparent 57%,#0a182bdc 92%,#080f21ef 100%);
+ opacity:0;transition:opacity 1450ms ease;z-index:2;
+}
+#stageEdgeLight[data-residence-light="dawn"] [data-residence-daylight="dawn"]{opacity:1}
+#stageEdgeLight[data-residence-light="day"] [data-residence-daylight="day"]{opacity:1}
+#stageEdgeLight[data-residence-light="dusk"] [data-residence-daylight="dusk"]{opacity:.89}
+#stageEdgeLight[data-residence-backdrop][data-residence-light="dawn"]::after{opacity:.14}
+#stageEdgeLight[data-residence-backdrop][data-residence-light="dusk"]::after{opacity:.26}
+#stageEdgeLight[data-residence-backdrop][data-residence-light="night"]::after{opacity:.96}
 @media(prefers-reduced-motion:reduce){
+ #stageEdgeLight[data-residence-backdrop] [data-residence-daylight],
  #stageEdgeLight[data-residence-backdrop]::after{transition:none}
 }
 /* Hide only decorative overlays, keeping the solid frame and every layout box intact. */
@@ -4952,7 +4979,7 @@ html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-trial
 </style>
 </head>
 <body>
-<div id="stageEdgeLight" aria-hidden="true"><span class="stage-edge-gutter"></span><span class="stage-edge-gutter"></span></div>
+<div id="stageEdgeLight" aria-hidden="true"><span class="stage-edge-gutter"></span><span class="stage-edge-gutter"></span><i data-residence-daylight="dawn"></i><i data-residence-daylight="day"></i><i data-residence-daylight="dusk"></i></div>
 <div id="app"><div id="worldFrame" aria-hidden="true">
  <svg class="worldFrameArt" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" preserveAspectRatio="none">
   <g fill="none" stroke="#a68e4c" stroke-width="3" opacity=".72">
@@ -5457,6 +5484,10 @@ function syncTimeAtmosphere(){
  if(document.documentElement.hasAttribute('data-clean-ui-backdrop')){
   const edge=$('stageEdgeLight');
   edge.dataset.period=period;
+  const detail=window.DungeonGameTimeV1.parts(previewLightMinute()??s.worldMinutes).detailPeriod;
+  edge.dataset.residenceLight=detail==='daybreak'||detail==='morning'?'dawn':
+   detail==='sunset'||detail==='evening'?'dusk':
+   ['midnight','predawn','nightfall','lateNight'].includes(detail)?'night':'day';
   const floor=CITY_NATIVE&&window.DungeonMinimapAtlasV1?.areaForScene('rental-corridor');
   edge.toggleAttribute('data-residence-backdrop',!!floor?.plan?.rooms.some(room=>room.id===s.scene));
   edge.dataset.zone=['rental-washroom','rental-washroom-entry'].includes(s.scene)?'washroom':
