@@ -185,7 +185,13 @@
     {x:172, y:222, w:5.3, h:7.2, on:1148, off:1510, strength:.83, color:'#ffe2af'},
     {x:171, y:250, w:5.3, h:9.0, on:1122, off:1332, strength:.92, color:'#ffdb9f'},
     {x:332, y:211, w:3.7, h:5.1, on:1160, off:1448, strength:.68, color:'#ffd397'},
-    {x:333, y:267, w:5.5, h:8.3, on:1173, off:1545, strength:.88, color:'#ffe1aa'}
+    {x:333, y:267, w:5.5, h:8.3, on:1173, off:1545, strength:.88, color:'#ffe1aa'},
+    {x:178, y:209, w:3.4, h:6.5, on:1120, off:1305, strength:.65, color:'#ffe0a8'},
+    {x:315, y:206, w:4.0, h:7.4, on:1133, off:1370, strength:.74, color:'#ffd6a2'},
+    {x:334, y:202, w:5.2, h:8.6, on:1154, off:1327, strength:.63, color:'#ffe3b5'},
+    {x:348, y:245, w:4.2, h:5.6, on:1164, off:1463, strength:.69, color:'#ffcd92'},
+    {x:358, y:272, w:4.8, h:7.3, on:1184, off:1345, strength:.77, color:'#ffda9c'},
+    {x:391, y:219, w:4.1, h:6.8, on:1143, off:1395, strength:.67, color:'#ffe6ba'}
   ];
 
   // Lights along the far quay, with short reflections on the water below.
