@@ -4831,6 +4831,10 @@ html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial
  flex:0 0 auto;
 }
 #placeDrawerList .washroom-trial-actions:focus-visible{outline:1px solid #d6ba80;outline-offset:-1px}
+html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions button[data-last-viewed]{
+ border-color:#d8b57a!important;
+ box-shadow:inset 3px 0 #d8b57a,inset 0 1px 0 #e6c99526!important;
+}
 html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions button[data-trial-object] .city-action-icon{
  color:#d5b786!important;stroke-width:1.55;
 }
@@ -7836,9 +7840,10 @@ function cityClearSelection(){
  const selected=cityObjectSelection();
  if(!selected)return;
  if(s.scene==='rental-room'){cityCore.closeStorage(s);cityCore.leaveDesk(s);}
- cityObserving=false;sceneActionView=null;render();
+ const resume=s.scene==='rental-washroom'?selected.washroomListReturn:null;
+ cityObserving=false;sceneActionView=resume?{actor:s,scene:s.scene,washroomListResume:{...resume,focus:true}}:null;render();
 }
-function cityObject(id,feedback=''){
+function cityObject(id,feedback='',washroomListReturn=null){
  if(id==='chair')id='desk';
  if(s.scene==='rental-washroom')id=id.replace(/^(washbasin|washroom-mirror)-[123]$/,'$1');
  const room=s.scene==='rental-room';
@@ -7853,7 +7858,13 @@ function cityObject(id,feedback=''){
   sceneActionView={actor:s,scene:s.scene,objectId:id,feedback};
   render();return;
  }
- if(['rental-washroom','rental-washroom-entry','rental-corridor','rental-street'].includes(s.scene)){activeSideTab='locations';sceneActionView={actor:s,scene:s.scene,objectId:id,feedback};render();return;}
+ if(['rental-washroom','rental-washroom-entry','rental-corridor','rental-street'].includes(s.scene)){
+  const current=cityObjectSelection();
+  const origin=s.scene==='rental-washroom'?(washroomListReturn||(current?.objectId===id?current.washroomListReturn:null)):null;
+  activeSideTab='locations';sceneActionView={actor:s,scene:s.scene,objectId:id,feedback};
+  if(origin)sceneActionView.washroomListReturn=origin;
+  render();return;
+ }
  const choices=view.actions.map(([key,label])=>({label,fn:()=>cityAction(id,key)}));
  const wardrobe=cityCore.isWardrobeInteraction(id);
  if(view.exitLabel)choices.push({label:view.exitLabel,fn:()=>{},secondary:true});
@@ -8405,6 +8416,7 @@ function renderSceneActionDock(host){
  for(const item of actions.filter(a=>a.scope==='event'))add(item.title,item.fn,'event');
  for(const item of actions.filter(a=>a.scope!=='event'&&!a.routeTo))add(item.title,item.fn,item.fn===searchNearbyRoute?'explore':'primary');
  add(sceneActionView&&!cityObjectSelection()?'返回資訊':'調查／其他行動',()=>{
+  if(cityObjectSelection()?.washroomListReturn){cityClearSelection();return;}
   if(cityObjectSelection()){if(s.scene==='rental-room'){cityCore.closeStorage(s);cityCore.leaveDesk(s);}cityObserving=false;sceneActionView={actor:s,scene:s.scene};render();return;}
   sceneActionView=sceneActionView?null:{actor:s,scene:s.scene};
   renderPlaceDrawer();
@@ -8590,6 +8602,7 @@ function renderCityObjectPanel(out){
  if(s.scene==='rental-washroom'&&/^washroom-mirror(-[123])?$/.test(id)&&!cityCore.objectOccupancy(s,id).busy&&cityFrame?.contentWindow?.DungeonWashroomEffectsV1?.mirrorStatus?.()?.available)add('擦拭鏡面',()=>cityAction(id,'wipe-mirror'),'wipe-mirror');
  if(cityObserving&&id==='window')exit={label:'離開窗前',action:()=>{cityObserving=false;cityObject('window');}};
  if(!exit)exit=cityCore.isDrawer(id)?{label:'返回抽屜',action:()=>cityObject('desk-drawers')}:['journal-write','journal-read'].includes(id)?{label:'返回日記',action:()=>cityObject('desk-journal')}:['desk-drawers','desk-notice','desk-journal'].includes(id)?{label:'返回書桌',action:()=>cityObject('desk')}:{label:'返回',action:cityClearSelection};
+ if(selected.washroomListReturn)exit={label:'返回調查清單',action:cityClearSelection};
  if(!cityCore.isBagId(id)&&section.childElementCount===1)section.remove();
  add(exit.label,exit.action,'back');
  if(card.washroom){
@@ -8649,7 +8662,7 @@ const washroomTrialObjectIcons={
  'washroom-mirror':'M12 3a6 8 0 1 1 0 16 6 8 0 1 1 0-16z M10 9l3-3m-4 7 6-6 M12 19v2m-3 0h6',
  'washroom-cabinet':'M4 4h16v15H4z M12 4v15m-3-9v3m6-3v3 M6 19v2m12-2v2'
 };
-function renderRightActionsList(out,retainedPreview){
+function renderRightActionsList(out,retainedPreview,previousListScroll){
  const summary=document.createElement('div');summary.className='washroom-inspection-summary';
  const about=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small');
  const facilities=document.createElement('div'),count=document.createElement('small');
@@ -8682,20 +8695,35 @@ function renderRightActionsList(out,retainedPreview){
  for(const resident of window.DungeonNpcCoreV1?.encounterOptions(s)||[])add('與'+resident.label+'交談',()=>guardedAction(()=>cityNpcConversation(resident.id)));
  for(const object of objects){
   if(object.id==='return')continue;
-  add(object.name,()=>guardedAction(()=>cityObject(object.id)),'primary',object.id);
+  add(object.name,()=>guardedAction(()=>cityObject(object.id,'',{objectId:object.id,scrollTop:list.scrollTop})),'primary',object.id);
  }
  const actionCount=list.childElementCount;
  count.textContent=actionCount?'共 '+actionCount+' 項行動'+(actionCount>3?'・上滑查看更多':''):'目前沒有可調查的項目';
  if(!actionCount)sideInfoText(list,'目前沒有可調查的項目。');
  ainoTrialLinks(list);
+ const resume=sceneActionView?.washroomListResume;
+ list.scrollTop=previousListScroll??resume?.scrollTop??0;
+ if(resume){
+  const row=[...list.querySelectorAll('button[data-trial-object]')].find(b=>b.dataset.trialObject===resume.objectId);
+  if(row){
+   row.setAttribute('data-last-viewed','');row.setAttribute('aria-description','剛查看的項目');
+   if(resume.focus){
+    const viewport=list.getBoundingClientRect(),bounds=row.getBoundingClientRect(),scale=list.offsetHeight/Math.max(1,viewport.height);
+    if(bounds.top<viewport.top-1)list.scrollTop+=(bounds.top-viewport.top)*scale;
+    else if(bounds.bottom>viewport.bottom+1)list.scrollTop+=(bounds.bottom-viewport.bottom)*scale;
+    row.focus({preventScroll:true});
+   }
+  }
+  resume.focus=false;
+ }
 }
-function renderSceneActionView(out,retainedPreview){
+function renderSceneActionView(out,retainedPreview,previousListScroll){
  const title='調查／其他行動';
  $('sidePanelTitle').textContent=title;
  $('placeDrawerSummary').textContent='';
  $('placeDrawerSummary').removeAttribute('aria-label');
  $('placeDrawerPanel').setAttribute('aria-label',title);
- if(rightActionsTrialEnabled&&s.scene==='rental-washroom'){renderRightActionsList(out,retainedPreview);return;}
+ if(rightActionsTrialEnabled&&s.scene==='rental-washroom'){renderRightActionsList(out,retainedPreview,previousListScroll);return;}
  const list=document.createElement('div');list.className='scene-action-list';
  out.appendChild(list);
  function append(label,fn,parent=list){
@@ -8747,6 +8775,7 @@ function renderPlaceDrawer(){
  const priorScroll=sameContext?out.scrollTop:0;
  const previewId=s.scene;
  const retainedPreview=out.querySelector('.side-scene-preview');
+ const previousListScroll=sameContext?out.querySelector('.washroom-trial-actions')?.scrollTop:undefined;
  out.dataset.renderedTab=shownTab;
  out.dataset.renderedScene=s.scene;
  out.replaceChildren();
@@ -8775,7 +8804,7 @@ function renderPlaceDrawer(){
   out.scrollTop=priorScroll;return;
  }
  if(cityObjectSelection()){renderCityObjectPanel(out);out.scrollTop=priorScroll;return;}
- if(sceneActionView){renderSceneActionView(out,retainedPreview);out.scrollTop=priorScroll;return;}
+ if(sceneActionView){renderSceneActionView(out,retainedPreview,previousListScroll);out.scrollTop=priorScroll;return;}
  if(activeSideTab!=='locations'){renderSideTab(activeSideTab,out);out.scrollTop=priorScroll;return;}
  const previewTitle=names[previewId][0];
  const locationMeta=previewId==='wreck'&&wreckCleared()?{...LOCATION_CARD_META.wreck,description:'馬車和散落的貨物已移走，林道旁只剩車輪壓過的泥痕。'}:
