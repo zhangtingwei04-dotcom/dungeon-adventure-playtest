@@ -69,7 +69,6 @@
   const viewParams=new URLSearchParams(location.search);
   const sceneOnly=viewParams.get('mode')==='scene';
   const windowTwilightTrial=sceneOnly&&viewParams.get('window-twilight')==='1';
-  if(windowTwilightTrial)document.documentElement.dataset.fitWindowView='true';
   let rentalTownLights=null;
   const furniturePreview = sceneOnly || new URLSearchParams(location.search).get('furniture-audio') === '1';
   const furnitureAudio = furniturePreview ? window.DungeonRoomFurnitureAudioPreview : null;
@@ -356,6 +355,17 @@
       shade.setAttribute('preserveAspectRatio','none');
       shade.setAttribute('aria-hidden','true');
       shade.innerHTML='<path d="M108 45H226V139H96L97 101Z M246 45H352L367 139H246Z M96 148H156V228H96Z M161 148H226V228H161Z M246 148H368V228H246Z M96 234H156V304H96Z M161 234H226V304H161Z M246 234H368V304H246Z M75 155V228H52L55 193Z M52 234H76V304H64L52 274Z M383 153L405 191L414 228H383Z M383 234H414L402 304H383Z" fill="#101a2c"/>';
+      if(windowTwilightTrial){
+        // Trace the original inner fabric edges independently of the wide glass panes.
+        // Keep the flared lower curtains out of both darkness and weather passes.
+        const pane=shade.querySelector('path');
+        const centre=pane.getAttribute('d').split(' M75 155')[0];
+        pane.setAttribute('d',centre+
+          ' M76 155V225H56L53 219L52 208L53 199L55 193L61 181L68 168Z'+
+          ' M56 234H76V304H71L69 296L68 289L66 280L65 272L64 263L62 254L59 247L57 240Z'+
+          ' M383 155L394 173L401 188L405 198L406 207L405 216L402 225H383Z'+
+          ' M383 234H401L399 244L397 252L394 260L392 268L390 276L389 284L386 292L384 304H383Z');
+      }
       element.insertBefore(shade,glassWeather);
       if(windowTwilightTrial){
         const twilight=shade.cloneNode(true);

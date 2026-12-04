@@ -10,13 +10,6 @@
 #room[data-observing=true] #furniture>.furniture:not([data-item=window]){visibility:hidden}
 #room[data-observing=true] #furniture>.furniture[data-item=window]{left:50%!important;top:50%!important;bottom:auto!important;width:100%!important;height:auto!important;transform:translate(-50%,-50%)!important;transform-origin:center!important;z-index:100!important;outline:none!important;pointer-events:none}
 #room[data-observing=true] .furniture[data-item=window]>img{width:100%;height:auto}
-/* Fit the whole 456 × 349 window sprite, including the rail and curtain hems. */
-html[data-fit-window-view] #room[data-observing=true]{container-type:size}
-html[data-fit-window-view] #room[data-observing=true]>.room-base{visibility:visible;filter:brightness(.49) blur(2px);transform:scale(1.02)}
-html[data-fit-window-view] #room[data-observing=true] #furniture>.furniture[data-item=window]{
-  width:min(96%,calc(94vh * 456 / 349))!important;
-  width:min(96%,calc(94cqh * 456 / 349))!important;
-}
 .scene #targets{z-index:101}
 .scene[data-scene=rental-room] #targets{display:none}
 .furniture{position:absolute;display:block;padding:0;background:none;border:0;border-radius:0;min-height:0;transform-origin:50% 100%}
@@ -354,7 +347,7 @@ html[data-renderer=scene] .furniture{outline:none!important}
 <script src="assets/movement_audio_v1.js?v=1"></script>
 <script src="assets/room_furniture_audio_preview_v1.js?v=7-life-actions"></script>
 <script src="assets/door_motion_v1.js?v=1"></script>
-<script src="assets/water_flow_v1.js?v=9-restore-v227"></script><script src="assets/water_audio_v1.js?v=5-quiet-oral-care"></script><script src="assets/washroom_steam_v1.js?v=11-persistent-environment"></script><script src="assets/washroom_effects_v2.js?v=15-npc-curtain"></script><script src="assets/washroom_npc_props_v1.js?v=3-shared-resident"></script><script src="assets/life_traces_v2.js?v=13-drying"></script><script src="assets/city_opening_view_v2.js?v=28-fit-window"></script>
+<script src="assets/water_flow_v1.js?v=9-restore-v227"></script><script src="assets/water_audio_v1.js?v=5-quiet-oral-care"></script><script src="assets/washroom_steam_v1.js?v=11-persistent-environment"></script><script src="assets/washroom_effects_v2.js?v=15-npc-curtain"></script><script src="assets/washroom_npc_props_v1.js?v=3-shared-resident"></script><script src="assets/life_traces_v2.js?v=13-drying"></script><script src="assets/city_opening_view_v2.js?v=29-curtain-edge"></script>
 <script>
 (function(){
  const panel=document.getElementById('layoutEditor'), quick=document.getElementById('layoutQuick');
