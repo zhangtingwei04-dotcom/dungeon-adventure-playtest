@@ -4804,14 +4804,21 @@ html.stage-locked #app[data-city-native="true"] #placeDrawer:has(.washroom-inspe
  border-bottom:1px solid #a18a5954;color:#e7d6b3;
 }
 html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-inspection-summary .side-scene-preview{
- box-sizing:border-box;flex:0 0 91px;display:block!important;width:91px!important;height:52px!important;
+ box-sizing:border-box;flex:0 0 182px;display:block!important;width:182px!important;height:102px!important;
  margin:0!important;padding:2px!important;border:1px solid #a18a59;border-radius:5px;overflow:hidden;
 }
 #placeDrawerList .washroom-inspection-summary .side-scene-preview canvas{display:block;width:100%;height:100%;object-fit:contain}
 #placeDrawerList .washroom-inspection-summary figcaption{display:none}
 #placeDrawerList .washroom-inspection-summary strong{display:block;font-size:17px}
 #placeDrawerList .washroom-inspection-summary small{display:block;color:#d1c7aa;font-size:14px}
-html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions{gap:4px;}
+html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions{
+ gap:4px;max-height:140px;overflow:auto;overscroll-behavior-y:contain;touch-action:pan-y;
+ scrollbar-width:thin;scrollbar-color:#a99160 #143329;
+}
+html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions > button.city-action-row{
+ flex:0 0 auto;
+}
+#placeDrawerList .washroom-trial-actions:focus-visible{outline:1px solid #d6ba80;outline-offset:-1px}
 html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions button[data-trial-object] .city-action-icon{
  color:#d5b786!important;stroke-width:1.55;
 }
@@ -8635,7 +8642,8 @@ function renderRightActionsList(out,retainedPreview){
  const about=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small');
  name.textContent=names[s.scene][0];meta.textContent='住宅區・二樓 · 探索地點';about.append(name,meta);
  summary.append(locationPreviewFigure(s.scene,name.textContent,retainedPreview),about);out.appendChild(summary);
- const list=document.createElement('div');list.className='washroom-trial-actions';out.appendChild(list);
+ const list=document.createElement('div');list.className='washroom-trial-actions';
+ list.tabIndex=0;list.setAttribute('role','region');list.setAttribute('aria-label','可捲動的調查行動');out.appendChild(list);
  function add(label,fn,kind='primary',id=''){
   const button=document.createElement('button');button.type='button';
   paintCityAction(button,label,kind);button.disabled=cityBusy;
