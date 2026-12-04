@@ -721,22 +721,6 @@
     if(hallPrecipitation)paintHallPrecipitation(performance.now());
   }
 
-  let washroomPaneWeather=null;
-  const sharedPaneTrial=new URLSearchParams(location.search).get('shared-windows')==='1';
-  function renderWashroomWindow(visible,light,minute){
-    if(!sharedPaneTrial||!exterior.mountPaneWeather)return;
-    const base=get('washroom'),source=base.getAttribute('src')||'';
-    const enabled=game.scene==='rental-washroom'&&source.includes('art-trial-v1.svg');
-    if(washroomPaneWeather)washroomPaneWeather.hidden=!enabled;
-    if(!enabled)return;
-    if(!washroomPaneWeather){
-      washroomPaneWeather=exterior.mountPaneWeather(base.parentNode,source,{after:base,clip:'polygon(31.641% 32.222%,34.766% 26.528%,49.297% 26.944%,51.953% 32.500%,51.953% 49.583%,31.641% 49.583%)'});
-      washroomPaneWeather.style.zIndex='2'; // above furniture composites, below steam and room lighting
-      base.addEventListener('error',()=>{washroomPaneWeather.hidden=true;});
-    }
-    exterior.paintPaneWeather(washroomPaneWeather,light,visible,minute);
-  }
-
   function renderWeather() {
     const room = game.scene === 'rental-room';
     const preview = parentPreview?.kind||weatherPicker.value;
@@ -748,7 +732,6 @@
     renderDoorAmbient(portal);
     updateHallDoorLight(light,portal);
     renderCorridorWindow(visible, light, previewMinute ?? game.worldMinutes % 1440);
-    renderWashroomWindow(visible,light,previewMinute??game.worldMinutes);
     get('street').style.filter = 'brightness('+Math.max(.14,light.outsideBrightness)+') saturate('+light.outsideSaturation+')';
     const windowShade = furniture.get('window').querySelector('.window-exterior-shade');
     // Pane darkness is sampled from outdoor light only; indoor lamps cannot illuminate the exterior.
