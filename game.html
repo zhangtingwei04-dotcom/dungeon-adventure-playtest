@@ -4854,6 +4854,25 @@ html.stage-locked[data-clean-ui-backdrop] #stageEdgeLight{
 @media(prefers-reduced-motion:reduce){
  #stageEdgeLight .stage-edge-gutter::before,#stageEdgeLight .stage-edge-gutter::after{transition:none}
 }
+/* One continuous second-floor backdrop is shared by all rooms on its floor plan. */
+#stageEdgeLight[data-residence-backdrop] .stage-edge-gutter,
+#stageEdgeLight[data-zone="outdoors"] .stage-edge-gutter{display:none}
+#stageEdgeLight[data-residence-backdrop]::before,
+#stageEdgeLight[data-residence-backdrop]::after{
+ content:"";position:absolute;inset:0;
+}
+#stageEdgeLight[data-residence-backdrop]::before{
+ background-image:linear-gradient(90deg,#07151032,transparent 17%,transparent 82%,#09171624),
+  url('./assets/interiors/residence-floor-2-backdrop-v1.svg');
+ background-position:center;background-size:100% 100%;background-repeat:no-repeat;
+}
+#stageEdgeLight[data-residence-backdrop]::after{
+ background:linear-gradient(90deg,#1e180d38 0%,transparent 20%,transparent 56%,#0a182bda 92%,#0a182be8 100%);
+ opacity:var(--cool);transition:opacity 1450ms ease;
+}
+@media(prefers-reduced-motion:reduce){
+ #stageEdgeLight[data-residence-backdrop]::after{transition:none}
+}
 /* Hide only decorative overlays, keeping the solid frame and every layout box intact. */
 html[data-clean-ui-backdrop] #worldFrame :is(.worldFrameArt,.painted-ornaments,.frameEmblem,.frameDivider),
 html[data-clean-ui-backdrop] #sceneStage .scene-corner,
@@ -5438,6 +5457,8 @@ function syncTimeAtmosphere(){
  if(document.documentElement.hasAttribute('data-clean-ui-backdrop')){
   const edge=$('stageEdgeLight');
   edge.dataset.period=period;
+  const floor=CITY_NATIVE&&window.DungeonMinimapAtlasV1?.areaForScene('rental-corridor');
+  edge.toggleAttribute('data-residence-backdrop',!!floor?.plan?.rooms.some(room=>room.id===s.scene));
   edge.dataset.zone=['rental-washroom','rental-washroom-entry'].includes(s.scene)?'washroom':
    s.scene==='rental-corridor'?'hall':app.dataset.indoor==='true'?'room':'outdoors';
  }
