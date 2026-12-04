@@ -6324,7 +6324,7 @@ function currentLocationImage(){
 const LOCATION_CARD_META=Object.freeze({
  'rental-room':{area:'住宅區',kind:'私人住所',description:'二樓租下的私人房間。'},
  'rental-corridor':{area:'住宅區',kind:'公共走廊',description:'連接私人房間與一樓街道的木造走廊。'},
- 'rental-washroom-entry':{area:'住宅區'},
+ 'rental-washroom-entry':{area:'住宅區',kind:'公共設施・前室'},
  'rental-street':{area:'住宅區',kind:'城鎮街道',description:'住宅外的街道，燈火會正式場景仍待製作。'},
  wreck:{area:'森林邊緣',kind:'事件地點',description:'一輛破損的馬車倒在林間，車篷撕裂、木材腐朽；附近仍可能找到一些可用的物品。'},
  trail:{area:'森林內部',kind:'林間道路',description:'陽光穿過林冠灑落在舊路上，樹根與落葉之間留著動物活動的痕跡。'},
@@ -9160,6 +9160,18 @@ function renderStableWashroomDock(host){
   else delete button.dataset.washroomTrialBack;
  });
 }
+function cityIndoorStatus(actor){
+ if(actor.scene==='rental-room'){
+  const curtain={open:'窗簾已拉開',half:'窗簾半開',closed:'窗簾已拉上'}[cityCore.curtainState(actor)];
+  return [cityCore.isOpen(actor,'lamp')?'吊燈亮著':'吊燈已熄滅',cityCore.isOpen(actor,'desk-lamp')?'桌燈亮著':'桌燈已熄滅',curtain].filter(Boolean);
+ }
+ if(actor.scene==='rental-washroom-entry')return [cityCore.objectOccupancy(actor,'entry-basin','wash-up').busy?'洗手台暫不可用':'洗手台可使用'];
+ if(actor.scene==='rental-washroom'){
+  const slots=cityCore.facilitySlots(actor,'washbasin');
+  return slots.length?['洗手台可用 '+slots.filter(slot=>slot.enabled).length+'/'+slots.length]:[];
+ }
+ return [];
+}
 function renderPlaceDrawer(){
  if($('battleSurface').dataset.embeddedTrial==='true')return;
  if(sceneActionView&&(sceneActionView.actor!==s||sceneActionView.scene!==s.scene||s.flags.inBattle))sceneActionView=null;
@@ -9237,7 +9249,13 @@ function renderPlaceDrawer(){
  const description=document.createElement('p');description.className='location-summary-description';
  description.textContent=locationMeta.description;summary.appendChild(description);
 
- if(currentWeather){
+ if(rightActionsTrialEnabled&&INDOOR_SCENES.has(previewId)){
+  const states=cityIndoorStatus(s);
+  if(states.length){
+   const info=document.createElement('p');info.className='location-weather-info location-indoor-status';
+   info.textContent='室內狀態：'+states.join(' · ');summary.appendChild(info);
+  }
+ }else if(currentWeather){
   const engine=window.DungeonWeatherV1,indoor=INDOOR_SCENES.has(previewId);
   // Each destination reads its own surface history.
   const env=currentWeather;
