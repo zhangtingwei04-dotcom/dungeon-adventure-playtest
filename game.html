@@ -5158,6 +5158,9 @@ html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDra
 html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #sceneFuturePanel{border-color:var(--slate-line)!important;}
 html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #sceneFuturePanel :is(.scene-info-description,.scene-info-empty,.scene-clue-entry,.scene-companion-entry,.scene-info-senses span){color:var(--slate-muted)!important;}
 html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeActionPanel #placePrimaryActions button.city-action-row[data-tone="route"]:not(:active){border-color:var(--slate-line)!important;}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeActionPanel #placePrimaryActions button.city-action-row.explore:not([data-washroom-trial-back]):not(:active){
+ background:linear-gradient(180deg,#5e5d59,#50514e)!important;border-color:#848886!important;
+}
 html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawerList .city-facility-grid button.choice:disabled{background:#30373e!important;color:#9ea7b0!important;}
 html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawerList .city-facility-grid button.choice+button.choice{border-left-color:var(--slate-line)!important;}
 </style>
@@ -8764,7 +8767,10 @@ function renderSceneActionDock(host){
  if(usesCityActionBlocks()&&(objectReturn||investigationReturn))investigationButton.dataset.washroomTrialBack=objectReturn?'object':'location';
 
  if(CITY_NATIVE&&s.scene==='rental-corridor')add(cityCorridorFacing==='stairs'?'轉向採光窗':'轉向樓梯',cityTurnCorridor,'turn');
- if(CITY_NATIVE)for(const route of cityInvest.routes(s,cityCore)){add('前往'+names[route.to][0]+' · '+route.minutes+'分鐘',()=>{if(!route.allowed){inspectInScene(route.action==='downstairs'?'請先換上外出衣物及鞋子。':'房門已上鎖，需要對應的鑰匙。',[{label:'知道了',fn:()=>{}}]);return;}cityAction(route.id,route.action);},'route');}
+ if(CITY_NATIVE)for(const route of cityInvest.routes(s,cityCore)){
+  const duration=rightActionsTrialEnabled&&route.minutes===0?'':' · '+route.minutes+'分鐘';
+  add('前往'+names[route.to][0]+duration,()=>{if(!route.allowed){inspectInScene(route.action==='downstairs'?'請先換上外出衣物及鞋子。':'房門已上鎖，需要對應的鑰匙。',[{label:'知道了',fn:()=>{}}]);return;}cityAction(route.id,route.action);},'route');
+ }
  for(const item of actions.filter(a=>a.routeTo))add(item.title,item.fn,'route');
  if(s.scene==='wreck'&&!s.flags.inBattle&&new URLSearchParams(location.search).get('combat-trial')==='1')add('測試苔棘鬃獸戰鬥 · V3',openOpeningCombatTrial,'investigation');
 
