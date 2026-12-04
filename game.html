@@ -4889,7 +4889,16 @@ html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial
 html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions{
  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));align-content:start;
 }
-html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions>button:not([data-trial-object]){grid-column:1/-1}
+html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions>button:not([data-trial-object]),
+#placeDrawerList .washroom-trial-actions>.washroom-action-category{grid-column:1/-1}
+#placeDrawerList .washroom-trial-actions>.washroom-action-category{
+ display:flex;align-items:center;gap:7px;margin:2px 0 1px;padding:0 2px;
+ color:#d9c397;font-size:13px;font-weight:600;line-height:1.2;
+}
+#placeDrawerList .washroom-trial-actions>.washroom-action-category:not(:first-child){margin-top:5px}
+#placeDrawerList .washroom-trial-actions>.washroom-action-category::after{
+ content:"";flex:1 1 auto;border-top:1px solid #a18a5952;
+}
 html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions>button[data-trial-object]{
  flex-direction:column;justify-content:flex-start!important;gap:3px!important;
  min-height:59px!important;padding:4px 2px!important;text-align:center!important;
@@ -8821,7 +8830,7 @@ function renderRightActionsList(out,retainedPreview,previousListScroll){
  about.append(name,meta,facilities,count);
  summary.append(locationPreviewFigure(s.scene,name.textContent,retainedPreview),about);out.appendChild(summary);
  const list=document.createElement('div');list.className='washroom-trial-actions';
- list.tabIndex=0;list.setAttribute('role','region');list.setAttribute('aria-label','可捲動的調查行動');out.appendChild(list);
+ list.tabIndex=0;list.setAttribute('role','region');list.setAttribute('aria-label','分類調查行動');out.appendChild(list);
  function add(label,fn,kind='primary',id=''){
   const button=document.createElement('button');button.type='button';
   paintCityAction(button,label,kind);button.disabled=cityBusy;
@@ -8845,13 +8854,27 @@ function renderRightActionsList(out,retainedPreview,previousListScroll){
   }
   button.onclick=fn;list.appendChild(button);
  }
- if(cityInvest.objects(cityCore,s.scene).some(o=>!cityInvest.known(s).includes(o.id)))add('調查周遭 · 2分鐘',()=>runSceneAction(cityDiscover),'investigation');
- for(const resident of window.DungeonNpcCoreV1?.encounterOptions(s)||[])add('與'+resident.label+'交談',()=>guardedAction(()=>cityNpcConversation(resident.id)));
- for(const object of objects){
-  if(object.id==='return')continue;
-  add(object.name,()=>guardedAction(()=>cityObject(object.id,'',{objectId:object.id,scrollTop:list.scrollTop})),'primary',object.id);
+ // Group by the interaction target, omit empty categories, and keep the four object tiles together.
+ const objectActions=objects.filter(object=>object.id!=='return').map(object=>[
+  object.name,()=>guardedAction(()=>cityObject(object.id,'',{objectId:object.id,scrollTop:list.scrollTop})),'primary',object.id
+ ]);
+ const residents=(window.DungeonNpcCoreV1?.encounterOptions(s)||[]).map(resident=>[
+  '與'+resident.label+'交談',()=>guardedAction(()=>cityNpcConversation(resident.id))
+ ]);
+ const exploration=cityInvest.objects(cityCore,s.scene).some(o=>!cityInvest.known(s).includes(o.id))
+  ?[['調查周遭 · 2分鐘',()=>runSceneAction(cityDiscover),'investigation']]:[];
+ const groups=[
+  {key:'objects',title:'場景物件',actions:objectActions},
+  {key:'people',title:'人物',actions:residents},
+  {key:'other',title:'其他行動',actions:exploration}
+ ];
+ let actionCount=0;
+ for(const {key,title,actions} of groups){
+  if(!actions.length)continue;
+  const heading=document.createElement('h3');heading.className='washroom-action-category';
+  heading.dataset.category=key;heading.textContent=title;list.append(heading);
+  for(const args of actions){add(...args);actionCount++;}
  }
- const actionCount=list.childElementCount;
  count.textContent=actionCount?'共 '+actionCount+' 項行動':'目前沒有可調查的項目';
  if(!actionCount)sideInfoText(list,'目前沒有可調查的項目。');
  ainoTrialLinks(list);
