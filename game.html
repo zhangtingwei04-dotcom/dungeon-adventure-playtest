@@ -7987,7 +7987,7 @@ function cityClearSelection(){
  const selected=cityObjectSelection();
  if(!selected)return;
  if(s.scene==='rental-room'){cityCore.closeStorage(s);cityCore.leaveDesk(s);}
- const resume=s.scene==='rental-washroom'?selected.washroomListReturn:null;
+ const resume=usesCityActionBlocks()?selected.washroomListReturn:null;
  cityObserving=false;sceneActionView=resume?{actor:s,scene:s.scene,washroomListResume:{...resume,focus:true}}:null;render();
 }
 function cityObject(id,feedback='',washroomListReturn=null){
@@ -7996,6 +7996,8 @@ function cityObject(id,feedback='',washroomListReturn=null){
  const room=s.scene==='rental-room';
  if(cityCore.isBagId(id)&&!(s.scene==='rental-washroom-entry'?cityCore.bagById(s,id)?.location==='entry-bench':s.scene==='rental-room'&&['bed','sleep'].includes(cityCore.bagById(s,id)?.location)))return;
  const view=cityCore.interactionView(s,id,{standalone:room,journalAvailable:!CITY_TRANSIENT});if(!view)return;
+ const current=cityObjectSelection();
+ const origin=usesCityActionBlocks()?(washroomListReturn||(current?.objectId===id?current.washroomListReturn:null)):null;
  if(room){
   if(!cityCore.deskContext(id))cityCore.leaveDesk(s);
   const prev=cityRoomSelection();
@@ -8003,11 +8005,10 @@ function cityObject(id,feedback='',washroomListReturn=null){
   if(id!=='window')cityObserving=false;
   activeSideTab='locations';
   sceneActionView={actor:s,scene:s.scene,objectId:id,feedback};
+  if(origin)sceneActionView.washroomListReturn=origin;
   render();return;
  }
  if(['rental-washroom','rental-washroom-entry','rental-corridor','rental-street'].includes(s.scene)){
-  const current=cityObjectSelection();
-  const origin=s.scene==='rental-washroom'?(washroomListReturn||(current?.objectId===id?current.washroomListReturn:null)):null;
   activeSideTab='locations';sceneActionView={actor:s,scene:s.scene,objectId:id,feedback};
   if(origin)sceneActionView.washroomListReturn=origin;
   render();return;
@@ -8553,7 +8554,7 @@ function cityCards(list,append){
 }
 function renderSceneActionDock(host){
  const actions=splitSceneActions(entries()).scene;
- const objectReturn=rightActionsTrialEnabled&&s.scene==='rental-washroom'&&!!cityObjectSelection()?.washroomListReturn;
+ const objectReturn=usesCityActionBlocks()&&!!cityObjectSelection()?.washroomListReturn;
  const investigationReturn=!!sceneActionView&&!cityObjectSelection();
  function add(label,fn,kind){
   const button=document.createElement('button');button.type='button';
@@ -8572,7 +8573,7 @@ function renderSceneActionDock(host){
   if(sceneActionView&&CITY_NATIVE){if(s.scene!=='rental-room')cityDiscover();else cityActionDialogue('你環顧房間，家具與生活用品都在熟悉的位置。');return;}
   if(sceneActionView)openSceneDialogue([{kind:'narration',text:openingExitOnly()?'天色漸暗，現在得先確認離開的道路。':'你環顧四周，看看有沒有值得留意的地方。'}],'investigation-entry');
  },'investigation');
- if(rightActionsTrialEnabled&&s.scene==='rental-washroom'&&(objectReturn||investigationReturn))investigationButton.dataset.washroomTrialBack=objectReturn?'object':'location';
+ if(usesCityActionBlocks()&&(objectReturn||investigationReturn))investigationButton.dataset.washroomTrialBack=objectReturn?'object':'location';
 
  if(CITY_NATIVE&&s.scene==='rental-corridor')add(cityCorridorFacing==='stairs'?'轉向採光窗':'轉向樓梯',cityTurnCorridor,'turn');
  if(CITY_NATIVE)for(const route of cityInvest.routes(s,cityCore)){add('前往'+names[route.to][0]+' · '+route.minutes+'分鐘',()=>{if(!route.allowed){inspectInScene(route.action==='downstairs'?'請先換上外出衣物及鞋子。':'房門已上鎖，需要對應的鑰匙。',[{label:'知道了',fn:()=>{}}]);return;}cityAction(route.id,route.action);},'route');}
@@ -8754,7 +8755,7 @@ function renderCityObjectPanel(out){
  if(!exit)exit=cityCore.isDrawer(id)?{label:'返回抽屜',action:()=>cityObject('desk-drawers')}:['journal-write','journal-read'].includes(id)?{label:'返回日記',action:()=>cityObject('desk-journal')}:['desk-drawers','desk-notice','desk-journal'].includes(id)?{label:'返回書桌',action:()=>cityObject('desk')}:{label:'返回',action:cityClearSelection};
  if(!cityCore.isBagId(id)&&section.childElementCount===1)section.remove();
  // Trial details return from the same dock slot as the list, not a row that moves with the card.
- if(!(rightActionsTrialEnabled&&s.scene==='rental-washroom'&&selected.washroomListReturn))add(exit.label,exit.action,'back');
+ if(!(usesCityActionBlocks()&&selected.washroomListReturn))add(exit.label,exit.action,'back');
  if(card.washroom){
   const details=document.createElement('details');details.className='city-washroom-hours';
   const summary=document.createElement('summary');summary.textContent='開放時段與用品補充';details.append(summary);
@@ -8794,8 +8795,11 @@ function ainoTrialLinks(host){
  }
  const exit=document.createElement('a');exit.className='choice';exit.href='?campaign=city';exit.textContent='退出測試，返回正式旅程';section.append(exit);host.append(section);
 }
-// The opt-in washroom preview changes list presentation, not exploration rules.
+// The opt-in city preview shares the washroom's action blocks without changing routes or discoveries.
 const rightActionsTrialEnabled=CITY_NATIVE&&new URLSearchParams(location.search).get('right-actions')==='1';
+function usesCityActionBlocks(scene=s.scene){
+ return rightActionsTrialEnabled&&['rental-room','rental-corridor','rental-washroom-entry','rental-washroom','rental-street'].includes(scene);
+}
 function locationPreviewFigure(previewId,previewTitle,retainedPreview){
   const preview=retainedPreview?.dataset.scene===previewId?retainedPreview:document.createElement('figure');
   if(!preview.querySelector('canvas')){
@@ -8816,10 +8820,12 @@ function renderRightActionsList(out,retainedPreview,previousListScroll){
  const summary=document.createElement('div');summary.className='washroom-inspection-summary';
  const about=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small');
  const facilities=document.createElement('div'),count=document.createElement('small');
- const objects=cityInvest.visible(s,cityCore);
+ const inWashroom=s.scene==='rental-washroom';
+ const objects=(inWashroom?cityInvest.visible(s,cityCore):cityInvest.objects(cityCore,s.scene))
+  .filter(object=>!['return','stairs'].includes(object.id)&&!cityCore.isDrawer(object.id));
  about.className='washroom-summary-about';facilities.className='washroom-summary-facilities';count.className='washroom-summary-count';
- name.textContent=names[s.scene][0];meta.textContent='住宅區・二樓';
- for(const [id,label] of [['washbasin','洗手台'],['wash-area','淋浴間']]){
+ name.textContent=names[s.scene][0];meta.textContent=s.scene==='rental-street'?'住宅區・街道':'住宅區・二樓';
+ for(const [id,label] of inWashroom?[['washbasin','洗手台'],['wash-area','淋浴間']]:[]){
   if(!objects.some(item=>item.id===id))continue;
   const slots=cityCore.facilitySlots(s,id);if(!slots.length)continue;
   const row=document.createElement('div'),left=document.createElement('span'),right=document.createElement('span');
@@ -8839,7 +8845,8 @@ function renderRightActionsList(out,retainedPreview,previousListScroll){
    const iconPath=washroomTrialObjectIcons[id];
    if(iconPath)button.querySelector('svg.city-action-icon path')?.setAttribute('d',iconPath);
    // Reuse the same original scene crops and fallbacks as the illustrated investigation cards.
-   const fallback=window.DungeonInteriorInvestigationIconsV1?.[id];
+   const art=window.DungeonInteriorInvestigationIconsV1;
+   const fallback=art?.[id]||(s.scene==='rental-corridor'?art?.door:null);
    const src=cityLiveObjectImage(id,fallback);
    if(src){
     const image=document.createElement('img');
@@ -8854,14 +8861,14 @@ function renderRightActionsList(out,retainedPreview,previousListScroll){
   }
   button.onclick=fn;list.appendChild(button);
  }
- // Group by the interaction target, omit empty categories, and keep the four object tiles together.
- const objectActions=objects.filter(object=>object.id!=='return').map(object=>[
+ // Group by target and omit empty categories; only the object cards use the tile layout.
+ const objectActions=objects.map(object=>[
   object.name,()=>guardedAction(()=>cityObject(object.id,'',{objectId:object.id,scrollTop:list.scrollTop})),'primary',object.id
  ]);
  const residents=(window.DungeonNpcCoreV1?.encounterOptions(s)||[]).map(resident=>[
   '與'+resident.label+'交談',()=>guardedAction(()=>cityNpcConversation(resident.id))
  ]);
- const exploration=cityInvest.objects(cityCore,s.scene).some(o=>!cityInvest.known(s).includes(o.id))
+ const exploration=s.scene!=='rental-room'&&cityInvest.objects(cityCore,s.scene).some(o=>!cityInvest.known(s).includes(o.id))
   ?[['調查周遭 · 2分鐘',()=>runSceneAction(cityDiscover),'investigation']]:[];
  const groups=[
   {key:'objects',title:'場景物件',actions:objectActions},
@@ -8901,7 +8908,7 @@ function renderSceneActionView(out,retainedPreview,previousListScroll){
  $('placeDrawerSummary').textContent='';
  $('placeDrawerSummary').removeAttribute('aria-label');
  $('placeDrawerPanel').setAttribute('aria-label',title);
- if(rightActionsTrialEnabled&&s.scene==='rental-washroom'){renderRightActionsList(out,retainedPreview,previousListScroll);return;}
+ if(usesCityActionBlocks()){renderRightActionsList(out,retainedPreview,previousListScroll);return;}
  const list=document.createElement('div');list.className='scene-action-list';
  out.appendChild(list);
  function append(label,fn,parent=list){
@@ -8968,7 +8975,7 @@ function renderPlaceDrawer(){
  // Reuse the existing image element so embedded art is not decoded on every update.
  const combat=!!s.flags.inBattle;
  $('placeDrawer').dataset.combat=String(combat);
- const stableWashroomDock=rightActionsTrialEnabled&&s.scene==='rental-washroom'&&!combat;
+ const stableWashroomDock=usesCityActionBlocks()&&!combat;
  $('placeDrawer').toggleAttribute('data-washroom-trial-dock',stableWashroomDock);
  const shownTab=combat?'combat':sceneActionView?'investigation':activeSideTab;
  const shownObject=cityObjectSelection()?.objectId||'';
