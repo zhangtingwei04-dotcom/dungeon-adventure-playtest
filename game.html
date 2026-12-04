@@ -4679,6 +4679,14 @@ html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #journey
 #miniMapChart .mini-map-floor[data-floor-room="rental-corridor"]{fill:#324333;}
 #miniMapChart .mini-map-floor[data-floor-room="rental-corridor"].is-current{fill:#3d4e39;}
 #miniMapChart .mini-map-floor.is-shell{fill:#192f2a;}
+/* Keep location labels steady; floor tint and the pin carry the active state. */
+html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #miniMapChart[data-map-kind="floor-plan"] .mini-map-node.is-current{color:#eee6d0;font-weight:400;}
+html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #miniMapChart[data-map-kind="floor-plan"] .mini-map-node[data-place="rental-corridor"]{font-size:12px;}
+html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #miniMapChart[data-map-kind="floor-plan"] .mini-map-planks{opacity:.48;}
+html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #miniMapChart[data-map-kind="floor-plan"] .mini-map-floor.is-current:not(.is-shell){fill:#2c4538;}
+html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #miniMapChart[data-map-kind="floor-plan"] .mini-map-floor[data-floor-room="rental-corridor"]{fill:#2c3e32;}
+html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #miniMapChart[data-map-kind="floor-plan"] .mini-map-floor[data-floor-room="rental-corridor"].is-current{fill:#3b4b38;}
+
 #miniMapChart .mini-map-wall{stroke:#a8986f;stroke-width:1.3;fill:none;vector-effect:non-scaling-stroke;}
 #miniMapChart .mini-map-wall.is-shell{stroke:#7e7559;stroke-dasharray:3 2;}
 #miniMapChart .mini-map-door{stroke:#f3d088;stroke-width:1.9;fill:none;vector-effect:non-scaling-stroke;stroke-linecap:square;}
