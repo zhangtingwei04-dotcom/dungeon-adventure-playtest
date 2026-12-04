@@ -4948,10 +4948,16 @@ html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial
 html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions button[data-trial-object] .city-action-icon{
  color:#d5b786!important;stroke-width:1.55;
 }
-html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-trial-dock] #placeActionPanel #placePrimaryActions button[data-washroom-trial-back="object"]:not(:active){
- background:transparent!important;border-color:transparent!important;
- box-shadow:none!important;color:#dbcfaf!important;
+/* The title band is shared by the location, overview and object views. */
+html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-trial-dock] #placeDrawerPanel.is-location-tab .place-drawer-head>div{
+ position:relative;box-sizing:border-box;padding-inline:24px;
 }
+html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-trial-dock] #placeDrawerPanel.is-location-tab .place-drawer-head>div::before,
+html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-trial-dock] #placeDrawerPanel.is-location-tab .place-drawer-head>div::after{
+ position:absolute;top:50%;transform:translateY(-50%);pointer-events:none;
+}
+html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-trial-dock] #placeDrawerPanel.is-location-tab .place-drawer-head>div::before{left:20%}
+html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-trial-dock] #placeDrawerPanel.is-location-tab .place-drawer-head>div::after{right:20%;transform:translateY(-50%) scaleX(-1)}
 html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-trial-dock] #placePrimaryActions button[data-washroom-trial-back]:focus-visible{
  outline:2px solid #e6c68e;outline-offset:-2px;
 }
@@ -8908,6 +8914,28 @@ function renderSceneActionView(out,retainedPreview,previousListScroll){
  }
  appendInvestigationCards(list,cards,append);
 }
+function renderStableWashroomDock(host){
+ const draft=document.createDocumentFragment();
+ renderSceneActionDock(draft);
+ const before=[...host.children],after=[...draft.children];
+ // Keep the existing controls (and their focus) while switching washroom pages.
+ // Only rebuild the dock when the available action slots actually change.
+ const sameSlots=before.length===after.length&&before.every((button,i)=>
+  button.className===after[i].className&&
+  (button.classList.contains('explore')||button.getAttribute('aria-label')===after[i].getAttribute('aria-label')));
+ if(!sameSlots){host.replaceChildren(draft);return;}
+ before.forEach((button,i)=>{
+  const next=after[i],label=next.getAttribute('aria-label');
+  button.onclick=next.onclick;
+  if(button.getAttribute('aria-label')!==label){
+   button.setAttribute('aria-label',label);
+   button.replaceChildren(...next.childNodes);
+  }
+  button.dataset.tone=next.dataset.tone;
+  if(next.dataset.washroomTrialBack)button.dataset.washroomTrialBack=next.dataset.washroomTrialBack;
+  else delete button.dataset.washroomTrialBack;
+ });
+}
 function renderPlaceDrawer(){
  if($('battleSurface').dataset.embeddedTrial==='true')return;
  if(sceneActionView&&(sceneActionView.actor!==s||sceneActionView.scene!==s.scene||s.flags.inBattle))sceneActionView=null;
@@ -8917,7 +8945,8 @@ function renderPlaceDrawer(){
  // Reuse the existing image element so embedded art is not decoded on every update.
  const combat=!!s.flags.inBattle;
  $('placeDrawer').dataset.combat=String(combat);
- $('placeDrawer').toggleAttribute('data-washroom-trial-dock',rightActionsTrialEnabled&&s.scene==='rental-washroom');
+ const stableWashroomDock=rightActionsTrialEnabled&&s.scene==='rental-washroom'&&!combat;
+ $('placeDrawer').toggleAttribute('data-washroom-trial-dock',stableWashroomDock);
  const shownTab=combat?'combat':sceneActionView?'investigation':activeSideTab;
  const shownObject=cityObjectSelection()?.objectId||'';
  const sameContext=out.dataset.renderedTab===shownTab&&out.dataset.renderedScene===s.scene&&(out.dataset.renderedObject||'')===shownObject;
@@ -8929,8 +8958,9 @@ function renderPlaceDrawer(){
  out.dataset.renderedTab=shownTab;
  out.dataset.renderedScene=s.scene;
  out.replaceChildren();
- const actionHost=$('placePrimaryActions');actionHost.replaceChildren();
- if(!combat)renderSceneActionDock(actionHost);
+ const actionHost=$('placePrimaryActions');
+ if(stableWashroomDock)renderStableWashroomDock(actionHost);
+ else{actionHost.replaceChildren();if(!combat)renderSceneActionDock(actionHost);}
  const namesByTab={locations:'地點資訊',character:'角色狀態',equipment:'裝備欄',inventory:'背包'};
  $('sidePanelTitle').textContent=namesByTab[activeSideTab];
  $('placeDrawerSummary').textContent='';
