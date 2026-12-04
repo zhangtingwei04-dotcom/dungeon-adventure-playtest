@@ -26,8 +26,8 @@
  });
  const residencePlan=buildResidencePlan(rects);
  const trialResidencePlan=buildResidencePlan([
-  ...rects.map(r=>r.id==='storage-room'?{...r,rect:[1.2,6,3.8,4.5]}:r),
-  {id:'storage-side-room',name:'小房間',rect:[5,6,3,4.8],shell:true}
+  ...rects.map(r=>r.id==='storage-room'?{...r,rect:[1.2,6,3.8,5]}:r),
+  {id:'storage-side-room',name:'小房間',rect:[5,6,3,5],shell:true}
  ]);
  const route=(from,to,...points)=>({from,to,doorId:to,points:points.map(floorPoint)});
  const areas=[
