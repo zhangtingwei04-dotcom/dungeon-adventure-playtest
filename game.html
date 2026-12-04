@@ -9266,13 +9266,16 @@ function renderPlaceDrawer(){
   if(def)findings.add(def.name+' · '+(record.removed?(record.collected?'已採集':'已移走'):def.harvest?'可採集':def.description));
  }
  if(s.scene==='wreck'&&s.flags.openingTracks)findings.add('車輪旁的泥地留有車轍。');
- const resources=document.createElement('section');resources.className='location-resource-section';
- const heading=document.createElement('div');heading.className='location-resource-heading';heading.textContent='本地調查紀錄';
- resources.appendChild(heading);
- for(const text of findings.size?findings:['尚無調查紀錄']){
-  const line=document.createElement('p');line.className='location-summary-description';line.textContent=text;resources.appendChild(line);
+ const visibleFindings=[...findings].filter(text=>typeof text==='string'&&text.trim());
+ if(visibleFindings.length||!rightActionsTrialEnabled){
+  const resources=document.createElement('section');resources.className='location-resource-section';
+  const heading=document.createElement('div');heading.className='location-resource-heading';heading.textContent='本地調查紀錄';
+  resources.appendChild(heading);
+  for(const text of visibleFindings.length?visibleFindings:['尚無調查紀錄']){
+   const line=document.createElement('p');line.className='location-summary-description';line.textContent=text;resources.appendChild(line);
+  }
+  out.appendChild(resources);
  }
- out.appendChild(resources);
  normalizeExploration();
  const queue=s.exploration.pending[s.scene]||[];
  if(queue.length){
