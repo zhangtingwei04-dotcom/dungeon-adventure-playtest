@@ -9063,7 +9063,8 @@ function renderRightActionsList(out,retainedPreview,previousListScroll){
  }
  // Group by target and omit empty categories; only the object cards use the tile layout.
  const objectActions=objects.map(object=>[
-  object.name,()=>guardedAction(()=>cityObject(object.id,'',{objectId:object.id,scrollTop:list.scrollTop})),'primary',object.id
+  s.scene==='rental-washroom-entry'&&object.id==='entry-slide-door'?'查看雙拉門':object.name,
+  ()=>guardedAction(()=>cityObject(object.id,'',{objectId:object.id,scrollTop:list.scrollTop})),'primary',object.id
  ]);
  const residents=(window.DungeonNpcCoreV1?.encounterOptions(s)||[]).map(resident=>[
   '與'+resident.label+'交談',()=>guardedAction(()=>cityNpcConversation(resident.id))
