@@ -4550,8 +4550,8 @@ html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #placeDr
  content:"";position:absolute;z-index:-1;left:0;top:5px;width:84px;height:317px;
  background:url("./assets/interiors/rental-room/reference/mirror.webp") center / 100% 100% no-repeat;
  transform-origin:0 0;
- /* Align the four measured corners of the glass to an upright rectangle. */
- transform:matrix3d(1.09967376,.18032051,0,.00245799,.02415316,.59175241,0,.00034505,0,0,1,0,8.77742385,-4.98334377,0,1);
+ /* Rectify the glass, then widen its art 12% around the 50px midpoint. */
+ transform:translateX(-6px) scaleX(1.12) matrix3d(1.09967376,.18032051,0,.00245799,.02415316,.59175241,0,.00034505,0,0,1,0,8.77742385,-4.98334377,0,1);
  pointer-events:none;
 }
 html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-mirror-reflection .equip-guide{left:20.5%;z-index:2;}
