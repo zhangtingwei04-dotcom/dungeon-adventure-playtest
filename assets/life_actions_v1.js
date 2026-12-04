@@ -1,7 +1,7 @@
 /* Shared daily-life rules. The world clock is the sole time authority. */
 (function(root){'use strict';
  const defaults=Object.freeze({vitality:100,cleanliness:100,lastSleep:null});
- const settings=Object.freeze({autoSleepLights:true,autoSleepCurtains:true,autoWakeCurtains:true,autoDressOnWake:true,autoMakeBed:true,autoLeaveLights:true,autoLeaveCurtains:true,autoReturnCurtains:true,autoReturnLights:true});
+ const settings=Object.freeze({autoSleepLights:true,autoSleepCurtains:true,autoWakeCurtains:true,autoDressOnWake:true,autoMakeBed:true,autoStreetPrep:true,autoLeaveLights:true,autoLeaveCurtains:true,autoReturnCurtains:true,autoReturnLights:true});
  const routines=Object.freeze({
   sleep:Object.freeze({minutes:480,rate:12.5,reason:'city-opening:sleep'}),
   rest:Object.freeze({minutes:15,rate:16,reason:'city-opening:rest'}),
