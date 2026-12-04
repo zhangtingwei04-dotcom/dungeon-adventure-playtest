@@ -4886,9 +4886,22 @@ html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial
  width:100%!important;margin:0!important;cursor:pointer;
 }
 #placeDrawerList .washroom-trial-actions button.city-action-row:disabled{cursor:default}
+html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions{
+ display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));align-content:start;
+}
+html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions>button:not([data-trial-object]){grid-column:1/-1}
+html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions>button[data-trial-object]{
+ flex-direction:column;justify-content:flex-start!important;gap:3px!important;
+ min-height:59px!important;padding:4px 2px!important;text-align:center!important;
+ background:#173e33!important;border-color:#9f8b61!important;border-radius:5px!important;
+}
+html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions>button[data-trial-object]:active{background:#426450!important}
+html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions>button[data-trial-object]>.action-title{
+ flex:0 0 auto;width:100%;font-size:13px!important;line-height:1.2!important;text-align:center;overflow-wrap:anywhere;
+}
 #placeDrawerList .washroom-trial-actions .washroom-trial-object-art:not([hidden]){
- display:block;box-sizing:border-box;flex:0 0 49px;width:49px;height:27px;object-fit:contain;
- background:#122b22;border:1px solid #a48c5e82;border-radius:4px;pointer-events:none;
+ display:block;box-sizing:border-box;flex:0 0 28px;width:36px;height:28px;max-width:100%;object-fit:contain;
+ image-rendering:pixelated;pointer-events:none;
 }
 #placeDrawerList .washroom-trial-actions button:has(>.washroom-trial-object-art:not([hidden]))>.city-action-icon{display:none!important}
 #placeDrawerList .washroom-inspection-summary{
@@ -8833,9 +8846,10 @@ function renderRightActionsList(out,retainedPreview,previousListScroll){
   add(object.name,()=>guardedAction(()=>cityObject(object.id,'',{objectId:object.id,scrollTop:list.scrollTop})),'primary',object.id);
  }
  const actionCount=list.childElementCount;
- count.textContent=actionCount?'共 '+actionCount+' 項行動'+(actionCount>3?'・上滑查看更多':''):'目前沒有可調查的項目';
+ count.textContent=actionCount?'共 '+actionCount+' 項行動':'目前沒有可調查的項目';
  if(!actionCount)sideInfoText(list,'目前沒有可調查的項目。');
  ainoTrialLinks(list);
+ if(actionCount&&list.scrollHeight>list.clientHeight+1)count.textContent+='・上滑查看更多';
  const resume=sceneActionView?.washroomListResume;
  list.scrollTop=previousListScroll??resume?.scrollTop??0;
  if(resume){
