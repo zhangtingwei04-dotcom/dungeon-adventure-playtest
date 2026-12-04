@@ -84,14 +84,19 @@ function windowTwilight(minute){
  const [lo,sa,ca]=windowTwilightKeys[i-1],[hi,sb,cb]=windowTwilightKeys[i],q=(t-lo)/(hi-lo);
  return {amount:sa+(sb-sa)*q,color:ca.map((c,j)=>Math.round(c+(cb[j]-c)*q))};
 }
+// All real window renderers use the same weather-weighted pane color.
+function paneTwilight(minute,kind){
+ const {amount,color}=windowTwilight(minute);
+ const visibility=({clear:1,cloudy:.78,fog:.67,drizzle:.56,rain:.5,storm:.38,snow:.70,blizzard:.42})[kind]??.75;
+ return {color:'rgb('+color.join(',')+')',opacity:(amount*visibility).toFixed(3)};
+}
 function paintPaneWeather(layer,light,weather,minute){
- const view=windowAppearance(light,weather,minute),kind=weather.kind||'clear',twilight=windowTwilight(minute);
+ const view=windowAppearance(light,weather,minute),kind=weather.kind||'clear',twilight=paneTwilight(minute,kind);
  const fog=Math.max(0,weather.fog||0),snow=Math.max(0,weather.snow||0),rain=Math.max(0,weather.rain||0);
  layer.dataset.kind=kind;
  layer.dataset.windowPhase=view.night?'night':'day';
- const warmVisibility=({clear:1,cloudy:.78,fog:.67,drizzle:.56,rain:.5,storm:.38,snow:.70,blizzard:.42})[kind]??.75;
- layer.style.setProperty('--pane-twilight-color','rgb('+twilight.color.join(',')+')');
- layer.style.setProperty('--pane-twilight',(twilight.amount*warmVisibility).toFixed(3));
+ layer.style.setProperty('--pane-twilight-color',twilight.color);
+ layer.style.setProperty('--pane-twilight',twilight.opacity);
  layer.style.setProperty('--pane-brightness',Math.min(1.08,.09+view.brightness*.99).toFixed(3));
  layer.style.setProperty('--pane-saturation',String(light.outsideSaturation??1));
  layer.style.setProperty('--pane-haze',fog>0?'linear-gradient(#c0cad0,#818c92)':view.glassTint);
@@ -99,5 +104,5 @@ function paintPaneWeather(layer,light,weather,minute){
  layer.style.setProperty('--pane-precip',Math.min(.36,(rain*.26+snow*.36)*(view.night?.32:1)).toFixed(3));
  return view;
 }
-root.DungeonCityExteriorV1=Object.freeze({version:'1.5.1',area,views,ambient,sample,windowAppearance,mountPaneWeather,paintPaneWeather,windowTwilight});
+root.DungeonCityExteriorV1=Object.freeze({version:'1.5.2',area,views,ambient,sample,windowAppearance,mountPaneWeather,paintPaneWeather,windowTwilight,paneTwilight});
 })(window);

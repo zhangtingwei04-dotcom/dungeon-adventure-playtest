@@ -66,7 +66,9 @@
     return Number.isFinite(n) ? clamp(n, field) : field.initial;
   };
   let chestPreview = 'open';
-  const sceneOnly=new URLSearchParams(location.search).get('mode')==='scene';
+  const viewParams=new URLSearchParams(location.search);
+  const sceneOnly=viewParams.get('mode')==='scene';
+  const windowTwilightTrial=sceneOnly&&viewParams.get('window-twilight')==='1';
   const furniturePreview = sceneOnly || new URLSearchParams(location.search).get('furniture-audio') === '1';
   const furnitureAudio = furniturePreview ? window.DungeonRoomFurnitureAudioPreview : null;
   const movementAudio=window.DungeonRoomFurnitureAudioPreview;
@@ -353,6 +355,11 @@
       shade.setAttribute('aria-hidden','true');
       shade.innerHTML='<path d="M108 45H226V139H96L97 101Z M246 45H352L367 139H246Z M96 148H156V228H96Z M161 148H226V228H161Z M246 148H368V228H246Z M96 234H156V304H96Z M161 234H226V304H161Z M246 234H368V304H246Z M75 155V228H52L55 193Z M52 234H76V304H64L52 274Z M383 153L405 191L414 228H383Z M383 234H414L402 304H383Z" fill="#101a2c"/>';
       element.insertBefore(shade,glassWeather);
+      if(windowTwilightTrial){
+        const twilight=shade.cloneNode(true);
+        twilight.classList.add('window-pane-twilight');
+        element.insertBefore(twilight,glassWeather);
+      }
       const curtains = document.createElement('span');
       curtains.className = 'curtain-cover';
       curtains.setAttribute('aria-hidden', 'true');
@@ -696,6 +703,14 @@
   }
   window.addEventListener('resize',()=>{if(game.scene==='rental-room')renderWeather();});
 
+  function paintWindowTwilight(layer,minute,kind){
+    if(!layer||!exterior.paneTwilight)return;
+    const look=exterior.paneTwilight(minute,kind||'clear');
+    layer.style.opacity=look.opacity;
+    layer.querySelector('path')?.style.setProperty('fill',look.color);
+    if(layer.tagName==='rect')layer.style.fill=look.color;
+  }
+
   function renderCorridorWindow(visible, light, minute) {
     const hall=get('corridor'),look=exterior.windowAppearance(light,visible,minute);
     hall.style.setProperty('--hall-exterior-brightness',look.brightness.toFixed(3));
@@ -703,6 +718,7 @@
     if(paneShade){paneShade.setAttribute('opacity',look.shade.toFixed(3));paneShade.setAttribute('fill','rgb('+look.shadeColor.join(',')+')');}
     const paneTint=get('hallExteriorTint');
     if(paneTint){paneTint.setAttribute('fill',look.glassTint);paneTint.setAttribute('opacity',String(.10*Math.max(0,(light.outsideBrightness-.1)/.98)));}
+    if(windowTwilightTrial)paintWindowTwilight(get('hallExteriorTwilight'),minute,visible.kind);
     hall.style.setProperty('--hall-glass-color',look.glassTint);
     hall.style.setProperty('--hall-glass-shade',look.glassOpacity.toFixed(3));
     hall.style.setProperty('--hall-glass-fog',look.fog.toFixed(3));
@@ -740,6 +756,7 @@
     windowShade.querySelector('path').setAttribute('fill','rgb('+roomLook.shadeColor.join(',')+')');
     furniture.get('window').style.setProperty('--window-glass-opacity',String(roomLook.glassOpacity));
     const windowObject = furniture.get('window');
+    if(windowTwilightTrial)paintWindowTwilight(windowObject.querySelector('.window-pane-twilight'),previewMinute??game.worldMinutes,visible.kind);
     windowObject.dataset.weather = visible.kind;
     const wetGlass = windowObject.querySelector('.window-wet-glass');
     wetGlass.hidden = Boolean(visible.rain);
