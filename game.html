@@ -4922,9 +4922,8 @@ html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-inspe
 }
 #placeDrawerList .washroom-summary-about > strong{grid-area:1 / 1 / 2 / -1}
 #placeDrawerList .washroom-summary-about .washroom-summary-count{grid-area:2 / 2}
-/* The availability row fills the same vertical band as the basin's action intro. */
 #placeDrawerList .washroom-summary-facilities{
- box-sizing:border-box;min-height:23px;display:flex;align-items:center;flex-wrap:wrap;gap:2px 12px;
+ grid-area:3 / 1 / 4 / -1;display:flex;flex-wrap:wrap;gap:2px 10px;padding-top:3px;border-top:1px solid #a18a5940;
 }
 #placeDrawerList .washroom-summary-facilities:empty{display:none}
 #placeDrawerList .washroom-summary-facility{
@@ -8813,8 +8812,8 @@ function renderRightActionsList(out,retainedPreview,previousListScroll){
   right.textContent='可用 '+slots.filter(slot=>slot.enabled&&!cityBusy).length+'/'+slots.length;
   row.append(left,right);facilities.appendChild(row);
  }
- about.append(name,meta,count);
- summary.append(locationPreviewFigure(s.scene,name.textContent,retainedPreview),about);out.append(summary,facilities);
+ about.append(name,meta,facilities,count);
+ summary.append(locationPreviewFigure(s.scene,name.textContent,retainedPreview),about);out.appendChild(summary);
  const list=document.createElement('div');list.className='washroom-trial-actions';
  list.tabIndex=0;list.setAttribute('role','region');list.setAttribute('aria-label','可捲動的調查行動');out.appendChild(list);
  function add(label,fn,kind='primary',id=''){
