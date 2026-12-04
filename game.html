@@ -4800,6 +4800,46 @@ html.stage-locked[data-clean-ui-backdrop] body{
  background-image:linear-gradient(90deg,#102923 0%,#193a31 var(--stage-left,7vw),
   #193a31 calc(100% - var(--stage-left,7vw)),#102923 100%);
 }
+/* Decorative light lives in the viewport gutters, never inside the game stage. */
+#stageEdgeLight{display:none}
+html.stage-locked[data-clean-ui-backdrop] #stageEdgeLight{
+ display:block;position:fixed;inset:0;z-index:0;pointer-events:none;
+}
+#stageEdgeLight{--warm:.68;--cool:.17;--offset:0%}
+#stageEdgeLight[data-period="dawn"]{--warm:.76;--cool:.22}
+#stageEdgeLight[data-period="dusk"]{--warm:.58;--cool:.32}
+#stageEdgeLight[data-period="night"]{--warm:.07;--cool:.72}
+#stageEdgeLight[data-zone="washroom"]{--offset:-8%}
+#stageEdgeLight[data-zone="hall"]{--offset:10%}
+#stageEdgeLight[data-zone="outdoors"]{--offset:-15%}
+#stageEdgeLight .stage-edge-gutter{
+ position:absolute;top:0;bottom:0;width:var(--stage-left,7vw);overflow:hidden;
+}
+#stageEdgeLight .stage-edge-gutter:first-child{left:0}
+#stageEdgeLight .stage-edge-gutter:last-child{right:0}
+#stageEdgeLight .stage-edge-gutter::before,
+#stageEdgeLight .stage-edge-gutter::after{
+ content:"";position:absolute;inset:0;
+ transform:translateY(var(--offset));
+ transition:opacity 1450ms ease,transform 1450ms ease;
+}
+#stageEdgeLight .stage-edge-gutter::before{opacity:var(--warm)}
+#stageEdgeLight .stage-edge-gutter::after{opacity:var(--cool)}
+#stageEdgeLight .stage-edge-gutter:first-child::before{
+ background:radial-gradient(ellipse 67% 17% at 61% 44%,#b88b548f 3%,#8f673548 45%,transparent 100%);
+}
+#stageEdgeLight .stage-edge-gutter:last-child::before{
+ background:radial-gradient(ellipse 72% 28% at 33% 32%,#bca3778c 7%,#91875c58 46%,transparent 100%);
+}
+#stageEdgeLight .stage-edge-gutter:first-child::after{
+ background:radial-gradient(ellipse 75% 27% at 65% 48%,#55798b96 5%,#3e617966 45%,transparent 100%);
+}
+#stageEdgeLight .stage-edge-gutter:last-child::after{
+ background:radial-gradient(ellipse 70% 30% at 32% 30%,#7396af9e 5%,#4d718c60 48%,transparent 100%);
+}
+@media(prefers-reduced-motion:reduce){
+ #stageEdgeLight .stage-edge-gutter::before,#stageEdgeLight .stage-edge-gutter::after{transition:none}
+}
 /* Hide only decorative overlays, keeping the solid frame and every layout box intact. */
 html[data-clean-ui-backdrop] #worldFrame :is(.worldFrameArt,.painted-ornaments,.frameEmblem,.frameDivider),
 html[data-clean-ui-backdrop] #sceneStage .scene-corner,
@@ -4879,6 +4919,7 @@ html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-trial
 </style>
 </head>
 <body>
+<div id="stageEdgeLight" aria-hidden="true"><span class="stage-edge-gutter"></span><span class="stage-edge-gutter"></span></div>
 <div id="app"><div id="worldFrame" aria-hidden="true">
  <svg class="worldFrameArt" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" preserveAspectRatio="none">
   <g fill="none" stroke="#a68e4c" stroke-width="3" opacity=".72">
@@ -5380,6 +5421,12 @@ function syncTimeAtmosphere(){
  const period=CITY_NATIVE?currentLegacyPeriod():previewPeriod||periodForMinutes(s.worldMinutes);
  const app=$('app');app.dataset.period=period;
  app.dataset.indoor=INDOOR_SCENES.has(s.scene)?'true':'false';
+ if(document.documentElement.hasAttribute('data-clean-ui-backdrop')){
+  const edge=$('stageEdgeLight');
+  edge.dataset.period=period;
+  edge.dataset.zone=['rental-washroom','rental-washroom-entry'].includes(s.scene)?'washroom':
+   s.scene==='rental-corridor'?'hall':app.dataset.indoor==='true'?'room':'outdoors';
+ }
  $('worldClock').textContent=gameTime(s.worldMinutes)+' · '+displayPeriod()+(previewPeriod?'預覽':'');
  const clock=window.DungeonGameTimeV1.parts(s.worldMinutes),day=clock.day,minute=clock.minute%1440;
  $('hudDay').textContent='第 '+day+' 日';
