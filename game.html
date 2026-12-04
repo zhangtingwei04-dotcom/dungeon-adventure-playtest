@@ -6321,6 +6321,7 @@ function currentLocationImage(){
 const LOCATION_CARD_META=Object.freeze({
  'rental-room':{area:'住宅區',kind:'私人住所',description:'二樓租下的私人房間。'},
  'rental-corridor':{area:'住宅區',kind:'公共走廊',description:'連接私人房間與一樓街道的木造走廊。'},
+ 'rental-washroom-entry':{area:'住宅區'},
  'rental-street':{area:'住宅區',kind:'城鎮街道',description:'住宅外的街道，燈火會正式場景仍待製作。'},
  wreck:{area:'森林邊緣',kind:'事件地點',description:'一輛破損的馬車倒在林間，車篷撕裂、木材腐朽；附近仍可能找到一些可用的物品。'},
  trail:{area:'森林內部',kind:'林間道路',description:'陽光穿過林冠灑落在舊路上，樹根與落葉之間留著動物活動的痕跡。'},
@@ -9205,7 +9206,7 @@ function renderPlaceDrawer(){
  if(activeSideTab!=='locations'){renderSideTab(activeSideTab,out);out.scrollTop=priorScroll;return;}
  const previewTitle=names[previewId][0];
  const locationMeta=previewId==='wreck'&&wreckCleared()?{...LOCATION_CARD_META.wreck,description:'馬車和散落的貨物已移走，林道旁只剩車輪壓過的泥痕。'}:
-  LOCATION_CARD_META[previewId]||{area:'未知區域',kind:'探索地點',description:names[previewId]?.[1]||''};
+  {area:'未知區域',kind:'探索地點',description:names[previewId]?.[1]||'',...LOCATION_CARD_META[previewId]};
  const summary=document.createElement('section');summary.className='side-current-summary location-reference-card';
  summary.setAttribute('aria-label','目前所在地：'+previewTitle);
  const hero=document.createElement('div');hero.className='location-hero';
