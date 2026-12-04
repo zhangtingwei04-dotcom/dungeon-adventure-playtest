@@ -69,6 +69,7 @@
   const viewParams=new URLSearchParams(location.search);
   const sceneOnly=viewParams.get('mode')==='scene';
   const windowTwilightTrial=sceneOnly&&viewParams.get('window-twilight')==='1';
+  let rentalTownLights=null;
   const furniturePreview = sceneOnly || new URLSearchParams(location.search).get('furniture-audio') === '1';
   const furnitureAudio = furniturePreview ? window.DungeonRoomFurnitureAudioPreview : null;
   const movementAudio=window.DungeonRoomFurnitureAudioPreview;
@@ -359,6 +360,7 @@
         const twilight=shade.cloneNode(true);
         twilight.classList.add('window-pane-twilight');
         element.insertBefore(twilight,glassWeather);
+        rentalTownLights=window.DungeonRentalWindowSkyV1.mountTownLights(element,glassWeather,shade.querySelector('path').getAttribute('d'));
       }
       const curtains = document.createElement('span');
       curtains.className = 'curtain-cover';
@@ -757,6 +759,7 @@
     furniture.get('window').style.setProperty('--window-glass-opacity',String(roomLook.glassOpacity));
     const windowObject = furniture.get('window');
     if(windowTwilightTrial)paintWindowTwilight(windowObject.querySelector('.window-pane-twilight'),previewMinute??game.worldMinutes,visible.kind);
+    if(rentalTownLights)window.DungeonRentalWindowSkyV1.paintTownLights(rentalTownLights,previewMinute??game.worldMinutes,visible,city.curtainState(game));
     windowObject.dataset.weather = visible.kind;
     const wetGlass = windowObject.querySelector('.window-wet-glass');
     wetGlass.hidden = Boolean(visible.rain);

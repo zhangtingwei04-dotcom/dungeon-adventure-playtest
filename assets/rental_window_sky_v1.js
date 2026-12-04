@@ -176,7 +176,65 @@
     return layer;
   }
 
+  // Actual painted openings, in 456 × 349 sprite coordinates.
+  // Offset starts and bedtimes are game minutes, including after midnight.
+  const townWindows = [
+    {x:120, y:182, w:4.1, h:7.0, on:1114, off:1301, strength:.76, color:'#ffd99b'},
+    {x:144, y:220, w:5.2, h:7.5, on:1101, off:1435, strength:.94, color:'#ffe4aa'},
+    {x:141, y:251, w:4.2, h:6.7, on:1135, off:1388, strength:.78, color:'#ffcd8c'},
+    {x:172, y:222, w:5.3, h:7.2, on:1148, off:1510, strength:.83, color:'#ffe2af'},
+    {x:171, y:250, w:5.3, h:9.0, on:1122, off:1332, strength:.92, color:'#ffdb9f'},
+    {x:332, y:211, w:3.7, h:5.1, on:1160, off:1448, strength:.68, color:'#ffd397'},
+    {x:333, y:267, w:5.5, h:8.3, on:1173, off:1545, strength:.88, color:'#ffe1aa'}
+  ];
+
+  function mountTownLights(host, before, panes) {
+    const ns='http://www.w3.org/2000/svg';
+    const node=(tag,attrs={})=>{
+      const el=host.ownerDocument.createElementNS(ns,tag);
+      for(const [key,val] of Object.entries(attrs))el.setAttribute(key,val);
+      return el;
+    };
+    const layer=node('svg',{class:'rental-town-lights',viewBox:'0 0 456 349',preserveAspectRatio:'none','aria-hidden':'true'});
+    const clip=node('clipPath',{id:'rental-town-lights-pane-clip'});
+    clip.append(node('path',{d:panes}));
+    const glow=node('radialGradient',{id:'rental-town-lights-glow'});
+    glow.append(node('stop',{'stop-color':'#ffc078','stop-opacity':.43}),
+      node('stop',{offset:'.5','stop-color':'#f6a75f','stop-opacity':.19}),
+      node('stop',{offset:'1','stop-color':'#eb914f','stop-opacity':0}));
+    const defs=node('defs');
+    defs.append(clip,glow);
+    const group=node('g',{'clip-path':'url(#rental-town-lights-pane-clip)'});
+    const lamps=townWindows.map(({x,y,w,h,color})=>{
+      const lamp=node('g',{class:'rental-town-light',transform:`translate(${x} ${y})`,opacity:0});
+      lamp.append(node('ellipse',{rx:w*1.6,ry:h*1.29,fill:'url(#rental-town-lights-glow)'}),
+        node('path',{d:`M${-w/2} ${h/2}V0 Q${-w/2} ${-h/2} 0 ${-h/2} Q${w/2} ${-h/2} ${w/2} 0 V${h/2}Z`,fill:color}),
+        node('path',{d:`M${-w/2} ${h*.09}h${w}`,stroke:'#82552e','stroke-width':.65,opacity:.62}));
+      group.append(lamp);
+      return lamp;
+    });
+    layer.append(defs,group);
+    host.insertBefore(layer,before);
+    return lamps;
+  }
+
+  function paintTownLights(lamps, minute, weather, curtain){
+    const day=((minute%1440)+1440)%1440;
+    const time=day<360?day+1440:day;
+    const clamp=n=>Math.max(0,Math.min(1,n));
+    const ease=n=>{const t=clamp(n);return t*t*(3-2*t);};
+    const visibility=(curtain==='closed'?0:1)
+      *(1-clamp((weather.fog||0)*.45+(weather.rain||0)*.15+(weather.snow||0)*.19)*.65);
+    lamps.forEach((lamp,i)=>{
+      const {on,off,strength}=townWindows[i];
+      const opacity=(strength*visibility*ease((time-on)/14)*ease((off-time)/17)).toFixed(3);
+      if(lamp.getAttribute('opacity')!==opacity)lamp.setAttribute('opacity',opacity);
+    });
+  }
+
   root.DungeonRentalWindowSkyV1 = Object.freeze({
+    mountTownLights,
+    paintTownLights,
     prepareWindow,
     createRoofSnow,
     mount(image, motion) {
