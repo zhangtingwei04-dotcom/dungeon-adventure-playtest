@@ -731,6 +731,7 @@
     if(!enabled)return;
     if(!washroomPaneWeather){
       washroomPaneWeather=exterior.mountPaneWeather(base.parentNode,source,{after:base,clip:'polygon(31.641% 32.222%,34.766% 26.528%,49.297% 26.944%,51.953% 32.500%,51.953% 49.583%,31.641% 49.583%)'});
+      washroomPaneWeather.style.zIndex='2'; // above furniture composites, below steam and room lighting
       base.addEventListener('error',()=>{washroomPaneWeather.hidden=true;});
     }
     exterior.paintPaneWeather(washroomPaneWeather,light,visible,minute);
