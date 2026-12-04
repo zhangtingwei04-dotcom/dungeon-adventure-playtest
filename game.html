@@ -5154,6 +5154,20 @@ html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDra
 html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions{
  scrollbar-color:#9ba7b2 #343b43;
 }
+/* Color separates inspectable cards, return controls, and unchanged travel rows. */
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawerPanel #placeDrawerList .washroom-trial-actions>button[data-trial-object]:not(:active){
+ background:linear-gradient(175deg,#515c66,#404b55)!important;border-color:#74808a!important;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawerPanel #placeDrawerList .washroom-trial-actions>button[data-trial-object][data-last-viewed]:not(:active){
+ border-color:#c7d0d8!important;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawer[data-washroom-trial-dock] #placeActionPanel #placePrimaryActions button[data-washroom-trial-back]:not(:active){
+ background:linear-gradient(180deg,#3a3c40,#2f3236)!important;
+ border-color:#9da6b0!important;color:#edf0f2!important;
+}
+html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawer[data-washroom-trial-dock] #placePrimaryActions button[data-washroom-trial-back] .city-action-icon{
+ color:#cbd4dd!important;
+}
 html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #travelFeed .travel-inner{background:none!important;}
 html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawerPanel .location-hero .side-scene-preview{background:#30363c!important;border-color:var(--slate-line)!important;}
 html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDrawerPanel :is(.location-weather-info,.location-meta,.side-current-place strong){color:var(--city-ui-ivory)!important;border-color:var(--city-ui-seam)!important;}
