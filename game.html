@@ -7,6 +7,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="迷宮盡頭的燈火">
 <title>迷宮盡頭的燈火｜城鎮開場</title>
+<script>
+if(new URLSearchParams(location.search).get('right-actions')==='1'){
+ document.documentElement.setAttribute('data-clean-ui-backdrop','');
+}
+</script>
 <style>
 /* Fixed reference-stage mode is opt-out with ?layout=fluid.
    Designed from the user's approved 1536×707 concept reference (ratio 2.17256).
@@ -4787,6 +4792,20 @@ html.stage-locked #app[data-city-native="true"] #sceneStage{
   0 5px 8px 4px #091b1770!important;
 }
 </style>
+<style id="clean-ui-backdrop-trial">
+/* Hide only decorative overlays, keeping the solid frame and every layout box intact. */
+html[data-clean-ui-backdrop] #worldFrame :is(.worldFrameArt,.painted-ornaments,.frameEmblem,.frameDivider),
+html[data-clean-ui-backdrop] #sceneStage .scene-corner,
+html[data-clean-ui-backdrop] .left-title-art > g{
+ display:none!important;
+}
+html[data-clean-ui-backdrop] #app::before,
+html[data-clean-ui-backdrop] #worldFrame::before,
+html[data-clean-ui-backdrop] #worldFrame::after{
+ content:none!important;
+}
+html[data-clean-ui-backdrop] .story-ornament{visibility:hidden}
+</style>
 <style id="right-actions-washroom-trial">
 /* The washroom trial uses the standard right-panel proportions; only its list content is compact. */
 html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial-actions{
@@ -5247,6 +5266,7 @@ if(window.matchMedia('(display-mode: standalone)').matches||navigator.standalone
 // Mount four independent transparent ornaments after the artwork data loads.
  // All illustrations are visual-only and never intercept buttons or hotspots.
  (function(){
+  if(document.documentElement.hasAttribute('data-clean-ui-backdrop'))return;
   const art=window.DUNGEON_ORNAMENTS;
   if(!art||typeof art!=='object')return;
   const keys=['ivy','snake','mushrooms','crystals'];
