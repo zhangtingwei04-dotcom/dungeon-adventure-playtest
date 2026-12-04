@@ -188,6 +188,15 @@
     {x:333, y:267, w:5.5, h:8.3, on:1173, off:1545, strength:.88, color:'#ffe1aa'}
   ];
 
+  // Lights along the far quay, with short reflections on the water below.
+  // Keep each light local: there is no lift to the sky or whole pane.
+  const marketStalls = [
+    {x:275,y:276,s:.72,water:[271,286],on:1128,off:1300},
+    {x:285,y:278,s:.83,water:[281,290],on:1137,off:1321},
+    {x:296,y:281,s:.93,water:[290,295],on:1144,off:1329},
+    {x:307,y:284,s:1.00,water:[297,298],on:1150,off:1345}
+  ];
+
   function mountTownLights(host, before, panes) {
     const ns='http://www.w3.org/2000/svg';
     const node=(tag,attrs={})=>{
@@ -203,8 +212,30 @@
       node('stop',{offset:'.5','stop-color':'#f6a75f','stop-opacity':.19}),
       node('stop',{offset:'1','stop-color':'#eb914f','stop-opacity':0}));
     const defs=node('defs');
-    defs.append(clip,glow);
+    const marketGlow=node('radialGradient',{id:'rental-market-light-glow'});
+    marketGlow.append(node('stop',{'stop-color':'#ffc77c','stop-opacity':.48}),
+      node('stop',{offset:'.42','stop-color':'#dfa063','stop-opacity':.22}),
+      node('stop',{offset:'1','stop-color':'#c5793e','stop-opacity':0}));
+    defs.append(clip,glow,marketGlow);
     const group=node('g',{'clip-path':'url(#rental-town-lights-pane-clip)'});
+    const market=marketStalls.map(({x,y,s,water:[rx,ry]})=>{
+      const lamp=node('g',{class:'rental-town-light rental-market-light',opacity:0});
+      const stall=node('g',{transform:`translate(${x} ${y}) scale(${s})`});
+      stall.append(
+        node('ellipse',{cx:0,cy:5,rx:8.6,ry:4.4,fill:'url(#rental-market-light-glow)'}),
+        node('ellipse',{rx:5.9,ry:5.2,fill:'url(#rental-market-light-glow)'}),
+        node('path',{d:'M-2 -1.25H2L1.6 1.15H-1.6Z',fill:'#ffbd71'}),
+        node('rect',{x:-1.02,y:-.82,width:2.04,height:1.65,fill:'#ffe5ad'})
+      );
+      const reflection=node('g',{transform:`translate(${rx} ${ry}) scale(${s})`,class:'rental-market-reflection'});
+      reflection.append(
+        node('ellipse',{rx:3.6,ry:6,fill:'url(#rental-market-light-glow)',opacity:.41}),
+        node('path',{d:'M-1.2 -3.1h2.45 M-.65 0h2.6 M-1.45 3h2.2',stroke:'#eab982','stroke-width':.74,'stroke-linecap':'round',opacity:.49})
+      );
+      lamp.append(reflection,stall);
+      group.append(lamp);
+      return lamp;
+    });
     const lamps=townWindows.map(({x,y,w,h,color})=>{
       const lamp=node('g',{class:'rental-town-light',transform:`translate(${x} ${y})`,opacity:0});
       lamp.append(node('ellipse',{rx:w*1.6,ry:h*1.29,fill:'url(#rental-town-lights-glow)'}),
@@ -215,20 +246,27 @@
     });
     layer.append(defs,group);
     host.insertBefore(layer,before);
-    return lamps;
+    return {lamps,market};
   }
 
-  function paintTownLights(lamps, minute, weather, curtain){
+  function paintTownLights({lamps,market}, minute, weather, curtain){
     const day=((minute%1440)+1440)%1440;
     const time=day<360?day+1440:day;
     const clamp=n=>Math.max(0,Math.min(1,n));
     const ease=n=>{const t=clamp(n);return t*t*(3-2*t);};
     const visibility=(curtain==='closed'?0:1)
       *(1-clamp((weather.fog||0)*.45+(weather.rain||0)*.15+(weather.snow||0)*.19)*.65);
+    const set=(node,alpha)=>{
+      const opacity=alpha.toFixed(3);
+      if(node.getAttribute('opacity')!==opacity)node.setAttribute('opacity',opacity);
+    };
     lamps.forEach((lamp,i)=>{
       const {on,off,strength}=townWindows[i];
-      const opacity=(strength*visibility*ease((time-on)/14)*ease((off-time)/17)).toFixed(3);
-      if(lamp.getAttribute('opacity')!==opacity)lamp.setAttribute('opacity',opacity);
+      set(lamp,strength*visibility*ease((time-on)/14)*ease((off-time)/17));
+    });
+    market.forEach((lamp,i)=>{
+      const {on,off}=marketStalls[i];
+      set(lamp,.84*visibility*ease((time-on)/11)*ease((off-time)/14));
     });
   }
 
