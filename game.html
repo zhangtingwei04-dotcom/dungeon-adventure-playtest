@@ -4870,32 +4870,37 @@ html.stage-locked[data-clean-ui-backdrop] #stageEdgeLight{
    Light layers crossfade over the same artwork, with no new request per phase. */
 #stageEdgeLight [data-residence-daylight]{display:none}
 #stageEdgeLight[data-residence-backdrop]{isolation:isolate}
+/* Only the two recessed window panes receive exterior light; never tint the wood or stone. */
+#stageEdgeLight[data-residence-backdrop] [data-residence-daylight],
+#stageEdgeLight[data-residence-backdrop]::after{
+ clip-path:url(#residence-window-aperture-v2);
+}
 #stageEdgeLight[data-residence-backdrop] [data-residence-daylight]{
  display:block;position:absolute;inset:0;opacity:0;transition:opacity 1450ms ease;
 }
 #stageEdgeLight[data-residence-backdrop] [data-residence-daylight="dawn"]{
- background:linear-gradient(90deg,transparent 77%,#d7a875aa 91%,#efd0a3df 100%);
+ background:#e9bd8599;
  mix-blend-mode:soft-light;
 }
 #stageEdgeLight[data-residence-backdrop] [data-residence-daylight="day"]{
- background:linear-gradient(90deg,transparent 81%,#f7edcd18 93%,#fff3d852 100%);
+ background:#fff3d84a;
  mix-blend-mode:screen;
 }
 #stageEdgeLight[data-residence-backdrop] [data-residence-daylight="dusk"]{
- background:linear-gradient(90deg,transparent 75%,#a86136aa 92%,#e69557 100%);
+ background:linear-gradient(178deg,#eaba7e 16%,#d9a573 38%,#a78176 67%,#747f89 86%);
  mix-blend-mode:color;
  z-index:1;
 }
 #stageEdgeLight[data-residence-backdrop]::after{
- background:linear-gradient(90deg,#2116072c 0%,transparent 18%,transparent 57%,#0a182bdc 92%,#080f21ef 100%);
+ background:#081529;
  opacity:0;transition:opacity 1450ms ease;z-index:2;
 }
 #stageEdgeLight[data-residence-light="dawn"] [data-residence-daylight="dawn"]{opacity:1}
 #stageEdgeLight[data-residence-light="day"] [data-residence-daylight="day"]{opacity:1}
 #stageEdgeLight[data-residence-light="dusk"] [data-residence-daylight="dusk"]{opacity:.89}
 #stageEdgeLight[data-residence-backdrop][data-residence-light="dawn"]::after{opacity:.14}
-#stageEdgeLight[data-residence-backdrop][data-residence-light="dusk"]::after{opacity:.26}
-#stageEdgeLight[data-residence-backdrop][data-residence-light="night"]::after{opacity:.96}
+#stageEdgeLight[data-residence-backdrop][data-residence-light="dusk"]::after{opacity:.17}
+#stageEdgeLight[data-residence-backdrop][data-residence-light="night"]::after{opacity:.88}
 @media(prefers-reduced-motion:reduce){
  #stageEdgeLight[data-residence-backdrop] [data-residence-daylight],
  #stageEdgeLight[data-residence-backdrop]::after{transition:none}
@@ -4979,7 +4984,13 @@ html.stage-locked #app[data-city-native="true"] #placeDrawer[data-washroom-trial
 </style>
 </head>
 <body>
-<div id="stageEdgeLight" aria-hidden="true"><span class="stage-edge-gutter"></span><span class="stage-edge-gutter"></span><i data-residence-daylight="dawn"></i><i data-residence-daylight="day"></i><i data-residence-daylight="dusk"></i></div>
+<div id="stageEdgeLight" aria-hidden="true"><span class="stage-edge-gutter"></span><span class="stage-edge-gutter"></span><i data-residence-daylight="dawn"></i><i data-residence-daylight="day"></i><i data-residence-daylight="dusk"></i>
+<!-- Normalized inner pane coordinates for residence-floor-2-backdrop-v2. -->
+<svg width="0" height="0" style="position:absolute" focusable="false"><defs>
+<clipPath id="residence-window-aperture-v2" clipPathUnits="objectBoundingBox">
+<polygon points="0.959939,0.317104 0.974924,0.304619 0.974924,0.431960 0.959939,0.436954"/><polygon points="0.959939,0.456929 0.974924,0.451935 0.974924,0.619226 0.959939,0.609238"/>
+</clipPath>
+</defs></svg></div>
 <div id="app"><div id="worldFrame" aria-hidden="true">
  <svg class="worldFrameArt" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" preserveAspectRatio="none">
   <g fill="none" stroke="#a68e4c" stroke-width="3" opacity=".72">
