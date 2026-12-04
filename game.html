@@ -4886,6 +4886,11 @@ html.stage-locked #app[data-city-native="true"] #placeDrawerList .washroom-trial
  width:100%!important;margin:0!important;cursor:pointer;
 }
 #placeDrawerList .washroom-trial-actions button.city-action-row:disabled{cursor:default}
+#placeDrawerList .washroom-trial-actions .washroom-trial-object-art:not([hidden]){
+ display:block;box-sizing:border-box;flex:0 0 49px;width:49px;height:27px;object-fit:contain;
+ background:#122b22;border:1px solid #a48c5e82;border-radius:4px;pointer-events:none;
+}
+#placeDrawerList .washroom-trial-actions button:has(>.washroom-trial-object-art:not([hidden]))>.city-action-icon{display:none!important}
 #placeDrawerList .washroom-inspection-summary{
  display:flex;align-items:center;gap:9px;padding:2px 0 3px;margin-bottom:1px;
  border-bottom:1px solid #a18a5954;color:#e7d6b3;
@@ -8805,6 +8810,19 @@ function renderRightActionsList(out,retainedPreview,previousListScroll){
    button.dataset.trialObject=id;
    const iconPath=washroomTrialObjectIcons[id];
    if(iconPath)button.querySelector('svg.city-action-icon path')?.setAttribute('d',iconPath);
+   // Reuse the same original scene crops and fallbacks as the illustrated investigation cards.
+   const fallback=window.DungeonInteriorInvestigationIconsV1?.[id];
+   const src=cityLiveObjectImage(id,fallback);
+   if(src){
+    const image=document.createElement('img');
+    image.className='washroom-trial-object-art';image.alt='';image.decoding='async';
+    image.dataset.cityLiveObject=id;
+    image.addEventListener('error',()=>{
+     if(fallback&&image.getAttribute('src')!==fallback){image.src=fallback;return;}
+     image.hidden=true;
+    });
+    image.src=src;button.prepend(image);
+   }
   }
   button.onclick=fn;list.appendChild(button);
  }
