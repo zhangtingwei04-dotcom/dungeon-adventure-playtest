@@ -4546,8 +4546,14 @@ html.stage-locked #app[data-city-native=true] #placeDrawerList .city-object-pane
 /* Rectify only the original frame in the right-hand mirror view. The live
    reflection is a separate layer, so the sprite does not inherit the skew. */
 html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-mirror-reflection{background:none;filter:none;transform-style:flat;}
-html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-mirror-reflection::before{
- content:"";position:absolute;z-index:-1;left:0;top:5px;width:84px;height:317px;
+.city-mirror-frame-art{display:none;}
+html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-mirror-reflection .city-mirror-frame-art{
+ display:block;position:absolute;inset:0;z-index:-1;pointer-events:none;
+ /* Trim the side thickness and lower shadow from the rectified art, not the reflection. */
+ clip-path:path("M18.5 155V21H24C34 16 36 7 48 5C60 7 62 16 72 21H77.5V155Z");
+}
+html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-mirror-reflection .city-mirror-frame-art::before{
+ content:"";position:absolute;left:0;top:5px;width:84px;height:317px;
  background:url("./assets/interiors/rental-room/reference/mirror.webp") center / 100% 100% no-repeat;
  transform-origin:0 0;
  /* Rectify the glass, then widen its art 12% around the 50px midpoint. */
@@ -8874,6 +8880,7 @@ function renderCityMirrorReflection(list){
  const actor=s,life=window.DungeonLifeActionsV1.snapshot(actor);
  const panel=document.createElement('div');panel.className='city-mirror-panel';
  const frame=document.createElement('div');frame.className='city-mirror-reflection';frame.setAttribute('role','img');frame.setAttribute('aria-label','立式木框鏡中的角色身影');
+ const art=document.createElement('span');art.className='city-mirror-frame-art';art.setAttribute('aria-hidden','true');frame.append(art);
  const wasTryOn=paperDollTryOn;paperDollTryOn=false;
  try{tickPaperDollMotion(true);frame.append(createLivePaperDollGuide());}finally{paperDollTryOn=wasTryOn;}
  const summary=document.createElement('div');summary.className='city-mirror-details';
