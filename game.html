@@ -4656,6 +4656,10 @@ html.stage-locked #app #journeyMiniMap{
 }
 /* Floor-plan areas use spare vertical space in the existing left rail. */
 html.stage-locked #app #journeyMiniMap:has(#miniMapChart[data-map-kind="floor-plan"]){height:186px;}
+/* The city trial's floor plan reaches the existing centre readouts' baseline (558 + 100). */
+html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #journeyMiniMap:has(#miniMapChart[data-map-kind="floor-plan"]){
+ box-sizing:border-box;height:calc(658px - 425px);
+}
 #miniMapChart[data-map-kind="floor-plan"]{
  background:radial-gradient(ellipse,#c9ae6b10,transparent 72%),
   repeating-linear-gradient(0deg,transparent 0 17px,#b6bb8d09 17px 18px),
