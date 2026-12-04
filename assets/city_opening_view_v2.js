@@ -69,6 +69,7 @@
   const viewParams=new URLSearchParams(location.search);
   const sceneOnly=viewParams.get('mode')==='scene';
   const windowTwilightTrial=sceneOnly&&viewParams.get('window-twilight')==='1';
+  if(windowTwilightTrial)document.documentElement.dataset.fitWindowView='true';
   let rentalTownLights=null;
   const furniturePreview = sceneOnly || new URLSearchParams(location.search).get('furniture-audio') === '1';
   const furnitureAudio = furniturePreview ? window.DungeonRoomFurnitureAudioPreview : null;
