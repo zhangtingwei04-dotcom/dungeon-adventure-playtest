@@ -15,7 +15,7 @@
    const label=({'resident-room:aino':'艾諾房','resident-room:tenant-b':'住戶房','storage-room':'儲物間'})[r.id]||r.name;
    const [x1,y1]=floorPoint([x,y]),[x2,y2]=floorPoint([x+w,y+h]);
    const labelAt=r.shell&&y===0?floorPoint([x+w/2,.85]):null;
-   return {id:r.id,label,shell:r.shell,labelAt,bounds:[x1,y1,x2,y2]};
+   return {id:r.id,label,shell:r.shell,labelAt,bounds:[x1,y1,x2,y2],...(r.outline?{outline:r.outline.map(floorPoint)}:{})};
   }),
   doors:openings.map(d=>{
    const left=floorPoint([d.centerX-d.width/2,d.wallY]);
@@ -27,7 +27,8 @@
  const residencePlan=buildResidencePlan(rects);
  const trialResidencePlan=buildResidencePlan([
   ...rects.map(r=>r.id==='storage-room'?{...r,rect:[1.2,6,3.8,5]}:r),
-  {id:'storage-side-room',name:'小房間',rect:[5,6,3,5],shell:true}
+  {id:'storage-side-room',name:'小房間',rect:[5,6,3,5],shell:true,
+   outline:[[5,6],[9,6],[9,8],[8,8],[8,11],[5,11]]}
  ]);
  const route=(from,to,...points)=>({from,to,doorId:to,points:points.map(floorPoint)});
  const areas=[
