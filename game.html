@@ -4551,6 +4551,9 @@ html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #placeDr
  display:block;position:absolute;inset:0;z-index:-1;pointer-events:none;
  /* Trim the side thickness and lower shadow from the rectified art, not the reflection. */
  clip-path:path("M18.5 155V21H24C34 16 36 7 48 5C60 7 62 16 72 21H77.5V155Z");
+ /* Fit the frame to the live reflection without resizing or shifting the sprite. */
+ transform-origin:50% 115px;
+ transform:scaleY(.87);
 }
 html.stage-locked[data-clean-ui-backdrop] #app[data-city-native="true"] #placeDrawerList .city-object-panel[data-object-id="mirror"] .city-mirror-reflection .city-mirror-frame-art::before{
  content:"";position:absolute;left:0;top:5px;width:84px;height:317px;
