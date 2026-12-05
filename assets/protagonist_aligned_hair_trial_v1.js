@@ -16,15 +16,14 @@
   image.src=new URL('./assets/'+relative,location.href).href;
  });
  async function create({outfitTest=false,neckFit=false,pendantTest=false}={}){
-  const [skin,linen,henley,atlas,headB,headC,atlasB,atlasC,uniform,pendantArt,pendantStone,...heads]=await Promise.all([
+  const [skin,linen,henley,atlas,headB,headC,atlasB,atlasC,uniform,pendantArt,...heads]=await Promise.all([
    makeImage('portrait-underlayers/skin-r2.webp',400,500),
    ...Object.values(outfits).map(name=>makeImage('portrait-underlayers/'+name,400,500)),
    makeImage('portrait-head-rebuild/head-expressions-rest-v1.webp',columns*tileW,3*tileH),
    ...alternatives.map(k=>makeImage('portrait-head-rebuild/hair-test-'+k.toLowerCase()+'-head-v1.webp',400,262)),
    ...alternatives.map(k=>makeImage('portrait-head-rebuild/hair-test-'+k.toLowerCase()+'-expressions-v1.webp',5*tileW,4*tileH)),
    outfitTest?makeImage('protagonist-layer-trial-uniform-v1.webp',400,500):null,
-   pendantTest?makeImage('portrait-head-rebuild/pendant-henley-trial-v5.svg',400,500):null,
-   pendantTest?makeImage('portrait-head-rebuild/pendant-henley-trial-v6.svg',400,500):null,
+   pendantTest?makeImage('portrait-head-rebuild/pendant-henley-trial-v4.svg',400,500):null,
    ...Object.values(states).map(name=>makeImage('portrait-head-rebuild/'+name,400,262))
   ]);
   const canvas=document.createElement('canvas');canvas.width=400;canvas.height=500;
@@ -36,20 +35,16 @@
   const fitted=neckFit?document.createElement('canvas'):null;
   if(fitted){fitted.width=400;fitted.height=500;}
   const fitCtx=fitted?.getContext('2d');
-  // Mask only the chain with the fitted garment. The amber drop is drawn
-  // separately on top so it stays visible.
-  const chainLayer=pendantArt?document.createElement('canvas'):null;
-  if(chainLayer){
-   chainLayer.width=400;chainLayer.height=500;
-   const chain=chainLayer.getContext('2d');
-   chain.drawImage(pendantArt,0,0);
-   chain.globalCompositeOperation='destination-out';
-   if(neckFit){
-    chain.drawImage(henley,0,0,400,248,0,0,400,248);
-    for(const [from,to,top,bottom] of bands){
-     chain.drawImage(henley,0,from,400,to-from,0,top,400,bottom-top);
-    }
-   }else chain.drawImage(henley,0,0);
+  // Prepare the actual garment layer, same fit as the body. No manually
+  // clipped necklace or separate front sections: the shirt covers it.
+  const fittedHenley=pendantArt&&neckFit?document.createElement('canvas'):null;
+  if(fittedHenley){
+   fittedHenley.width=400;fittedHenley.height=500;
+   const shirt=fittedHenley.getContext('2d');
+   shirt.drawImage(henley,0,0,400,248,0,0,400,248);
+   for(const [from,to,top,bottom] of bands){
+    shirt.drawImage(henley,0,from,400,to-from,0,top,400,bottom-top);
+   }
   }
   const bodyClip=new Path2D('M0 0H400V264H300L292 297L280 351L257 355L227 313L173 283L130 264H0Z');
   ctx.save();ctx.clip(bodyClip);ctx.drawImage(skin,0,0);ctx.clearRect(0,0,400,262);ctx.restore();
@@ -101,7 +96,7 @@
    return [id,Object.fromEntries(order.map((key,k)=>[key,pixels.getImageData((k%5)*tileW,Math.floor(k/5)*tileH,tileW,tileH)]))];
   }));
   return ({expression,outfit,hair='A',pendant=false})=>{
-   const accessory=chainLayer&&pendant&&outfit==='henley';
+   const accessory=pendantArt&&pendant&&outfit==='henley';
    const key=hair+':'+outfit+':'+expression+(accessory?':pendant':'');
    if(!order.includes(expression)||!Object.hasOwn(garment,outfit)||!['A','B','C'].includes(hair))throw Error('Unknown portrait variant');
    if(!cache.has(key)){
@@ -110,8 +105,10 @@
     ctx.drawImage(hair==='A'?(head[expression]||head.neutral):alternateHead[hair],0,0);
     // Replace the registered face region as complete pixels; preserve that hairstyle's foreground.
     if(replacementFrame)ctx.putImageData(replacementFrame,195,100);
-    ctx.drawImage(garment[outfit],0,0);
-    if(outfitTest)ctx.putImageData(fixedTorsos[outfit],0,262);
+    if(!accessory){
+     ctx.drawImage(garment[outfit],0,0);
+     if(outfitTest)ctx.putImageData(fixedTorsos[outfit],0,262);
+    }
     if(cache.size>=24)cache.delete(cache.keys().next().value);
     if(fitCtx){
      fitCtx.clearRect(0,0,400,500);
@@ -122,8 +119,9 @@
     }
     if(accessory){
      const surface=fitCtx||ctx;
-     surface.drawImage(chainLayer,0,0);
-     surface.drawImage(pendantStone,0,0);
+     // Body → entire necklace → shirt. Alpha of the shirt decides what shows.
+     surface.drawImage(pendantArt,0,0);
+     surface.drawImage(fittedHenley||henley,0,0);
     }
     cache.set(key,(fitted||canvas).toDataURL('image/png'));
    }

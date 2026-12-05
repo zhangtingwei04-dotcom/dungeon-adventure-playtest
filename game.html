@@ -11655,7 +11655,7 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-aligned')==='
  function loadAligned(){
   if(!ready)ready=new Promise((resolve,reject)=>{
    const script=document.createElement('script');
-   script.src=new URL(hairTrial?'./assets/protagonist_aligned_hair_trial_v1.js'+(pendantTest?'?outfit=9':neckFit?'?outfit=3':outfitTrial?'?outfit=1':''):'./assets/protagonist_aligned_trial_v3.js',location.href).href;
+   script.src=new URL(hairTrial?'./assets/protagonist_aligned_hair_trial_v1.js'+(pendantTest?'?outfit=10':neckFit?'?outfit=3':outfitTrial?'?outfit=1':''):'./assets/protagonist_aligned_trial_v3.js',location.href).href;
    script.onload=()=>resolve();
    script.onerror=reject;document.head.appendChild(script);
   }).then(()=>(hairTrial?window.DungeonProtagonistAlignedHairTrialV1:window.DungeonProtagonistAlignedTrialV3).create({outfitTest:outfitTrial,neckFit,pendantTest})).catch(err=>{ready=null;throw err;});
