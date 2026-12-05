@@ -25,7 +25,7 @@
    outfitTest&&!bureauTest?makeImage('protagonist-layer-trial-uniform-v1.webp',400,500):null,
    pendantTest?makeImage('portrait-head-rebuild/pendant-henley-trial-v4.svg',400,500):null,
    bureauTest?makeImage('portrait-bureau/coat-v1.webp',400,500):null,
-   bureauTest?makeImage('portrait-bureau/badge-d-v1.svg',400,500):null,
+   bureauTest?makeImage('portrait-bureau/badge-d-v2.svg',400,500):null,
    ...Object.values(states).map(name=>makeImage('portrait-head-rebuild/'+name,400,262))
   ]);
   const canvas=document.createElement('canvas');canvas.width=400;canvas.height=500;
@@ -92,7 +92,19 @@
   if(pendantTest)bodyClip.addPath(new Path2D('M140 259H270L289 350H208L145 300Z'));
   ctx.save();ctx.clip(bodyClip);ctx.drawImage(skin,0,0);ctx.clearRect(0,0,400,262);ctx.restore();
   const body=ctx.getImageData(0,0,400,500),garment={linen,henley},head=Object.fromEntries(Object.keys(states).map((key,i)=>[key,heads[i]])),cache=new Map();
-  if(bureauCoat)garment.bureau=bureauCoat;
+  if(bureauCoat){
+   // Tailor the coat only. Anchor collar and hem to the existing portrait grid;
+   // give the sloping shoulders and upper chest more room without moving the head.
+   const tailored=document.createElement('canvas');tailored.width=400;tailored.height=500;
+   const fabric=tailored.getContext('2d');fabric.imageSmoothingQuality='high';
+   fabric.drawImage(bureauCoat,0,0,400,272,0,0,400,272);
+   const ease=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t);};
+   for(let y=272;y<500;y++){
+    const extra=.10*ease((y-272)/65)*ease((495-y)/110);
+    fabric.drawImage(bureauCoat,0,y,400,1,-155*extra,y,400*(1+extra),1);
+   }
+   garment.bureau=tailored;
+  }
   if(uniform){
    // Keep only the original uniform. Its older face/skin must never enter the composite.
    const cut=document.createElement('canvas');cut.width=400;cut.height=500;
@@ -169,7 +181,7 @@
     }
     if(outfit==='bureau'){
      const surface=fitCtx||ctx;
-     surface.drawImage(bureauCoat,0,0);
+     surface.drawImage(garment.bureau,0,0);
      surface.drawImage(bureauBadge,0,0);
     }
     if(layerFit){
