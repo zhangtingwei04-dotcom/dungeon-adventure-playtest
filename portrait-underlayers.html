@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>男主底衣試穿｜迷宮盡頭的燈火</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#151615;color:#e5ddce}
+*{box-sizing:border-box}
+body{margin:0;display:grid;min-height:100svh;place-items:center;padding:16px}
+main{display:flex;align-items:center;gap:24px;width:min(100%,690px);padding:16px;border:1px solid #806450;border-radius:13px;background:#222321}
+figure{margin:0;background:radial-gradient(ellipse at 50% 42%,#58504b,#363131 65%,#2c2827);border:1px solid #8c7056;border-radius:8px;overflow:hidden;width:min(43vw,270px);flex:none}
+canvas{display:block;width:100%;height:auto;aspect-ratio:4/5}
+h1{margin:0 0 6px;font-size:clamp(19px,4vw,27px)}
+p{color:#c6baaa;margin:0 0 14px;line-height:1.55;font-size:14px}
+.buttons{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:11px}
+button{font:inherit;font-size:14px;min-height:44px;padding:0 10px;border:1px solid #866d56;border-radius:6px;color:#e5ddce;background:#33312c;cursor:pointer}
+button[aria-pressed=true]{color:#211d17;background:#d0b193;border-color:#edca9e}
+button:focus-visible{outline:2px solid #f0d6a9;outline-offset:2px}
+small{display:block;color:#bfb1a0}
+@media(orientation:landscape){figure{width:min(46vw,calc((100svh - 68px)*.8),270px)}}
+@media(max-width:510px) and (orientation:portrait){main{flex-direction:column;gap:14px;text-align:center}figure{width:min(70vw,250px)}.buttons{justify-content:center}}
+</style>
+</head>
+<body><main>
+<figure><canvas id="portrait" width="400" height="500" role="img" aria-label="男主穿米白繫帶底衣"></canvas></figure>
+<section aria-labelledby="title">
+<h1 id="title">男主底衣試穿</h1>
+<p>同一張半身底圖，試切兩款底衣。</p>
+<div class="buttons" role="group" aria-label="切換底衣">
+<button id="linen" type="button" aria-pressed="true" disabled>米白繫帶</button>
+<button id="henley" type="button" aria-pressed="false" disabled>暖灰白亨利領</button>
+</div>
+<small id="status" aria-live="polite">正在載入素材…</small>
+</section>
+</main>
+<script>
+'use strict';
+const canvas=document.getElementById('portrait');
+const context=canvas.getContext('2d',{willReadFrequently:true});
+const names={linen:'米白繫帶',henley:'暖灰白亨利領'};
+const info=document.getElementById('status');
+const load=async(name)=>{
+ const image=new Image();
+ image.src='./assets/portrait-underlayers/'+name+'.webp';
+ await image.decode();
+ if(image.width!==400||image.height!==500)throw Error('Portrait asset dimensions');
+ return image;
+};
+Promise.all([load('skin'),load('linen'),load('henley')]).then(([skin,linen,henley])=>{
+ const garments={linen,henley};
+ // Keep skin at the open neck; the sleeves/torso outside the worn garment are never drawn.
+ const neckAndHead=new Path2D('M0 0H400V264H300L292 297L280 351L257 355L227 313L173 283L130 264H0Z');
+ context.save();
+ context.clip(neckAndHead);
+ context.drawImage(skin,0,0);
+ context.restore();
+ const common=context.getImageData(0,0,400,500);
+ const draw=(key)=>{
+  context.putImageData(common,0,0);
+  context.drawImage(garments[key],0,0);
+  for(const button of document.querySelectorAll('.buttons button'))button.setAttribute('aria-pressed',String(button.id===key));
+  canvas.setAttribute('aria-label','男主穿'+names[key]+'底衣');
+  info.textContent='目前穿著：'+names[key]+'。僅供試穿，不影響遊戲。';
+ };
+ for(const button of document.querySelectorAll('.buttons button')){
+  button.disabled=false;
+  button.addEventListener('click',()=>draw(button.id));
+ }
+ draw('linen');
+}).catch(()=>{info.textContent='素材暫時載入失敗，請重新整理。';});
+</script></body></html>
