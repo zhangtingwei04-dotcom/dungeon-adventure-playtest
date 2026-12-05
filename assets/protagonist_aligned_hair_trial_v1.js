@@ -23,7 +23,7 @@
    ...alternatives.map(k=>makeImage('portrait-head-rebuild/hair-test-'+k.toLowerCase()+'-head-v1.webp',400,262)),
    ...alternatives.map(k=>makeImage('portrait-head-rebuild/hair-test-'+k.toLowerCase()+'-expressions-v1.webp',5*tileW,4*tileH)),
    outfitTest?makeImage('protagonist-layer-trial-uniform-v1.webp',400,500):null,
-   pendantTest?makeImage('portrait-head-rebuild/pendant-henley-trial-v2.svg',400,500):null,
+   pendantTest?makeImage('portrait-head-rebuild/pendant-henley-trial-v3.svg',400,500):null,
    ...Object.values(states).map(name=>makeImage('portrait-head-rebuild/'+name,400,262))
   ]);
   const canvas=document.createElement('canvas');canvas.width=400;canvas.height=500;
