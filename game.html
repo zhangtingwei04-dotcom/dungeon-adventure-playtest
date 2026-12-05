@@ -3442,42 +3442,14 @@ html.stage-locked #app #sceneStage #sceneDialoguePortrait::after{
 }
 /* Keep all scene actions and the three information cells untouched. */
 
-/* Opt-in portrait trial. The unique portrait URL scopes this style to the male preview. */
-html.stage-locked #app #sceneStage #sceneDialogue:has(#sceneDialoguePortrait:not([hidden]) img[src$="/protagonist-dialogue-male-v1.webp"]){
- --protagonist-pic-w:clamp(104px,19%,142px);
- min-height:148px!important;max-height:148px!important;
- padding:17px 23px 29px calc(var(--protagonist-pic-w) + 22px)!important;
- border:1px solid #aa7e56!important;border-radius:9px!important;
- background:linear-gradient(115deg,#2c2a29,#222426)!important;
- box-shadow:0 5px 14px #17140fc0,inset 0 0 0 1px #f4d7aa12!important;
- overflow:hidden!important;
+/* The cutout uses only its alpha silhouette; keep the original dialogue glass. */
+html.stage-locked #app #sceneStage #sceneDialoguePortrait:has(img[src$="/protagonist-dialogue-male-alpha-v1.webp"]){
+ border:0;border-radius:0;background:none;box-shadow:none;overflow:visible;
 }
-html.stage-locked #app #sceneStage #sceneDialogue:has(#sceneDialoguePortrait:not([hidden]) img[src$="/protagonist-dialogue-male-v1.webp"]) #sceneDialoguePortrait{
- left:0;bottom:0;width:var(--protagonist-pic-w);height:100%;
- border:0;border-radius:0;background:#302b28;box-shadow:none;
+html.stage-locked #app #sceneStage #sceneDialoguePortrait:has(img[src$="/protagonist-dialogue-male-alpha-v1.webp"])::after{content:none;}
+html.stage-locked #app #sceneStage #sceneDialoguePortrait img[src$="/protagonist-dialogue-male-alpha-v1.webp"]{
+ object-fit:contain;object-position:center bottom;
 }
-html.stage-locked #app #sceneStage #sceneDialogue:has(#sceneDialoguePortrait:not([hidden]) img[src$="/protagonist-dialogue-male-v1.webp"]) #sceneDialoguePortrait::after{
- top:0;left:auto;right:0;bottom:0;width:32%;height:auto;
- background:linear-gradient(90deg,transparent,#2c2a29);
-}
-html.stage-locked #app #sceneStage #sceneDialogue.has-speaker-portrait:has(#sceneDialoguePortrait:not([hidden]) img[src$="/protagonist-dialogue-male-v1.webp"]) #sceneDialogueName{
- position:relative;top:auto;left:auto!important;align-self:flex-start;
- min-width:0;max-width:100%;margin:0 0 8px;padding:4px 13px 5px;
- border:1px solid #a67a53;border-radius:5px;background:#634933;
- color:#fae9cc;box-shadow:none;font-size:21px;
-}
-html.stage-locked #app #sceneStage #sceneDialogue:has(#sceneDialoguePortrait:not([hidden]) img[src$="/protagonist-dialogue-male-v1.webp"]) #sceneDialogueName::before,
-html.stage-locked #app #sceneStage #sceneDialogue:has(#sceneDialoguePortrait:not([hidden]) img[src$="/protagonist-dialogue-male-v1.webp"]) #sceneDialogueName::after{content:none;}
-html.stage-locked #app #sceneStage #sceneDialogue:has(#sceneDialoguePortrait:not([hidden]) img[src$="/protagonist-dialogue-male-v1.webp"]) #sceneDialogueText{font-size:25px!important;}
-html.stage-locked #app #sceneStage #sceneDialogue:has(#sceneDialoguePortrait:not([hidden]) img[src$="/protagonist-dialogue-male-v1.webp"]) #sceneDialogueNext{
- min-width:54px;min-height:48px;right:6px;bottom:1px;
- font-size:0!important;
-}
-html.stage-locked #app #sceneStage #sceneDialogue:has(#sceneDialoguePortrait:not([hidden]) img[src$="/protagonist-dialogue-male-v1.webp"]) #sceneDialogueNext::after{
- content:'';position:absolute;right:13px;bottom:12px;width:11px;height:7px;
- background:#e2b17f;clip-path:polygon(0 0,100% 0,50% 100%);
-}
-
 
 
 /* V0.8.25: wallet and unified backpack prototype. */
@@ -11524,7 +11496,7 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('protagonist-dialogue')
  preview.onclick=()=>{
   if(cityBusy||activeDialogueSurface())return;
   $('menuVeil').classList.add('hidden');
-  const image=new URL('./assets/protagonist-dialogue-male-v1.webp',location.href).href;
+  const image=new URL('./assets/protagonist-dialogue-male-alpha-v1.webp',location.href).href;
   openSceneDialogue(['推薦信在這。','差不多該出門了。'].map(text=>({kind:'speech',speaker:'主角',portrait:'protagonist',image,text})),'city-protagonist-preview');
   $('sceneDialogueNext').focus({preventScroll:true});
  };
