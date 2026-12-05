@@ -136,6 +136,9 @@
    const pixels=c.getContext('2d',{willReadFrequently:true});pixels.drawImage(atlas,0,0);
    return [id,Object.fromEntries(order.map((key,k)=>[key,pixels.getImageData((k%5)*tileW,Math.floor(k/5)*tileH,tileW,tileH)]))];
   }));
+  const necklaceStage=pendantArt?document.createElement('canvas'):null;
+  if(necklaceStage){necklaceStage.width=400;necklaceStage.height=500;}
+  const necklaceCtx=necklaceStage?.getContext('2d');
   const pendantOffsets={center:[0,0],up:[0,-5],down:[0,5],left:[-4,0],right:[4,0]};
   return ({expression,outfit,hair='A',pendant=false,pendantPosition='center'})=>{
    const safePosition=Object.hasOwn(pendantOffsets,pendantPosition)?pendantPosition:'center';
@@ -170,7 +173,15 @@
       surface.restore();
      }
      // Body → entire necklace → shirt. Alpha of the shirt decides what shows.
-     if(accessory)surface.drawImage(pendantArt,...pendantOffsets[safePosition]);
+     if(accessory){
+      necklaceCtx.clearRect(0,0,400,500);
+      necklaceCtx.drawImage(pendantArt,...pendantOffsets[safePosition]);
+      // An adjusted chain cannot protrude past the character silhouette.
+      necklaceCtx.globalCompositeOperation='destination-in';
+      necklaceCtx.drawImage(surface.canvas,0,0);
+      necklaceCtx.globalCompositeOperation='source-over';
+      surface.drawImage(necklaceStage,0,0);
+     }
      surface.drawImage(fittedHenley||cleanHenley,0,0);
     }
     cache.set(key,(fitted||canvas).toDataURL('image/png'));
