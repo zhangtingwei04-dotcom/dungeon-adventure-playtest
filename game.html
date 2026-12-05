@@ -11547,7 +11547,7 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-layers')==='1
  const loadLayers=()=>{
   if(!ready)ready=new Promise((resolve,reject)=>{
    const script=document.createElement('script');
-   script.src=new URL('./assets/protagonist_layer_trial_v6.js',location.href).href;
+   script.src=new URL('./assets/protagonist_layer_trial_v7.js',location.href).href;
    script.onload=()=>resolve(window.DungeonProtagonistLayerTrialV1.create());
    script.onerror=reject;document.head.appendChild(script);
   }).catch(err=>{ready=null;throw err;});
