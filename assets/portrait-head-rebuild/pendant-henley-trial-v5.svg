@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="500" viewBox="0 0 400 500">
+ <defs>
+  <linearGradient id="gold"><stop stop-color="#8c673f"/><stop offset=".48" stop-color="#c4a372"/><stop offset="1" stop-color="#8e6742"/></linearGradient>
+  <path id="chain" d="M156 257 C174 268 202 280 228 290 Q247 303 264 339 Q278 323 278 305 C275 287 265 279 261 275"/>
+ </defs>
+ <use href="#chain" fill="none" stroke="#664532" stroke-opacity=".36" stroke-width="1.85" transform="translate(.35 .8)" stroke-linecap="round"/>
+ <use href="#chain" fill="none" stroke="url(#gold)" stroke-width="1.26" stroke-linecap="round"/>
+ <use href="#chain" fill="none" stroke="#e1c199" stroke-width=".65" stroke-opacity=".63" stroke-dasharray=".8 2.15" stroke-linecap="round"/>
+</svg>

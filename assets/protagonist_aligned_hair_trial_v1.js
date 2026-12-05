@@ -23,7 +23,7 @@
    ...alternatives.map(k=>makeImage('portrait-head-rebuild/hair-test-'+k.toLowerCase()+'-head-v1.webp',400,262)),
    ...alternatives.map(k=>makeImage('portrait-head-rebuild/hair-test-'+k.toLowerCase()+'-expressions-v1.webp',5*tileW,4*tileH)),
    outfitTest?makeImage('protagonist-layer-trial-uniform-v1.webp',400,500):null,
-   pendantTest?makeImage('portrait-head-rebuild/pendant-henley-trial-v4.svg',400,500):null,
+   pendantTest?makeImage('portrait-head-rebuild/pendant-henley-trial-v5.svg',400,500):null,
    ...Object.values(states).map(name=>makeImage('portrait-head-rebuild/'+name,400,262))
   ]);
   const canvas=document.createElement('canvas');canvas.width=400;canvas.height=500;
@@ -35,6 +35,21 @@
   const fitted=neckFit?document.createElement('canvas'):null;
   if(fitted){fitted.width=400;fitted.height=500;}
   const fitCtx=fitted?.getContext('2d');
+  // Pendant is tucked under the shirt. Use the same fitted alpha of the actual
+  // garment to hide the chain where it continues into the neckline.
+  const chainLayer=pendantArt?document.createElement('canvas'):null;
+  if(chainLayer){
+   chainLayer.width=400;chainLayer.height=500;
+   const chain=chainLayer.getContext('2d');
+   chain.drawImage(pendantArt,0,0);
+   chain.globalCompositeOperation='destination-out';
+   if(neckFit){
+    chain.drawImage(henley,0,0,400,248,0,0,400,248);
+    for(const [from,to,top,bottom] of bands){
+     chain.drawImage(henley,0,from,400,to-from,0,top,400,bottom-top);
+    }
+   }else chain.drawImage(henley,0,0);
+  }
   const bodyClip=new Path2D('M0 0H400V264H300L292 297L280 351L257 355L227 313L173 283L130 264H0Z');
   ctx.save();ctx.clip(bodyClip);ctx.drawImage(skin,0,0);ctx.clearRect(0,0,400,262);ctx.restore();
   const body=ctx.getImageData(0,0,400,500),garment={linen,henley},head=Object.fromEntries(Object.keys(states).map((key,i)=>[key,heads[i]])),cache=new Map();
@@ -85,7 +100,7 @@
    return [id,Object.fromEntries(order.map((key,k)=>[key,pixels.getImageData((k%5)*tileW,Math.floor(k/5)*tileH,tileW,tileH)]))];
   }));
   return ({expression,outfit,hair='A',pendant=false})=>{
-   const accessory=pendantArt&&pendant&&outfit==='henley';
+   const accessory=chainLayer&&pendant&&outfit==='henley';
    const key=hair+':'+outfit+':'+expression+(accessory?':pendant':'');
    if(!order.includes(expression)||!Object.hasOwn(garment,outfit)||!['A','B','C'].includes(hair))throw Error('Unknown portrait variant');
    if(!cache.has(key)){
@@ -104,7 +119,7 @@
       fitCtx.drawImage(canvas,0,from,400,to-from,0,top,400,bottom-top);
      }
     }
-    if(accessory)(fitCtx||ctx).drawImage(pendantArt,0,0);
+    if(accessory)(fitCtx||ctx).drawImage(chainLayer,0,0);
     cache.set(key,(fitted||canvas).toDataURL('image/png'));
    }
    return cache.get(key);
