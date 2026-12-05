@@ -16,7 +16,7 @@
   image.src=new URL('./assets/'+relative,location.href).href;
  });
  async function create({outfitTest=false,neckFit=false,pendantTest=false,bureauTest=false}={}){
-  const [skin,linen,henley,atlas,headB,headC,atlasB,atlasC,uniform,pendantArt,bureauCoat,bureauBadge,...heads]=await Promise.all([
+  const [skin,linen,henley,atlas,headB,headC,atlasB,atlasC,uniform,pendantArt,bureauCoat,...heads]=await Promise.all([
    makeImage('portrait-underlayers/skin-r2.webp',400,500),
    ...Object.values(outfits).map(name=>makeImage('portrait-underlayers/'+name,400,500)),
    makeImage('portrait-head-rebuild/head-expressions-rest-v1.webp',columns*tileW,3*tileH),
@@ -25,7 +25,6 @@
    outfitTest&&!bureauTest?makeImage('protagonist-layer-trial-uniform-v1.webp',400,500):null,
    pendantTest?makeImage('portrait-head-rebuild/pendant-henley-trial-v4.svg',400,500):null,
    bureauTest?makeImage('portrait-bureau/coat-v1.webp',400,500):null,
-   bureauTest?makeImage('portrait-bureau/badge-d-v2.svg',400,500):null,
    ...Object.values(states).map(name=>makeImage('portrait-head-rebuild/'+name,400,262))
   ]);
   const canvas=document.createElement('canvas');canvas.width=400;canvas.height=500;
@@ -182,7 +181,6 @@
     if(outfit==='bureau'){
      const surface=fitCtx||ctx;
      surface.drawImage(garment.bureau,0,0);
-     surface.drawImage(bureauBadge,0,0);
     }
     if(layerFit){
      const surface=fitCtx||ctx;
