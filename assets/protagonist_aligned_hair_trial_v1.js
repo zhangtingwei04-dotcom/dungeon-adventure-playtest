@@ -40,9 +40,31 @@
   const cleanHenley=pendantTest?document.createElement('canvas'):null;
   if(cleanHenley){
    cleanHenley.width=400;cleanHenley.height=500;
-   const shirt=cleanHenley.getContext('2d');
-   shirt.clip(new Path2D('M0 0H143V267C164 280 189 296 222 306Q240 312 249 316Q255 321 258 332L265 347Q267 341 270 322Q284 315 277 306Q270 293 259 282L263 279V0H400V500H0Z'));
+   const shirt=cleanHenley.getContext('2d',{willReadFrequently:true});
+   // Follow the stitched edge through the turn into the placket. Using one
+   // continuous tangent around the V avoids a small skin-coloured step there.
+   shirt.save();
+   shirt.clip(new Path2D('M0 0H143V268C165 283 190 298 221 307C235 311.7 244.4 315 249.5 319.2C255 323.8 257.7 333.2 261.7 343.9Q264.1 350.2 266.2 345.2C268 340.7 269.2 331 270.3 323.5Q284 315 277 306Q270 293 259 282L264 279V0H400V500H0Z'));
    shirt.drawImage(henley,0,0);
+   shirt.restore();
+   // Remove the faint matte haze around the shoulder/sleeve silhouette and
+   // shave remaining pink pixels at the transparent neckline edge only.
+   const frame=shirt.getImageData(0,0,400,500), pixels=frame.data;
+   const source=new Uint8ClampedArray(pixels);
+   for(let y=257;y<500;y++)for(let x=0;x<400;x++){
+    const i=(y*400+x)*4,alpha=source[i+3];
+    if(!alpha)continue;
+    if(alpha<10){pixels[i+3]=0;continue;}
+    if(x<144||x>265||y>350)continue;
+    let edge=false;
+    for(let dy=-1;dy<=1&&!edge;dy++)for(let dx=-1;dx<=1;dx++){
+     if(source[((y+dy)*400+x+dx)*4+3]<20){edge=true;break;}
+    }
+    if(edge&&source[i]-source[i+1]>30&&source[i]-source[i+2]>43){
+     pixels[i+3]=Math.round(alpha*.27);
+    }
+   }
+   shirt.putImageData(frame,0,0);
   }
   // Prepare the actual garment layer, with exactly the same fit on and off.
   const fittedHenley=pendantArt&&neckFit?document.createElement('canvas'):null;
