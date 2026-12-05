@@ -11650,10 +11650,10 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-aligned')==='
  function loadAligned(){
   if(!ready)ready=new Promise((resolve,reject)=>{
    const script=document.createElement('script');
-   script.src=new URL('./assets/protagonist_aligned_trial_v2.js',location.href).href;
+   script.src=new URL('./assets/protagonist_aligned_trial_v3.js',location.href).href;
    script.onload=()=>resolve();
    script.onerror=reject;document.head.appendChild(script);
-  }).then(()=>window.DungeonProtagonistAlignedTrialV2.create()).catch(err=>{ready=null;throw err;});
+  }).then(()=>window.DungeonProtagonistAlignedTrialV3.create()).catch(err=>{ready=null;throw err;});
   return ready;
  }
  preview.onclick=async ()=>{
@@ -11664,8 +11664,14 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-aligned')==='
    if(cityBusy||activeDialogueSurface()||$('menuVeil').classList.contains('hidden'))return;
    const box=$('sceneDialogue');
    const state={expression:'neutral',outfit:'linen'};
-   const expressions={neutral:['平靜','推薦信在這。'],tired:['疲憊','先歇一下，再出門吧。'],sad:['難過','這封信，本來想讓他也看看。'],
-    surprise:['驚訝','咦，這封信怎麼會在這裡？'],laugh:['笑出聲','哈，這句倒真像他會說的。'],fear:['害怕','……剛才那個聲音，離得太近了。']};
+   const expressions={
+    neutral:['平靜','推薦信在這。'],smile:['微笑','還好，你有來。'],think:['思考','這個記號……剛才在門邊也見過。'],
+    surprise:['驚訝','咦，這封信怎麼會在這裡？'],tired:['疲憊','先歇一下，再出門吧。'],determined:['堅定','走吧，該把這件事查清楚了。'],
+    sad:['難過','這封信，本來想讓他也看看。'],laugh:['笑出聲','哈，這句倒真像他會說的。'],alert:['警戒','等等。先別開門。'],
+    puzzled:['疑惑','這封信……是留給我的？'],resigned:['無奈','好吧，只能再走一趟。'],drowsy:['睡意','再等一下……我還醒著。'],
+    shy:['害羞','不用特地謝我。'],angry:['生氣','你早就知道，對吧？'],relieved:['鬆一口氣','還好，總算趕上了。'],
+    hurt:['忍痛','沒事，我還能走。'],fear:['害怕','……剛才那個聲音，離得太近了。'],disgust:['嫌惡','這味道……別靠太近。']
+   };
    const clothes={linen:'米白繫帶',henley:'暖灰白亨利領'};
    function render(focus=1){
     const [name,text]=expressions[state.expression];
