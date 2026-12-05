@@ -11542,7 +11542,7 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-layers')==='1
  const loadLayers=()=>{
   if(!ready)ready=new Promise((resolve,reject)=>{
    const script=document.createElement('script');
-   script.src=new URL('./assets/protagonist_layer_trial_v1.js',location.href).href;
+   script.src=new URL('./assets/protagonist_layer_trial_v2.js',location.href).href;
    script.onload=()=>resolve(window.DungeonProtagonistLayerTrialV1.create());
    script.onerror=reject;document.head.appendChild(script);
   }).catch(err=>{ready=null;throw err;});
@@ -11560,7 +11560,11 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-layers')==='1
    const samples={
     neutral:['平靜','推薦信在這。'],
     sad:['難過','這封信，本來想讓他也看看。'],
-    laugh:['笑出聲','哈……這句倒真像他會說的。']
+    laugh:['笑出聲','哈……這句倒真像他會說的。'],
+    smile:['微笑','還好，你有來。'],
+    think:['思考','這個記號……剛才在門邊也見過。'],
+    surprise:['驚訝','咦，這封信怎麼會在這裡？'],
+    alert:['警戒','等等。先別開門。']
    };
    const expressionOrder=Object.keys(samples);
    const box=$('sceneDialogue');
@@ -11569,7 +11573,7 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-layers')==='1
     const [name,text]=samples[state.expression];
     openSceneDialogue([{kind:'speech',speaker:'主角',portrait:'protagonist',text,image:compose(state)}],
      'city-protagonist-layer-preview',[
-      {label:'髮型：'+state.hair,fn:()=>{state.hair=state.hair==='A'?'B':'A';render(0);}},
+      {label:'髮型：'+state.hair,fn:()=>{state.hair=({B:'A',A:'C',C:'B'})[state.hair];render(0);}},
       {label:'服裝：'+(state.outfit==='home'?'居家服':'制服'),fn:()=>{state.outfit=state.outfit==='home'?'uniform':'home';render(1);}},
       {label:'表情：'+name,fn:()=>{state.expression=expressionOrder[(expressionOrder.indexOf(state.expression)+1)%expressionOrder.length];render(2);}},
       {label:'結束測試',fn:()=>{delete box.dataset.portraitTrial;$('hudSettingsBtn').focus({preventScroll:true});}}
