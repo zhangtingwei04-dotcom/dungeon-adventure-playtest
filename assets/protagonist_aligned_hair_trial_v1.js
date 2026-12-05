@@ -15,7 +15,7 @@
   image.onerror=reject;
   image.src=new URL('./assets/'+relative,location.href).href;
  });
- async function create({outfitTest=false}={}){
+ async function create({outfitTest=false,neckFit=false}={}){
   const [skin,linen,henley,atlas,headB,headC,atlasB,atlasC,uniform,...heads]=await Promise.all([
    makeImage('portrait-underlayers/skin-r2.webp',400,500),
    ...Object.values(outfits).map(name=>makeImage('portrait-underlayers/'+name,400,500)),
@@ -27,6 +27,13 @@
   ]);
   const canvas=document.createElement('canvas');canvas.width=400;canvas.height=500;
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  // Remap only the composite below the jaw. All outfit layers use the same
+  // fit, without moving the face or changing the portrait canvas bounds.
+  const bands=[[248,264,248,263],[264,282,263,276],[282,308,276,293],
+               [308,344,293,333],[344,395,333,390],[395,450,390,449],[450,500,449,500]];
+  const fitted=neckFit?document.createElement('canvas'):null;
+  if(fitted){fitted.width=400;fitted.height=500;}
+  const fitCtx=fitted?.getContext('2d');
   const bodyClip=new Path2D('M0 0H400V264H300L292 297L280 351L257 355L227 313L173 283L130 264H0Z');
   ctx.save();ctx.clip(bodyClip);ctx.drawImage(skin,0,0);ctx.clearRect(0,0,400,262);ctx.restore();
   const body=ctx.getImageData(0,0,400,500),garment={linen,henley},head=Object.fromEntries(Object.keys(states).map((key,i)=>[key,heads[i]])),cache=new Map();
@@ -83,7 +90,14 @@
     ctx.drawImage(garment[outfit],0,0);
     if(outfitTest)ctx.putImageData(fixedTorsos[outfit],0,262);
     if(cache.size>=24)cache.delete(cache.keys().next().value);
-    cache.set(key,canvas.toDataURL('image/png'));
+    if(fitCtx){
+     fitCtx.clearRect(0,0,400,500);
+     fitCtx.drawImage(canvas,0,0,400,248,0,0,400,248);
+     for(const [from,to,top,bottom] of bands){
+      fitCtx.drawImage(canvas,0,from,400,to-from,0,top,400,bottom-top);
+     }
+    }
+    cache.set(key,(fitted||canvas).toDataURL('image/png'));
    }
    return cache.get(key);
   };
