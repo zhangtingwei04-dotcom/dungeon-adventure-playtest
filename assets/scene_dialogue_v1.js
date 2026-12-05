@@ -7,27 +7,38 @@ window.DungeonSceneDialogueV1 = {
    speaker==='心聲'?'thought':!speaker||speaker==='旁白'?'narration':'speech';
   return {kind,speaker:kind==='narration'?'':kind==='thought'?'心聲':speaker,text:line.text,
    portrait:kind==='speech'&&line.portrait==='protagonist'?'protagonist':null,
+   expression:typeof line.expression==='string'?line.expression:null,
    image:kind==='speech'?line.image||null:null};
  },
- create({ $, syncDialogueInputLock, endLabels, onComplete }) {
+ create({ $, syncDialogueInputLock, endLabels, onComplete, resolveProtagonistPortrait }) {
   const sceneDialogueState={lines:[],index:0,open:false,purpose:null,choices:[]};
+  let portraitRevision=0;
   function renderSceneDialogue(){
-   const box=$('sceneDialogue');
+   const box=$('sceneDialogue'), revision=++portraitRevision;
    if(!sceneDialogueState.open||!sceneDialogueState.lines.length){
-    box.classList.add('hidden');$('app').classList.remove('scene-dialogue-active');syncDialogueInputLock();return;
+    delete box.dataset.protagonistPortrait;box.classList.add('hidden');$('app').classList.remove('scene-dialogue-active');syncDialogueInputLock();return;
    }
    const line=sceneDialogueState.lines[sceneDialogueState.index];
    box.dataset.dialogueKind=line.kind;
-   const portraitCode=line.kind==='speech'?(line.portrait||(line.speaker==='你'?'protagonist':null)):null;
-   const portraitUrl=line.image||(portraitCode==='protagonist'?window.DUNGEON_PROTAGONIST_PORTRAIT:null);
-   const hasPortrait=Boolean(portraitUrl);
-   const portrait=$('sceneDialoguePortrait');
-   portrait.hidden=!hasPortrait;
-   box.classList.toggle('has-speaker-portrait',hasPortrait);
-   if(hasPortrait){
-    const pic=$('sceneDialoguePortraitImage');
-    if(pic.src!==portraitUrl)pic.src=portraitUrl;
+   const isPlayer=line.kind==='speech'&&(line.portrait==='protagonist'||line.speaker==='你'||line.speaker==='主角');
+   const portrait=$('sceneDialoguePortrait'),pic=$('sceneDialoguePortraitImage');
+   function showPortrait(url,aligned=false){
+    if(revision!==portraitRevision||!sceneDialogueState.open)return;
+    portrait.hidden=!url;box.classList.toggle('has-speaker-portrait',Boolean(url));
+    if(aligned)box.dataset.protagonistPortrait='aligned';
+    else delete box.dataset.protagonistPortrait;
+    if(url&&pic.getAttribute('src')!==url)pic.src=url;
    }
+   if(line.image)showPortrait(line.image);
+   else if(isPlayer&&resolveProtagonistPortrait){
+    const resolved=resolveProtagonistPortrait(line);
+    if(resolved&&typeof resolved.then==='function'){
+     showPortrait(null);
+     // Reserve the same text layout while the first layered portrait loads.
+     box.classList.add('has-speaker-portrait');
+     resolved.then(url=>showPortrait(url,Boolean(url))).catch(()=>showPortrait(null));
+    }else showPortrait(resolved,Boolean(resolved));
+   }else showPortrait(isPlayer?window.DUNGEON_PROTAGONIST_PORTRAIT:null);
    const name=$('sceneDialogueName');name.textContent=line.speaker;name.hidden=!line.speaker;
    box.setAttribute('aria-label',line.kind==='thought'?'主角心聲':line.kind==='narration'?'場景敘述':'場景對話');
    $('sceneDialogueText').textContent=line.text;$('sceneDialogueText').scrollTop=0;

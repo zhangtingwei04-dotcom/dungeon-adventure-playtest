@@ -3452,6 +3452,15 @@ html.stage-locked #app #sceneStage #sceneDialoguePortrait img[src*="/protagonist
 }
 
 
+/* The city protagonist cutout shares the original transparent dialogue. */
+html.stage-locked #app #sceneStage #sceneDialogue[data-protagonist-portrait="aligned"] #sceneDialoguePortrait{
+ bottom:0;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible;
+}
+html.stage-locked #app #sceneStage #sceneDialogue[data-protagonist-portrait="aligned"] #sceneDialoguePortrait::after{content:none;}
+html.stage-locked #app #sceneStage #sceneDialogue[data-protagonist-portrait="aligned"] #sceneDialoguePortrait img{
+ object-fit:contain;object-position:center bottom;
+}
+
 /* Only the opt-in portrait layer trial uses this treatment. */
 html.stage-locked #app #sceneStage #sceneDialogue[data-portrait-trial] #sceneDialoguePortrait{
  bottom:0; /* Flush with the inner edge of the dialogue's gold border. */
@@ -5511,7 +5520,7 @@ html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDra
 <script src="./assets/creature_capture_v1.js?v=1"></script>
 <script src="./assets/scene_action_time_v1.js?v=1"></script>
 <script src="./assets/scene_hourly_v1.js?v=1"></script>
-<script src="./assets/scene_dialogue_v1.js?v=3-blank-tap"></script>
+<script src="./assets/scene_dialogue_v1.js?v=4-live-portrait"></script>
 <script src="./assets/opening_progression_v1.js?v=3-real-clock"></script>
 <script src="./assets/discovery_cue_v1.js?v=1"></script>
 <script>window.DungeonRuntimeFaultsV1=window.DungeonFaultIsolationV1.create();</script>
@@ -8799,7 +8808,10 @@ function cityAction(id,key,entryConfirmed=false){
  // Room selection functions already render and save; do not rebuild the old panel first.
  if(s.scene!==before){render();return;}
  if(before==='rental-washroom'&&Object.hasOwn(window.DungeonLifeActionsV1.hygiene,key)){render();cityActionDialogue(result.message+' 目前清潔度：'+window.DungeonLifeActionsV1.snapshot(s).cleanliness+'/100。');return;}
- if(key==='read'){cityObject('report-notice');if(before==='rental-room')cityActionDialogue(cityCore.noticeText);return;}
+ if(key==='read'){cityObject('report-notice');if(before==='rental-room')openSceneDialogue([
+  playerSpeech('先確認一下報到時間。','think'),
+  {kind:'narration',text:cityCore.noticeText}
+ ],'report-notice');return;}
  if(key==='look'){cityWindowMenu();cityActionDialogue('你站在窗前，望著外面的街巷。');return;}
  if(before==='rental-washroom'&&id==='washroom-mirror'&&key==='mirror'){cityObject(id,result.message);cityActionDialogue('你對著鏡子整理衣著和儀容。');return;}
  if(before==='rental-room'&&['rest','mirror'].includes(key)){cityObject(id);cityActionDialogue(key==='rest'?'你在床邊坐了一會兒，讓自己稍微放鬆。':'你對著鏡子整理衣著和儀容。');return;}
@@ -8812,6 +8824,11 @@ function cityAction(id,key,entryConfirmed=false){
   cityObject(id,result.message);return;
  }
  render();
+ if(before==='rental-street'&&id==='report-office'&&key==='report'){
+  cityObject(id);
+  openSceneDialogue([playerSpeech('您好，我是來報到的。','determined'),{kind:'narration',text:result.message}],'city-report');
+  return;
+ }
  if(cityCore.interactionEnds(id,key))return;
  const stateExplainsResult=['open','close','door-open','door-close','switch-on','switch-off','desk-lamp-on','desk-lamp-off','notice-store','notice-take','report','wait-open'].includes(key);
  cityObject(id,stateExplainsResult?'':result.message);
@@ -9069,7 +9086,7 @@ function cityNpcConversation(id){
   const learned=introduce&&core.introduce(actor,id,minute);
   window.DungeonGameTimeV1.advance(actor,1,{reason:'npc-conversation'});
   save();render();
-  if(learned)openSceneDialogue([{kind:'speech',speaker:core.publicProfile(actor,id).displayName,text:'我叫艾諾。你也是住在這裡的嗎？以後見面再聊吧。'}],'city-npc',[{label:'繼續',fn:()=>{},tapToContinue:true}]);
+  if(learned)openSceneDialogue([playerSpeech('你好，初次見面。','smile'),{kind:'speech',speaker:core.publicProfile(actor,id).displayName,text:'我叫艾諾。你也是住在這裡的嗎？以後見面再聊吧。'}],'city-npc',[{label:'繼續',fn:()=>{},tapToContinue:true}]);
  };
  const known=start.profile.knownFields.includes('name');
  openSceneDialogue([{kind:'speech',speaker:known?start.profile.displayName:'陌生住戶',text:known?'啊，是你。你好。':'你好……請問有什麼事嗎？'}],'city-npc',known?[{label:'打個招呼',fn:()=>finish()},{label:'先告辭',fn:()=>finish()}]:[{label:'自我介紹',fn:()=>finish(true)},{label:'先告辭',fn:()=>finish()}]);
@@ -9870,9 +9887,34 @@ function refreshSceneFraming(){
  $('view').style.objectFit=illustrated?'fill':'cover';
  $('view').style.transform='none';$('hotspots').style.transform='none';
 }
+// The authored male bust uses existing equipment; it does not write appearance or equip anything.
+let citySpeechComposer=null,citySpeechComposerLoad=null;
+const cityPortraitExpressions=new Set(['neutral','smile','think','surprise','tired','determined','sad','laugh','alert','puzzled','resigned','drowsy','shy','angry','relieved','hurt','fear','disgust']);
+function loadCitySpeechComposer(){
+ if(!citySpeechComposerLoad)citySpeechComposerLoad=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src='./assets/protagonist_aligned_hair_trial_v1.js?outfit=bureau5';
+  script.onload=resolve;script.onerror=()=>{script.remove();reject(Error('Portrait assets unavailable'));};
+  document.head.append(script);
+ }).then(()=>window.DungeonProtagonistAlignedHairTrialV1.create({outfitTest:true,neckFit:true,bureauTest:true}))
+   .then(compose=>citySpeechComposer=compose).catch(error=>{citySpeechComposerLoad=null;throw error;});
+ return citySpeechComposerLoad;
+}
+function resolveCitySpeechPortrait(line){
+ const appearance=s.appearanceV1,part=appearance?.parts?.hairStyle??'original';
+ if(appearance?.gender==='female'||!['original','short','long'].includes(part))return null;
+ const chest=s.equipmentV1?.chest??null;
+ if(s.equipmentV1?.outer||!['academy_uniform','starter_tunic',null].includes(chest))return null;
+ const outfit=chest==='academy_uniform'?'bureau':chest==='starter_tunic'?'linen':'henley';
+ const hair=part==='short'?'C':part==='long'?'B':'A';
+ const expression=cityPortraitExpressions.has(line.expression)?line.expression:'neutral';
+ const variant={outfit,hair,expression};
+ return citySpeechComposer?citySpeechComposer(variant):loadCitySpeechComposer().then(compose=>compose(variant));
+}
+const playerSpeech=(text,expression='neutral')=>({kind:'speech',speaker:'主角',portrait:'protagonist',text,expression});
 const {sceneDialogueState, openSceneDialogue, closeSceneDialogue, nextSceneDialogue, advanceBlank} =
  window.DungeonSceneDialogueV1.create({
   $, syncDialogueInputLock,
+  resolveProtagonistPortrait:CITY_NATIVE?resolveCitySpeechPortrait:null,
   endLabels:{
    'opening-departure':[routeDestinationLabel('trail'),routeDestinationLabel('trail')],
    'route-preview':['查看道路','查看新道路']
