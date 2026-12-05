@@ -11556,19 +11556,20 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('protagonist-dialogue')
 if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-layers')==='1'){
  const portraitParams=new URLSearchParams(location.search);
  const conceptPortrait=portraitParams.get('portrait-concept')==='1';
- const newExpressions=conceptPortrait||portraitParams.get('portrait-system')==='1';
+ const fullHalfPortrait=portraitParams.get('portrait-full-half')==='1';
+ const newExpressions=fullHalfPortrait||conceptPortrait||portraitParams.get('portrait-system')==='1';
  const rebuiltPortraits=portraitParams.get('portrait-rebuild')==='1';
  const preview=document.createElement('button');
  preview.type='button';preview.id='protagonistLayerPreview';preview.className='choice';
- preview.textContent=conceptPortrait?'試看男主 15 種底衣表情':newExpressions?'試看男主 14 種表情':'試看男主換裝與表情';
+ preview.textContent=fullHalfPortrait?'試看男主半身換裝與 15 種表情':conceptPortrait?'試看男主 15 種底衣表情':newExpressions?'試看男主 14 種表情':'試看男主換裝與表情';
  $('menuVeil').querySelector('.choices').prepend(preview);
  let ready;
  const loadLayers=()=>{
   if(!ready)ready=new Promise((resolve,reject)=>{
    const script=document.createElement('script');
-   const src=conceptPortrait?'./assets/protagonist_concept_shirt_trial_v1.js':newExpressions?'./assets/protagonist_expression_trial_v12.js':rebuiltPortraits?'./assets/protagonist_layer_trial_v11.js':'./assets/protagonist_layer_trial_v8.js';
+   const src=fullHalfPortrait?'./assets/protagonist_full_half_trial_v1.js':conceptPortrait?'./assets/protagonist_concept_shirt_trial_v1.js':newExpressions?'./assets/protagonist_expression_trial_v12.js':rebuiltPortraits?'./assets/protagonist_layer_trial_v11.js':'./assets/protagonist_layer_trial_v8.js';
    script.src=new URL(src,location.href).href;
-   script.onload=()=>resolve((conceptPortrait?window.DungeonProtagonistConceptShirtTrialV1:newExpressions?window.DungeonProtagonistExpressionTrialV12:window.DungeonProtagonistLayerTrialV1).create());
+   script.onload=()=>resolve((fullHalfPortrait?window.DungeonProtagonistFullHalfTrialV1:conceptPortrait?window.DungeonProtagonistConceptShirtTrialV1:newExpressions?window.DungeonProtagonistExpressionTrialV12:window.DungeonProtagonistLayerTrialV1).create());
    script.onerror=reject;document.head.appendChild(script);
   }).catch(err=>{ready=null;throw err;});
   return ready;
@@ -11581,7 +11582,7 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-layers')==='1
    const compose=await loadLayers();
    if(cityBusy||activeDialogueSurface()||$('menuVeil').classList.contains('hidden'))return;
    $('menuVeil').classList.add('hidden');
-   const state={hair:'B',outfit:'home',expression:'neutral'};
+   const state={hair:fullHalfPortrait?'A':'B',outfit:'home',expression:'neutral'};
    const samples={
     neutral:['平靜','推薦信在這。'],
     sad:['難過','這封信，本來想讓他也看看。'],
@@ -11600,17 +11601,17 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-layers')==='1
     angry:['生氣','你早就知道，對吧？'],
     relieved:['鬆一口氣','還好，總算趕上了。']
    });
-   if(conceptPortrait)samples.determined=['堅定','走吧，該把這件事查清楚了。'];
-   const expressionOrder=conceptPortrait?window.DungeonProtagonistConceptShirtTrialV1.keys:Object.keys(samples);
+   if(fullHalfPortrait||conceptPortrait)samples.determined=['堅定','走吧，該把這件事查清楚了。'];
+   const expressionOrder=fullHalfPortrait?window.DungeonProtagonistFullHalfTrialV1.keys:conceptPortrait?window.DungeonProtagonistConceptShirtTrialV1.keys:Object.keys(samples);
    const box=$('sceneDialogue');
    const render=(focus=0)=>{
     box.dataset.portraitTrial=newExpressions?'expressions':'1';
-    if(conceptPortrait)box.dataset.conceptPortrait='1';
+    if(conceptPortrait&&!fullHalfPortrait)box.dataset.conceptPortrait='1';
     const [name,text]=samples[state.expression];
     openSceneDialogue([{kind:'speech',speaker:'主角',portrait:'protagonist',text,image:compose(state)}],
      'city-protagonist-layer-preview',[
       {label:'髮型：'+state.hair,fn:()=>{state.hair=({B:'A',A:'C',C:'B'})[state.hair];render(0);}},
-      {label:'服裝：'+(state.outfit==='home'?'居家服':'制服'),fn:()=>{state.outfit=state.outfit==='home'?'uniform':'home';render(1);}},
+      {label:'服裝：'+(state.outfit==='home'?(fullHalfPortrait?'米白底衣':'居家服'):'制服'),fn:()=>{state.outfit=state.outfit==='home'?'uniform':'home';render(1);}},
       {label:'表情：'+name,fn:()=>{state.expression=expressionOrder[(expressionOrder.indexOf(state.expression)+1)%expressionOrder.length];render(2);}},
       {label:'結束測試',fn:()=>{delete box.dataset.portraitTrial;delete box.dataset.conceptPortrait;$('hudSettingsBtn').focus({preventScroll:true});}}
      ]);
@@ -11627,7 +11628,7 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-layers')==='1
      select.value=state.expression;
      select.onchange=()=>{state.expression=select.value;render(2);};
      choices.children[2].replaceWith(select);
-     if(conceptPortrait)for(const [i,text] of [[0,'髮型：側分'],[1,'服裝：米白底衣']]){
+     if(conceptPortrait&&!fullHalfPortrait)for(const [i,text] of [[0,'髮型：側分'],[1,'服裝：米白底衣']]){
       const label=document.createElement('span');label.className='portrait-fixed-label';label.textContent=text;
       choices.children[i].replaceWith(label);
      }
@@ -12050,8 +12051,9 @@ function frame(ms){
  try{
   const params=new URLSearchParams(location.search);
   const concept=params.get('portrait-concept')==='1';
-  const resumePortrait=params.get('portrait-layers')==='1'&&(concept||params.get('portrait-system')==='1');
-  history.replaceState(null,'',location.pathname+'?campaign=city'+(AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:'')+(resumePortrait?'&portrait-layers=1&'+(concept?'portrait-concept=1':'portrait-system=1'):''));
+  const fullHalf=params.get('portrait-full-half')==='1';
+  const resumePortrait=params.get('portrait-layers')==='1'&&(fullHalf||concept||params.get('portrait-system')==='1');
+  history.replaceState(null,'',location.pathname+'?campaign=city'+(AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:'')+(resumePortrait?'&portrait-layers=1&'+(fullHalf?'portrait-full-half=1':concept?'portrait-concept=1':'portrait-system=1'):''));
  }catch{}
 }
 requestAnimationFrame(frame);render();
