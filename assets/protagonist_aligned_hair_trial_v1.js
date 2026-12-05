@@ -35,18 +35,37 @@
   const fitted=neckFit?document.createElement('canvas'):null;
   if(fitted){fitted.width=400;fitted.height=500;}
   const fitCtx=fitted?.getContext('2d');
-  // Prepare the actual garment layer, same fit as the body. No manually
-  // clipped necklace or separate front sections: the shirt covers it.
+  // Cut the original Henley texture at the stitched inner collar edge.
+  // The source raster included skin on both sides of the V opening.
+  const cleanHenley=pendantTest?document.createElement('canvas'):null;
+  if(cleanHenley){
+   cleanHenley.width=400;cleanHenley.height=500;
+   const shirt=cleanHenley.getContext('2d');
+   shirt.clip(new Path2D('M0 0H143V267C164 280 189 296 222 306Q240 312 249 316Q255 321 258 332L265 347Q267 341 270 322Q284 315 277 306Q270 293 259 282L263 279V0H400V500H0Z'));
+   shirt.drawImage(henley,0,0);
+  }
+  // Prepare the actual garment layer, with exactly the same fit on and off.
   const fittedHenley=pendantArt&&neckFit?document.createElement('canvas'):null;
+  const collarBacking=fittedHenley?document.createElement('canvas'):null;
+  if(collarBacking){
+   collarBacking.width=400;collarBacking.height=500;
+   const backing=collarBacking.getContext('2d');
+   backing.clip(new Path2D('M254 272H259Q269 278 276 288L281 300L273 314L257 310Z'));
+   // Continue the original skin shading behind the removed far collar fringe.
+   for(const [from,to,top,bottom] of bands){
+    backing.drawImage(skin,0,from,400,to-from,10,top,400,bottom-top);
+   }
+  }
   if(fittedHenley){
    fittedHenley.width=400;fittedHenley.height=500;
    const shirt=fittedHenley.getContext('2d');
-   shirt.drawImage(henley,0,0,400,248,0,0,400,248);
+   shirt.drawImage(cleanHenley,0,0,400,248,0,0,400,248);
    for(const [from,to,top,bottom] of bands){
-    shirt.drawImage(henley,0,from,400,to-from,0,top,400,bottom-top);
+    shirt.drawImage(cleanHenley,0,from,400,to-from,0,top,400,bottom-top);
    }
   }
   const bodyClip=new Path2D('M0 0H400V264H300L292 297L280 351L257 355L227 313L173 283L130 264H0Z');
+  if(pendantTest)bodyClip.addPath(new Path2D('M140 259H270L289 350H208L145 300Z'));
   ctx.save();ctx.clip(bodyClip);ctx.drawImage(skin,0,0);ctx.clearRect(0,0,400,262);ctx.restore();
   const body=ctx.getImageData(0,0,400,500),garment={linen,henley},head=Object.fromEntries(Object.keys(states).map((key,i)=>[key,heads[i]])),cache=new Map();
   if(uniform){
@@ -96,7 +115,8 @@
    return [id,Object.fromEntries(order.map((key,k)=>[key,pixels.getImageData((k%5)*tileW,Math.floor(k/5)*tileH,tileW,tileH)]))];
   }));
   return ({expression,outfit,hair='A',pendant=false})=>{
-   const accessory=pendantArt&&pendant&&outfit==='henley';
+   const layerFit=cleanHenley&&outfit==='henley';
+   const accessory=layerFit&&pendant;
    const key=hair+':'+outfit+':'+expression+(accessory?':pendant':'');
    if(!order.includes(expression)||!Object.hasOwn(garment,outfit)||!['A','B','C'].includes(hair))throw Error('Unknown portrait variant');
    if(!cache.has(key)){
@@ -105,7 +125,7 @@
     ctx.drawImage(hair==='A'?(head[expression]||head.neutral):alternateHead[hair],0,0);
     // Replace the registered face region as complete pixels; preserve that hairstyle's foreground.
     if(replacementFrame)ctx.putImageData(replacementFrame,195,100);
-    if(!accessory){
+    if(!layerFit){
      ctx.drawImage(garment[outfit],0,0);
      if(outfitTest)ctx.putImageData(fixedTorsos[outfit],0,262);
     }
@@ -117,11 +137,17 @@
       fitCtx.drawImage(canvas,0,from,400,to-from,0,top,400,bottom-top);
      }
     }
-    if(accessory){
+    if(layerFit){
      const surface=fitCtx||ctx;
+     if(collarBacking){
+      surface.save();
+      surface.globalCompositeOperation='destination-over';
+      surface.drawImage(collarBacking,0,0);
+      surface.restore();
+     }
      // Body → entire necklace → shirt. Alpha of the shirt decides what shows.
-     surface.drawImage(pendantArt,0,0);
-     surface.drawImage(fittedHenley||henley,0,0);
+     if(accessory)surface.drawImage(pendantArt,0,0);
+     surface.drawImage(fittedHenley||cleanHenley,0,0);
     }
     cache.set(key,(fitted||canvas).toDataURL('image/png'));
    }
