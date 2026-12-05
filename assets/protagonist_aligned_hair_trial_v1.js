@@ -16,7 +16,7 @@
   image.src=new URL('./assets/'+relative,location.href).href;
  });
  async function create({outfitTest=false,neckFit=false,pendantTest=false}={}){
-  const [skin,linen,henley,atlas,headB,headC,atlasB,atlasC,uniform,pendantArt,...heads]=await Promise.all([
+  const [skin,linen,henley,atlas,headB,headC,atlasB,atlasC,uniform,pendantArt,pendantStone,...heads]=await Promise.all([
    makeImage('portrait-underlayers/skin-r2.webp',400,500),
    ...Object.values(outfits).map(name=>makeImage('portrait-underlayers/'+name,400,500)),
    makeImage('portrait-head-rebuild/head-expressions-rest-v1.webp',columns*tileW,3*tileH),
@@ -24,6 +24,7 @@
    ...alternatives.map(k=>makeImage('portrait-head-rebuild/hair-test-'+k.toLowerCase()+'-expressions-v1.webp',5*tileW,4*tileH)),
    outfitTest?makeImage('protagonist-layer-trial-uniform-v1.webp',400,500):null,
    pendantTest?makeImage('portrait-head-rebuild/pendant-henley-trial-v5.svg',400,500):null,
+   pendantTest?makeImage('portrait-head-rebuild/pendant-henley-trial-v6.svg',400,500):null,
    ...Object.values(states).map(name=>makeImage('portrait-head-rebuild/'+name,400,262))
   ]);
   const canvas=document.createElement('canvas');canvas.width=400;canvas.height=500;
@@ -35,8 +36,8 @@
   const fitted=neckFit?document.createElement('canvas'):null;
   if(fitted){fitted.width=400;fitted.height=500;}
   const fitCtx=fitted?.getContext('2d');
-  // Pendant is tucked under the shirt. Use the same fitted alpha of the actual
-  // garment to hide the chain where it continues into the neckline.
+  // Mask only the chain with the fitted garment. The amber drop is drawn
+  // separately on top so it stays visible.
   const chainLayer=pendantArt?document.createElement('canvas'):null;
   if(chainLayer){
    chainLayer.width=400;chainLayer.height=500;
@@ -119,7 +120,11 @@
       fitCtx.drawImage(canvas,0,from,400,to-from,0,top,400,bottom-top);
      }
     }
-    if(accessory)(fitCtx||ctx).drawImage(chainLayer,0,0);
+    if(accessory){
+     const surface=fitCtx||ctx;
+     surface.drawImage(chainLayer,0,0);
+     surface.drawImage(pendantStone,0,0);
+    }
     cache.set(key,(fitted||canvas).toDataURL('image/png'));
    }
    return cache.get(key);
