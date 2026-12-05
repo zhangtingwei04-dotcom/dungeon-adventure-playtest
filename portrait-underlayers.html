@@ -17,10 +17,12 @@ p{color:#c6baaa;margin:0 0 14px;line-height:1.55;font-size:14px}
 .buttons{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:11px}
 button{font:inherit;font-size:14px;min-height:44px;padding:0 10px;border:1px solid #866d56;border-radius:6px;color:#e5ddce;background:#33312c;cursor:pointer}
 button[aria-pressed=true]{color:#211d17;background:#d0b193;border-color:#edca9e}
-button:focus-visible{outline:2px solid #f0d6a9;outline-offset:2px}
+button:focus-visible,select:focus-visible{outline:2px solid #f0d6a9;outline-offset:2px}
+.expression{display:grid;gap:4px;margin-bottom:11px;max-width:295px;color:#c6baaa;font-size:13px}
+select{width:100%;min-height:44px;border:1px solid #866d56;border-radius:6px;background:#33312c;color:#e5ddce;font:inherit;font-size:16px;padding:0 8px}
 small{display:block;color:#bfb1a0;min-height:2.8em;line-height:1.4}
 @media(orientation:landscape){figure{width:min(46vw,calc((100svh - 68px)*.8),270px)}}
-@media(max-width:510px) and (orientation:portrait){main{flex-direction:column;gap:14px;text-align:center}figure{width:min(70vw,250px)}.buttons{justify-content:center}}
+@media(max-width:510px) and (orientation:portrait){main{flex-direction:column;gap:14px;text-align:center}figure{width:min(70vw,250px)}.buttons{justify-content:center}.expression{margin-inline:auto}}
 </style>
 </head>
 <body><main>
@@ -37,11 +39,9 @@ small{display:block;color:#bfb1a0;min-height:2.8em;line-height:1.4}
 <button id="linen" type="button" aria-pressed="true" disabled>米白繫帶</button>
 <button id="henley" type="button" aria-pressed="false" disabled>暖灰白亨利領</button>
 </div>
-<div class="buttons" role="group" aria-label="切換表情">
-<button id="neutral" type="button" aria-pressed="true" disabled>平靜</button>
-<button id="surprise" type="button" aria-pressed="false" disabled>驚訝</button>
-<button id="laugh" type="button" aria-pressed="false" disabled>笑出聲</button>
-</div>
+<label class="expression" for="expression">表情（18 種）
+<select id="expression" disabled></select>
+</label>
 <small id="status" aria-live="polite">正在載入素材…</small>
 </section>
 </main>
@@ -50,7 +50,13 @@ small{display:block;color:#bfb1a0;min-height:2.8em;line-height:1.4}
 const canvas=document.getElementById('portrait');
 const context=canvas.getContext('2d',{willReadFrequently:true});
 const names={linen:'米白繫帶',henley:'暖灰白亨利領'};
-const expressions={neutral:'平靜',surprise:'驚訝',laugh:'笑出聲'};
+const expressions={
+ neutral:'平靜',smile:'微笑',think:'思考',surprise:'驚訝',tired:'疲憊',determined:'堅定',
+ sad:'難過',laugh:'笑出聲',alert:'警戒',puzzled:'疑惑',resigned:'無奈',drowsy:'睡意',
+ shy:'害羞',angry:'生氣',relieved:'鬆一口氣',hurt:'忍痛',fear:'害怕',disgust:'嫌惡'
+};
+const TILE_W=124,TILE_H=112,COLUMNS=5,ATLAS_W=COLUMNS*TILE_W,ATLAS_H=4*TILE_H;
+const expressionSelect=document.getElementById('expression');
 const hairNames={'hair-a':'髮型 A','hair-b':'髮型 B','hair-c':'髮型 C'};
 const state={hair:'hair-a',outfit:'linen',expression:'neutral'};
 const info=document.getElementById('status');
@@ -62,15 +68,15 @@ const load=async(name,width=400,height=500)=>{
  return image;
 };
 Promise.all([
- load('skin-r2'),load('linen-r2'),load('henley-r2'),load('expressions-r2',248,112),
+ load('skin-r2'),load('linen-r2'),load('henley-r2'),load('expressions-a-18-v1',ATLAS_W,ATLAS_H),
  load('head-b-r2',400,253),load('head-c-r2',400,253),
- load('expressions-b-r2',248,112),load('expressions-c-r2',248,112)
+ load('expressions-b-18-v1',ATLAS_W,ATLAS_H),load('expressions-c-18-v1',ATLAS_W,ATLAS_H)
 ]).then(([skin,linen,henley,atlasA,headB,headC,atlasB,atlasC])=>{
  const garments={linen,henley};
  // Keep skin at the open neck; skin outside the worn garment is never drawn.
  const neckAndHead=new Path2D('M0 0H400V264H300L292 297L280 351L257 355L227 313L173 283L130 264H0Z');
  const tileCanvas=document.createElement('canvas');
- tileCanvas.width=248;tileCanvas.height=112;
+ tileCanvas.width=ATLAS_W;tileCanvas.height=ATLAS_H;
  const e=tileCanvas.getContext('2d',{willReadFrequently:true});
  const frames={};
  for(const [id,head,atlas] of [['hair-a',null,atlasA],['hair-b',headB,atlasB],['hair-c',headC,atlasC]]){
@@ -80,13 +86,13 @@ Promise.all([
   if(head){context.clearRect(0,0,400,253);context.drawImage(head,0,0);}
   context.restore();
   const common=context.getImageData(0,0,400,500);
-  e.clearRect(0,0,248,112);e.drawImage(atlas,0,0);
+  e.clearRect(0,0,ATLAS_W,ATLAS_H);e.drawImage(atlas,0,0);
   const result={neutral:common};frames[id]=result;
-  ['surprise','laugh'].forEach((key,k)=>{
-   const tile=e.getImageData(k*124,0,124,112).data;
+  Object.keys(expressions).slice(1).forEach((key,k)=>{
+   const tile=e.getImageData((k%COLUMNS)*TILE_W,Math.floor(k/COLUMNS)*TILE_H,TILE_W,TILE_H).data;
    const frame=new ImageData(new Uint8ClampedArray(common.data),400,500);
-   for(let y=0;y<112;y++)for(let x=0;x<124;x++){
-    const i=(y*124+x)*4;if(!tile[i+3])continue;
+   for(let y=0;y<TILE_H;y++)for(let x=0;x<TILE_W;x++){
+    const i=(y*TILE_W+x)*4;if(!tile[i+3])continue;
     const j=((y+113)*400+x+196)*4;
     if(frame.data[j+3]<248)continue;
     for(let c=0;c<3;c++)frame.data[j+c]=tile[i+c];
@@ -99,8 +105,9 @@ Promise.all([
   context.putImageData(frames[hair][expression],0,0);
   context.drawImage(garments[outfit],0,0);
   for(const button of document.querySelectorAll('.buttons button')){
-   button.setAttribute('aria-pressed',String(button.id===hair||button.id===outfit||button.id===expression));
+   button.setAttribute('aria-pressed',String(button.id===hair||button.id===outfit));
   }
+  expressionSelect.value=expression;
   canvas.setAttribute('aria-label','男主，'+hairNames[hair]+'，穿'+names[outfit]+'底衣，表情：'+expressions[expression]);
   info.textContent=hairNames[hair]+' ／ '+names[outfit]+' ／ '+expressions[expression]+'。僅供試穿，不影響遊戲。';
  };
@@ -109,10 +116,16 @@ Promise.all([
   button.addEventListener('click',()=>{
    if(Object.hasOwn(hairNames,button.id))state.hair=button.id;
    else if(Object.hasOwn(names,button.id))state.outfit=button.id;
-   else state.expression=button.id;
    draw();
   });
  }
+ for(const [value,label] of Object.entries(expressions))expressionSelect.add(new Option(label,value));
+ expressionSelect.disabled=false;
+ expressionSelect.addEventListener('change',()=>{
+  if(!Object.hasOwn(expressions,expressionSelect.value))return;
+  state.expression=expressionSelect.value;
+  draw();
+ });
  draw();
 }).catch(()=>{info.textContent='素材暫時載入失敗，請重新整理。';});
 </script></body></html>
