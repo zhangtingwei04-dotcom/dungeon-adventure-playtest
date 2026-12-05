@@ -3454,6 +3454,7 @@ html.stage-locked #app #sceneStage #sceneDialoguePortrait img[src*="/protagonist
 
 /* Only the opt-in portrait layer trial uses this treatment. */
 html.stage-locked #app #sceneStage #sceneDialogue[data-portrait-trial] #sceneDialoguePortrait{
+ bottom:0; /* Flush with the inner edge of the dialogue's gold border. */
  border:0;border-radius:0;background:none;box-shadow:none;overflow:visible;
 }
 html.stage-locked #app #sceneStage #sceneDialogue[data-portrait-trial] #sceneDialoguePortrait::after{content:none;}
