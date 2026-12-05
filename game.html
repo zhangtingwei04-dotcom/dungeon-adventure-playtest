@@ -11655,7 +11655,7 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-aligned')==='
  function loadAligned(){
   if(!ready)ready=new Promise((resolve,reject)=>{
    const script=document.createElement('script');
-   script.src=new URL(hairTrial?'./assets/protagonist_aligned_hair_trial_v1.js'+(pendantTest?'?outfit=12':neckFit?'?outfit=3':outfitTrial?'?outfit=1':''):'./assets/protagonist_aligned_trial_v3.js',location.href).href;
+   script.src=new URL(hairTrial?'./assets/protagonist_aligned_hair_trial_v1.js'+(pendantTest?'?outfit=13':neckFit?'?outfit=3':outfitTrial?'?outfit=1':''):'./assets/protagonist_aligned_trial_v3.js',location.href).href;
    script.onload=()=>resolve();
    script.onerror=reject;document.head.appendChild(script);
   }).then(()=>(hairTrial?window.DungeonProtagonistAlignedHairTrialV1:window.DungeonProtagonistAlignedTrialV3).create({outfitTest:outfitTrial,neckFit,pendantTest})).catch(err=>{ready=null;throw err;});
@@ -11668,7 +11668,7 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-aligned')==='
    const compose=await loadAligned();
    if(cityBusy||activeDialogueSurface()||$('menuVeil').classList.contains('hidden'))return;
    const box=$('sceneDialogue');
-   const state={expression:'neutral',outfit:pendantTest?'henley':'linen',hair:'A',pendant:pendantTest};
+   const state={expression:'neutral',outfit:pendantTest?'henley':'linen',hair:'A',pendant:pendantTest,pendantPosition:'center'};
    const expressions={
     neutral:['平靜','推薦信在這。'],smile:['微笑','還好，你有來。'],think:['思考','這個記號……剛才在門邊也見過。'],
     surprise:['驚訝','咦，這封信怎麼會在這裡？'],tired:['疲憊','先歇一下，再出門吧。'],determined:['堅定','走吧，該把這件事查清楚了。'],
@@ -11716,6 +11716,26 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-aligned')==='
      choices.children[2].replaceWith(hair);
     }
 
+    if(pendantTest){
+     const wear=choices.children[0];
+     const controls=document.createElement('div');
+     controls.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3px;min-width:0;min-height:52px';
+     wear.replaceWith(controls);
+     wear.textContent=state.pendant?'取下':'戴上';
+     wear.setAttribute('aria-label',state.pendant?'取下留燈墜':'戴上留燈墜');
+     const pos=document.createElement('select');
+     pos.className='portrait-expression-select';
+     pos.setAttribute('aria-label','項鍊位置');
+     pos.title='項鍊位置';
+     pos.style.fontSize='16px';
+     const options={center:'原位',up:'上移',down:'下移',left:'左移',right:'右移'};
+     for(const [key,label] of Object.entries(options))pos.add(new Option(label,key));
+     pos.value=state.pendantPosition;
+     pos.onchange=()=>{if(Object.hasOwn(options,pos.value)){state.pendantPosition=pos.value;render(4);}};
+     controls.append(wear,pos);
+     if(focus===4){pos.focus({preventScroll:true});return;}
+     if(focus===0){wear.focus({preventScroll:true});return;}
+    }
     choices.children[focus]?.focus({preventScroll:true});
    }
    render();

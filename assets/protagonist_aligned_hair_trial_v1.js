@@ -136,10 +136,12 @@
    const pixels=c.getContext('2d',{willReadFrequently:true});pixels.drawImage(atlas,0,0);
    return [id,Object.fromEntries(order.map((key,k)=>[key,pixels.getImageData((k%5)*tileW,Math.floor(k/5)*tileH,tileW,tileH)]))];
   }));
-  return ({expression,outfit,hair='A',pendant=false})=>{
+  const pendantOffsets={center:[0,0],up:[0,-5],down:[0,5],left:[-4,0],right:[4,0]};
+  return ({expression,outfit,hair='A',pendant=false,pendantPosition='center'})=>{
+   const safePosition=Object.hasOwn(pendantOffsets,pendantPosition)?pendantPosition:'center';
    const layerFit=cleanHenley&&outfit==='henley';
    const accessory=layerFit&&pendant;
-   const key=hair+':'+outfit+':'+expression+(accessory?':pendant':'');
+   const key=hair+':'+outfit+':'+expression+(accessory?':pendant:'+safePosition:'');
    if(!order.includes(expression)||!Object.hasOwn(garment,outfit)||!['A','B','C'].includes(hair))throw Error('Unknown portrait variant');
    if(!cache.has(key)){
     ctx.putImageData(body,0,0);
@@ -168,7 +170,7 @@
       surface.restore();
      }
      // Body → entire necklace → shirt. Alpha of the shirt decides what shows.
-     if(accessory)surface.drawImage(pendantArt,0,0);
+     if(accessory)surface.drawImage(pendantArt,...pendantOffsets[safePosition]);
      surface.drawImage(fittedHenley||cleanHenley,0,0);
     }
     cache.set(key,(fitted||canvas).toDataURL('image/png'));
