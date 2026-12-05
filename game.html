@@ -3452,6 +3452,22 @@ html.stage-locked #app #sceneStage #sceneDialoguePortrait img[src*="/protagonist
 }
 
 
+/* Only the opt-in portrait layer trial uses this treatment. */
+html.stage-locked #app #sceneStage #sceneDialogue[data-portrait-trial] #sceneDialoguePortrait{
+ border:0;border-radius:0;background:none;box-shadow:none;overflow:visible;
+}
+html.stage-locked #app #sceneStage #sceneDialogue[data-portrait-trial] #sceneDialoguePortrait::after{content:none;}
+html.stage-locked #app #sceneStage #sceneDialogue[data-portrait-trial] #sceneDialoguePortrait img{
+ object-fit:contain;object-position:center bottom;
+}
+html.stage-locked #app #sceneStage #sceneDialogue[data-portrait-trial] #sceneDialogueChoices:not([hidden]){
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;max-height:none;padding-top:0;
+}
+html.stage-locked #app #sceneStage #sceneDialogue[data-portrait-trial] #sceneDialogueChoices button{
+ min-height:23px;padding:2px 2px!important;white-space:nowrap;
+ font-size:12px!important;color:#f4e3bb!important;
+}
+
 /* V0.8.25: wallet and unified backpack prototype. */
 html.stage-locked #app .wallet-panel{
  border:1px solid #ceb378b8;border-radius:9px;margin:3px 0 11px;padding:9px 10px;
@@ -11515,6 +11531,55 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('protagonist-dialogue')
   $('sceneDialogueNext').focus({preventScroll:true});
  };
  $('menuVeil').querySelector('.choices').prepend(preview);
+}
+// A separate opt-in so the old dialogue preview and regular game remain unchanged.
+if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-layers')==='1'){
+ const preview=document.createElement('button');
+ preview.type='button';preview.id='protagonistLayerPreview';preview.className='choice';
+ preview.textContent='試看男主換裝與表情';
+ $('menuVeil').querySelector('.choices').prepend(preview);
+ let ready;
+ const loadLayers=()=>{
+  if(!ready)ready=new Promise((resolve,reject)=>{
+   const script=document.createElement('script');
+   script.src=new URL('./assets/protagonist_layer_trial_v1.js',location.href).href;
+   script.onload=()=>resolve(window.DungeonProtagonistLayerTrialV1.create());
+   script.onerror=reject;document.head.appendChild(script);
+  }).catch(err=>{ready=null;throw err;});
+  return ready;
+ };
+ preview.onclick=async ()=>{
+  if(cityBusy||activeDialogueSurface()||preview.disabled)return;
+  preview.disabled=true;
+  const title=preview.textContent;preview.textContent='載入試片…';
+  try{
+   const compose=await loadLayers();
+   if(cityBusy||activeDialogueSurface()||$('menuVeil').classList.contains('hidden'))return;
+   $('menuVeil').classList.add('hidden');
+   const state={hair:'B',outfit:'home',expression:'neutral'};
+   const samples={
+    neutral:['平靜','推薦信在這。'],
+    sad:['難過','這封信，本來想讓他也看看。'],
+    laugh:['笑出聲','哈……這句倒真像他會說的。']
+   };
+   const expressionOrder=Object.keys(samples);
+   const box=$('sceneDialogue');
+   const render=(focus=0)=>{
+    box.dataset.portraitTrial='1';
+    const [name,text]=samples[state.expression];
+    openSceneDialogue([{kind:'speech',speaker:'主角',portrait:'protagonist',text,image:compose(state)}],
+     'city-protagonist-layer-preview',[
+      {label:'髮型：'+state.hair,fn:()=>{state.hair=state.hair==='A'?'B':'A';render(0);}},
+      {label:'服裝：'+(state.outfit==='home'?'居家服':'制服'),fn:()=>{state.outfit=state.outfit==='home'?'uniform':'home';render(1);}},
+      {label:'表情：'+name,fn:()=>{state.expression=expressionOrder[(expressionOrder.indexOf(state.expression)+1)%expressionOrder.length];render(2);}},
+      {label:'結束測試',fn:()=>{delete box.dataset.portraitTrial;$('hudSettingsBtn').focus({preventScroll:true});}}
+     ]);
+    $('sceneDialogueChoices').children[focus]?.focus({preventScroll:true});
+   };
+   render();
+  }catch{toast('立繪素材暫時無法載入，請再試一次。');}
+  finally{preview.textContent=title;preview.disabled=false;}
+ };
 }
 $('sceneDialogueNext').onclick=e=>{e.stopPropagation();nextSceneDialogue();};
 $('sceneDialogue').onclick=e=>{if(cityBusy||e.target.closest('button,a,input,select,textarea'))return;e.stopPropagation();advanceBlank();};
