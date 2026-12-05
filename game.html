@@ -3457,6 +3457,10 @@ html.stage-locked #app #sceneStage #sceneDialogue[data-portrait-trial] #sceneDia
  bottom:0; /* Flush with the inner edge of the dialogue's gold border. */
  border:0;border-radius:0;background:none;box-shadow:none;overflow:visible;
 }
+/* Linen fit only: make room above the same gold baseline, without shrinking the face. */
+html.stage-locked #app #sceneStage #sceneDialogue[data-portrait-trial="lace"] #sceneDialoguePortrait{
+ width:137px;height:192px;left:4px;
+}
 html.stage-locked #app #sceneStage #sceneDialogue[data-portrait-trial] #sceneDialoguePortrait::after{content:none;}
 html.stage-locked #app #sceneStage #sceneDialogue[data-portrait-trial] #sceneDialoguePortrait img{
  object-fit:contain;object-position:center bottom;
@@ -11593,7 +11597,7 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-lace')==='1')
  preview.textContent='試看男主居家立繪';
  $('menuVeil').querySelector('.choices').prepend(preview);
  const cutout=new Image();
- cutout.src=new URL('./assets/protagonist-dialogue-lace-home-v1.webp',location.href).href;
+ cutout.src=new URL('./assets/protagonist-dialogue-lace-home-v2.webp',location.href).href;
  preview.onclick=async ()=>{
   if(cityBusy||activeDialogueSurface()||preview.disabled)return;
   preview.disabled=true;
@@ -11602,7 +11606,7 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-lace')==='1')
    if(cityBusy||activeDialogueSurface()||$('menuVeil').classList.contains('hidden'))return;
    $('menuVeil').classList.add('hidden');
    const box=$('sceneDialogue');
-   box.dataset.portraitTrial='1';
+   box.dataset.portraitTrial='lace';
    openSceneDialogue([{kind:'speech',speaker:'主角',portrait:'protagonist',text:'推薦信在這。',image:cutout.src}],
     'city-protagonist-lace-preview',[{
      label:'結束測試',fn:()=>{delete box.dataset.portraitTrial;$('hudSettingsBtn').focus({preventScroll:true});}
