@@ -15,14 +15,15 @@
   image.onerror=reject;
   image.src=new URL('./assets/'+relative,location.href).href;
  });
- async function create({outfitTest=false,neckFit=false}={}){
-  const [skin,linen,henley,atlas,headB,headC,atlasB,atlasC,uniform,...heads]=await Promise.all([
+ async function create({outfitTest=false,neckFit=false,pendantTest=false}={}){
+  const [skin,linen,henley,atlas,headB,headC,atlasB,atlasC,uniform,pendantArt,...heads]=await Promise.all([
    makeImage('portrait-underlayers/skin-r2.webp',400,500),
    ...Object.values(outfits).map(name=>makeImage('portrait-underlayers/'+name,400,500)),
    makeImage('portrait-head-rebuild/head-expressions-rest-v1.webp',columns*tileW,3*tileH),
    ...alternatives.map(k=>makeImage('portrait-head-rebuild/hair-test-'+k.toLowerCase()+'-head-v1.webp',400,262)),
    ...alternatives.map(k=>makeImage('portrait-head-rebuild/hair-test-'+k.toLowerCase()+'-expressions-v1.webp',5*tileW,4*tileH)),
    outfitTest?makeImage('protagonist-layer-trial-uniform-v1.webp',400,500):null,
+   pendantTest?makeImage('portrait-head-rebuild/pendant-henley-trial-v1.svg',400,500):null,
    ...Object.values(states).map(name=>makeImage('portrait-head-rebuild/'+name,400,262))
   ]);
   const canvas=document.createElement('canvas');canvas.width=400;canvas.height=500;
@@ -83,8 +84,9 @@
    const pixels=c.getContext('2d',{willReadFrequently:true});pixels.drawImage(atlas,0,0);
    return [id,Object.fromEntries(order.map((key,k)=>[key,pixels.getImageData((k%5)*tileW,Math.floor(k/5)*tileH,tileW,tileH)]))];
   }));
-  return ({expression,outfit,hair='A'})=>{
-   const key=hair+':'+outfit+':'+expression;
+  return ({expression,outfit,hair='A',pendant=false})=>{
+   const accessory=pendantArt&&pendant&&outfit==='henley';
+   const key=hair+':'+outfit+':'+expression+(accessory?':pendant':'');
    if(!order.includes(expression)||!Object.hasOwn(garment,outfit)||!['A','B','C'].includes(hair))throw Error('Unknown portrait variant');
    if(!cache.has(key)){
     ctx.putImageData(body,0,0);
@@ -102,6 +104,7 @@
       fitCtx.drawImage(canvas,0,from,400,to-from,0,top,400,bottom-top);
      }
     }
+    if(accessory)(fitCtx||ctx).drawImage(pendantArt,0,0);
     cache.set(key,(fitted||canvas).toDataURL('image/png'));
    }
    return cache.get(key);
