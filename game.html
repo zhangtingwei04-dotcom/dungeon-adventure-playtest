@@ -11650,10 +11650,10 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-aligned')==='
  function loadAligned(){
   if(!ready)ready=new Promise((resolve,reject)=>{
    const script=document.createElement('script');
-   script.src=new URL('./assets/protagonist_aligned_trial_v1.js',location.href).href;
+   script.src=new URL('./assets/protagonist_aligned_trial_v2.js',location.href).href;
    script.onload=()=>resolve();
    script.onerror=reject;document.head.appendChild(script);
-  }).then(()=>window.DungeonProtagonistAlignedTrialV1.create()).catch(err=>{ready=null;throw err;});
+  }).then(()=>window.DungeonProtagonistAlignedTrialV2.create()).catch(err=>{ready=null;throw err;});
   return ready;
  }
  preview.onclick=async ()=>{
@@ -11664,7 +11664,8 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-aligned')==='
    if(cityBusy||activeDialogueSurface()||$('menuVeil').classList.contains('hidden'))return;
    const box=$('sceneDialogue');
    const state={expression:'neutral',outfit:'linen'};
-   const expressions={neutral:['平靜','推薦信在這。'],tired:['疲憊','先歇一下，再出門吧。'],sad:['難過','這封信，本來想讓他也看看。']};
+   const expressions={neutral:['平靜','推薦信在這。'],tired:['疲憊','先歇一下，再出門吧。'],sad:['難過','這封信，本來想讓他也看看。'],
+    surprise:['驚訝','咦，這封信怎麼會在這裡？'],laugh:['笑出聲','哈，這句倒真像他會說的。'],fear:['害怕','……剛才那個聲音，離得太近了。']};
    const clothes={linen:'米白繫帶',henley:'暖灰白亨利領'};
    function render(focus=1){
     const [name,text]=expressions[state.expression];
