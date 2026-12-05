@@ -11586,6 +11586,32 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-layers')==='1
   finally{preview.textContent=title;preview.disabled=false;}
  };
 }
+// Standalone opt-in fit check for the selected linen home portrait only.
+if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-lace')==='1'){
+ const preview=document.createElement('button');
+ preview.type='button';preview.id='protagonistLacePreview';preview.className='choice';
+ preview.textContent='試看男主居家立繪';
+ $('menuVeil').querySelector('.choices').prepend(preview);
+ const cutout=new Image();
+ cutout.src=new URL('./assets/protagonist-dialogue-lace-home-v1.webp',location.href).href;
+ preview.onclick=async ()=>{
+  if(cityBusy||activeDialogueSurface()||preview.disabled)return;
+  preview.disabled=true;
+  try{
+   await cutout.decode();
+   if(cityBusy||activeDialogueSurface()||$('menuVeil').classList.contains('hidden'))return;
+   $('menuVeil').classList.add('hidden');
+   const box=$('sceneDialogue');
+   box.dataset.portraitTrial='1';
+   openSceneDialogue([{kind:'speech',speaker:'主角',portrait:'protagonist',text:'推薦信在這。',image:cutout.src}],
+    'city-protagonist-lace-preview',[{
+     label:'結束測試',fn:()=>{delete box.dataset.portraitTrial;$('hudSettingsBtn').focus({preventScroll:true});}
+    }]);
+   $('sceneDialogueChoices').firstElementChild?.focus({preventScroll:true});
+  }catch{toast('立繪素材暫時無法載入，請再試一次。');}
+  finally{preview.disabled=false;}
+ };
+}
 $('sceneDialogueNext').onclick=e=>{e.stopPropagation();nextSceneDialogue();};
 $('sceneDialogue').onclick=e=>{if(cityBusy||e.target.closest('button,a,input,select,textarea'))return;e.stopPropagation();advanceBlank();};
 function syncWakeDressSetting(){$('wakeDressSetting').hidden=!CITY_NATIVE;$('wakeDressCheck').checked=CITY_NATIVE&&cityCore.autoDressOnWake(s);for(const key of ['autoSleepLights','autoSleepCurtains','autoWakeCurtains','autoMakeBed','autoStreetPrep','autoLeaveLights','autoLeaveCurtains','autoReturnCurtains','autoReturnLights'])$(key).checked=CITY_NATIVE&&window.DungeonLifeActionsV1.preference(s,key);}
