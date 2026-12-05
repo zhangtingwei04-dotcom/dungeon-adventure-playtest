@@ -63,8 +63,8 @@ const load=async(name,width=400,height=500)=>{
 };
 Promise.all([
  load('skin-r2'),load('linen-r2'),load('henley-r2'),load('expressions-r2',248,112),
- load('head-b-r1',400,253),load('head-c-r1',400,253),
- load('expressions-b-r1',248,112),load('expressions-c-r1',248,112)
+ load('head-b-r2',400,253),load('head-c-r2',400,253),
+ load('expressions-b-r2',248,112),load('expressions-c-r2',248,112)
 ]).then(([skin,linen,henley,atlasA,headB,headC,atlasB,atlasC])=>{
  const garments={linen,henley};
  // Keep skin at the open neck; skin outside the worn garment is never drawn.
