@@ -3442,6 +3442,43 @@ html.stage-locked #app #sceneStage #sceneDialoguePortrait::after{
 }
 /* Keep all scene actions and the three information cells untouched. */
 
+/* Opt-in portrait trial. The unique portrait URL scopes this style to the male preview. */
+html.stage-locked #app #sceneStage #sceneDialogue:has(#sceneDialoguePortrait:not([hidden]) img[src$="/protagonist-dialogue-male-v1.webp"]){
+ --protagonist-pic-w:clamp(104px,19%,142px);
+ min-height:148px!important;max-height:148px!important;
+ padding:17px 23px 29px calc(var(--protagonist-pic-w) + 22px)!important;
+ border:1px solid #aa7e56!important;border-radius:9px!important;
+ background:linear-gradient(115deg,#2c2a29,#222426)!important;
+ box-shadow:0 5px 14px #17140fc0,inset 0 0 0 1px #f4d7aa12!important;
+ overflow:hidden!important;
+}
+html.stage-locked #app #sceneStage #sceneDialogue:has(#sceneDialoguePortrait:not([hidden]) img[src$="/protagonist-dialogue-male-v1.webp"]) #sceneDialoguePortrait{
+ left:0;bottom:0;width:var(--protagonist-pic-w);height:100%;
+ border:0;border-radius:0;background:#302b28;box-shadow:none;
+}
+html.stage-locked #app #sceneStage #sceneDialogue:has(#sceneDialoguePortrait:not([hidden]) img[src$="/protagonist-dialogue-male-v1.webp"]) #sceneDialoguePortrait::after{
+ top:0;left:auto;right:0;bottom:0;width:32%;height:auto;
+ background:linear-gradient(90deg,transparent,#2c2a29);
+}
+html.stage-locked #app #sceneStage #sceneDialogue.has-speaker-portrait:has(#sceneDialoguePortrait:not([hidden]) img[src$="/protagonist-dialogue-male-v1.webp"]) #sceneDialogueName{
+ position:relative;top:auto;left:auto!important;align-self:flex-start;
+ min-width:0;max-width:100%;margin:0 0 8px;padding:4px 13px 5px;
+ border:1px solid #a67a53;border-radius:5px;background:#634933;
+ color:#fae9cc;box-shadow:none;font-size:21px;
+}
+html.stage-locked #app #sceneStage #sceneDialogue:has(#sceneDialoguePortrait:not([hidden]) img[src$="/protagonist-dialogue-male-v1.webp"]) #sceneDialogueName::before,
+html.stage-locked #app #sceneStage #sceneDialogue:has(#sceneDialoguePortrait:not([hidden]) img[src$="/protagonist-dialogue-male-v1.webp"]) #sceneDialogueName::after{content:none;}
+html.stage-locked #app #sceneStage #sceneDialogue:has(#sceneDialoguePortrait:not([hidden]) img[src$="/protagonist-dialogue-male-v1.webp"]) #sceneDialogueText{font-size:25px!important;}
+html.stage-locked #app #sceneStage #sceneDialogue:has(#sceneDialoguePortrait:not([hidden]) img[src$="/protagonist-dialogue-male-v1.webp"]) #sceneDialogueNext{
+ min-width:54px;min-height:48px;right:6px;bottom:1px;
+ font-size:0!important;
+}
+html.stage-locked #app #sceneStage #sceneDialogue:has(#sceneDialoguePortrait:not([hidden]) img[src$="/protagonist-dialogue-male-v1.webp"]) #sceneDialogueNext::after{
+ content:'';position:absolute;right:13px;bottom:12px;width:11px;height:7px;
+ background:#e2b17f;clip-path:polygon(0 0,100% 0,50% 100%);
+}
+
+
 
 /* V0.8.25: wallet and unified backpack prototype. */
 html.stage-locked #app .wallet-panel{
@@ -11480,6 +11517,19 @@ for(const btn of document.querySelectorAll('[data-preview-period]'))btn.onclick=
 $('hudWeatherBtn').onclick=()=>{ syncWakeDressSetting();syncActualTimeInput();$('menuVeil').classList.remove('hidden');$('soundBtn').textContent='音效：'+(s.sound?'開啟':'關閉');requestAnimationFrame(()=>$('weatherSettingsHeading').scrollIntoView({block:'start',behavior:'auto'})); };
  $('menuVeil').addEventListener('click',event=>{const button=event.target.closest('[data-preview-weather]');if(button){event.preventDefault();selectWeatherPreview(button.dataset.previewWeather);return;}const wind=event.target.closest('[data-preview-wind],[data-preview-wind-dir]');if(wind){event.preventDefault();if(wind.hasAttribute('data-preview-wind'))previewWind=wind.dataset.previewWind==='auto'?null:Number(wind.dataset.previewWind);else previewWindDir=wind.dataset.previewWindDir==='auto'?null:Number(wind.dataset.previewWindDir);$('menuVeil').classList.add('hidden');syncTimeAtmosphere();renderHotspots();renderPlaceDrawer();renderSceneInfoBar();toast('風力預覽：'+window.DungeonWeatherV1.windLabel(currentWeather.wind,currentWeather.windDir));}});
 $('timePreviewTag').onclick=()=>{previewPeriod=null;previewWeather=null;previewWind=null;previewWindDir=null;syncTimeAtmosphere();renderHotspots();renderPlaceDrawer();renderSceneInfoBar();};
+// Explicitly opt in; this sample never changes the actor, inventory, or save.
+if(CITY_NATIVE&&new URLSearchParams(location.search).get('protagonist-dialogue')==='1'){
+ const preview=document.createElement('button');
+ preview.type='button';preview.id='protagonistDialoguePreview';preview.className='choice';preview.textContent='試看男主對話';
+ preview.onclick=()=>{
+  if(cityBusy||activeDialogueSurface())return;
+  $('menuVeil').classList.add('hidden');
+  const image=new URL('./assets/protagonist-dialogue-male-v1.webp',location.href).href;
+  openSceneDialogue(['推薦信在這。','差不多該出門了。'].map(text=>({kind:'speech',speaker:'主角',portrait:'protagonist',image,text})),'city-protagonist-preview');
+  $('sceneDialogueNext').focus({preventScroll:true});
+ };
+ $('menuVeil').querySelector('.choices').prepend(preview);
+}
 $('sceneDialogueNext').onclick=e=>{e.stopPropagation();nextSceneDialogue();};
 $('sceneDialogue').onclick=e=>{if(cityBusy||e.target.closest('button,a,input,select,textarea'))return;e.stopPropagation();advanceBlank();};
 function syncWakeDressSetting(){$('wakeDressSetting').hidden=!CITY_NATIVE;$('wakeDressCheck').checked=CITY_NATIVE&&cityCore.autoDressOnWake(s);for(const key of ['autoSleepLights','autoSleepCurtains','autoWakeCurtains','autoMakeBed','autoStreetPrep','autoLeaveLights','autoLeaveCurtains','autoReturnCurtains','autoReturnLights'])$(key).checked=CITY_NATIVE&&window.DungeonLifeActionsV1.preference(s,key);}
