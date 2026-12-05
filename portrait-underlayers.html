@@ -43,7 +43,7 @@ const names={linen:'米白繫帶',henley:'暖灰白亨利領'};
 const info=document.getElementById('status');
 const load=async(name)=>{
  const image=new Image();
- image.src='./assets/portrait-underlayers/'+name+'.webp';
+ image.src='./assets/portrait-underlayers/'+name+'-r2.webp';
  await image.decode();
  if(image.width!==400||image.height!==500)throw Error('Portrait asset dimensions');
  return image;
