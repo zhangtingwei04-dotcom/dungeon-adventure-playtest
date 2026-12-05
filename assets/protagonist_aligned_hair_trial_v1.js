@@ -102,6 +102,30 @@
     const extra=.10*ease((y-272)/65)*ease((495-y)/110);
     fabric.drawImage(bureauCoat,0,y,400,1,-155*extra,y,400*(1+extra),1);
    }
+   // Shape the standing collar on this coat layer only. Trim the upturned
+   // far corner, close the long slit, and preserve the placket beneath it.
+   fabric.save();
+   fabric.globalCompositeOperation='destination-out';
+   fabric.fill(new Path2D('M247 247H266V262Q263 261.9 261.1 263Q258 264.9 253 265.4L247 266Z'));
+   fabric.restore();
+   const collarShape=new Path2D('M225 263.2Q233 264.4 237.4 267.2Q240.2 269.3 243 273Q245.2 269.1 250.6 267.5Q256.8 266 261.9 262.2Q263.1 262.5 263.1 264L264.6 280.7Q259.9 287.1 245 291.4L240.5 290.2Q232 288 224.5 285.3Z');
+   const wool=fabric.createLinearGradient(0,263,0,292);
+   wool.addColorStop(0,'#49403a');wool.addColorStop(.2,'#302a29');wool.addColorStop(.83,'#282525');wool.addColorStop(1,'#211f20');
+   fabric.save();fabric.clip(collarShape);
+   // Blend the replacement into the existing wool on both sides of the notch.
+   const join=fabric.createLinearGradient(222,0,264,0);
+   join.addColorStop(0,'#0000');join.addColorStop(.21,'#000');join.addColorStop(.8,'#000');join.addColorStop(1,'#0000');
+   const front=document.createElement('canvas');front.width=400;front.height=500;
+   const top=front.getContext('2d');
+   top.fillStyle=wool;top.fillRect(222,258,45,36);
+   top.globalCompositeOperation='destination-in';top.fillStyle=join;top.fillRect(222,258,45,36);
+   fabric.drawImage(front,0,0);fabric.restore();
+   const piping=new Path2D('M225.5 263.5Q233 264.7 237.4 267.5Q240.3 269.6 243 273Q245.6 269.3 250.8 267.8Q257.1 266.2 262.1 262.9');
+   fabric.save();fabric.lineCap='round';fabric.lineJoin='round';
+   fabric.lineWidth=1.75;fabric.strokeStyle='#49372e';fabric.stroke(piping);
+   fabric.lineWidth=.85;fabric.strokeStyle='#937861';fabric.stroke(piping);
+   fabric.lineWidth=.75;fabric.strokeStyle='#171516';fabric.stroke(new Path2D('M243 273Q243.2 282.1 245 291'));
+   fabric.restore();
    garment.bureau=tailored;
   }
   if(uniform){
