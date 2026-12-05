@@ -11495,7 +11495,10 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('protagonist-dialogue')
   ['', '推薦信在這。'],
   ['smile', '還好，沒被我夾進哪本書裡。'],
   ['think', '報到的地址……是在河對岸吧？'],
-  ['surprise', '咦，已經這麼晚了？']
+  ['surprise', '咦，已經這麼晚了？'],
+  ['puzzled', '等等……剛才敲的是我的門嗎？'],
+  ['resigned', '唉，才剛把鑰匙收好。'],
+  ['alert', '不對。走廊裡有人。']
  ].map(([expression,text])=>{
   const suffix=expression?'-'+expression:'';
   const image=new URL('./assets/protagonist-dialogue-male-alpha-v1'+suffix+'.webp',location.href).href;
