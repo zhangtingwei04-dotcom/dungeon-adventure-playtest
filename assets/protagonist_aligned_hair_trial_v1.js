@@ -15,13 +15,14 @@
   image.onerror=reject;
   image.src=new URL('./assets/'+relative,location.href).href;
  });
- async function create(){
-  const [skin,linen,henley,atlas,headB,headC,atlasB,atlasC,...heads]=await Promise.all([
+ async function create({outfitTest=false}={}){
+  const [skin,linen,henley,atlas,headB,headC,atlasB,atlasC,uniform,...heads]=await Promise.all([
    makeImage('portrait-underlayers/skin-r2.webp',400,500),
    ...Object.values(outfits).map(name=>makeImage('portrait-underlayers/'+name,400,500)),
    makeImage('portrait-head-rebuild/head-expressions-rest-v1.webp',columns*tileW,3*tileH),
    ...alternatives.map(k=>makeImage('portrait-head-rebuild/hair-test-'+k.toLowerCase()+'-head-v1.webp',400,262)),
    ...alternatives.map(k=>makeImage('portrait-head-rebuild/hair-test-'+k.toLowerCase()+'-expressions-v1.webp',5*tileW,4*tileH)),
+   outfitTest?makeImage('protagonist-layer-trial-uniform-v1.webp',400,500):null,
    ...Object.values(states).map(name=>makeImage('portrait-head-rebuild/'+name,400,262))
   ]);
   const canvas=document.createElement('canvas');canvas.width=400;canvas.height=500;
@@ -29,6 +30,36 @@
   const bodyClip=new Path2D('M0 0H400V264H300L292 297L280 351L257 355L227 313L173 283L130 264H0Z');
   ctx.save();ctx.clip(bodyClip);ctx.drawImage(skin,0,0);ctx.clearRect(0,0,400,262);ctx.restore();
   const body=ctx.getImageData(0,0,400,500),garment={linen,henley},head=Object.fromEntries(Object.keys(states).map((key,i)=>[key,heads[i]])),cache=new Map();
+  if(uniform){
+   // Keep only the original uniform. Its older face/skin must never enter the composite.
+   const cut=document.createElement('canvas');cut.width=400;cut.height=500;
+   const c=cut.getContext('2d');
+   c.clip(new Path2D('M0 250H148L154 252Q151 254 157 260C177 268 210 276 241 283Q250 285 251 295Q252 284 259 281Q279 272 263 267L265 263H400V500H0Z'));
+   c.drawImage(uniform,0,0);
+   const fit=document.createElement('canvas');fit.width=400;fit.height=500;
+   const f=fit.getContext('2d');f.imageSmoothingQuality='high';
+   for(let y=240;y<500;y++){
+    const weight=Math.min(1,(500-y)/175),scale=1-.16*weight;
+    f.drawImage(cut,0,y,400,1,214*(1-scale),y+Math.round(8*weight),400*scale,1);
+   }
+   garment.uniform=fit;
+  }
+  const fixedTorsos={};
+  if(outfitTest){
+   const torso=document.createElement('canvas');torso.width=400;torso.height=500;
+   const t=torso.getContext('2d',{willReadFrequently:true});
+   for(const [id,clothes] of Object.entries(garment)){
+    t.clearRect(0,0,400,500);
+    if(id==='uniform'){
+     t.save();
+     t.clip(new Path2D('M152 262H262L259 283L249 297L243 300L159 274Z'));
+     t.drawImage(skin,0,0);
+     t.restore();
+    }else t.putImageData(body,0,0);
+    t.drawImage(clothes,0,0);
+    fixedTorsos[id]=t.getImageData(0,262,400,238);
+   }
+  }
   const tiles=document.createElement('canvas');tiles.width=columns*tileW;tiles.height=3*tileH;
   const t=tiles.getContext('2d',{willReadFrequently:true});t.drawImage(atlas,0,0);
   const replacement=Object.fromEntries(rest.map((key,k)=>[
@@ -50,6 +81,7 @@
     // Replace the registered face region as complete pixels; preserve that hairstyle's foreground.
     if(replacementFrame)ctx.putImageData(replacementFrame,195,100);
     ctx.drawImage(garment[outfit],0,0);
+    if(outfitTest)ctx.putImageData(fixedTorsos[outfit],0,262);
     if(cache.size>=24)cache.delete(cache.keys().next().value);
     cache.set(key,canvas.toDataURL('image/png'));
    }
