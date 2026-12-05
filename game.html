@@ -3473,6 +3473,14 @@ html.stage-locked #app #sceneStage #sceneDialogue[data-portrait-trial] #sceneDia
  font-size:12px!important;color:#f4e3bb!important;
 }
 
+html.stage-locked #app #sceneStage #sceneDialogue[data-portrait-trial="expressions"] #sceneDialogueChoices .portrait-expression-select{
+ width:100%;min-width:0;min-height:23px;box-sizing:border-box;
+ font:600 12px/1.25 system-ui,sans-serif;color:#f4e3bb;
+ padding:0 5px;background:#302a24;border:1px solid #8c754c;border-radius:4px;
+}
+html.stage-locked #app #sceneStage #sceneDialogue[data-portrait-trial="expressions"] #sceneDialogueChoices .portrait-expression-select:focus-visible{
+ outline:1px solid #f6df9e;outline-offset:1px;
+}
 /* V0.8.25: wallet and unified backpack prototype. */
 html.stage-locked #app .wallet-panel{
  border:1px solid #ceb378b8;border-radius:9px;margin:3px 0 11px;padding:9px 10px;
@@ -11539,17 +11547,20 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('protagonist-dialogue')
 }
 // A separate opt-in so the old dialogue preview and regular game remain unchanged.
 if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-layers')==='1'){
- const rebuiltPortraits=new URLSearchParams(location.search).get('portrait-rebuild')==='1';
+ const portraitParams=new URLSearchParams(location.search);
+ const newExpressions=portraitParams.get('portrait-system')==='1';
+ const rebuiltPortraits=portraitParams.get('portrait-rebuild')==='1';
  const preview=document.createElement('button');
  preview.type='button';preview.id='protagonistLayerPreview';preview.className='choice';
- preview.textContent='試看男主換裝與表情';
+ preview.textContent=newExpressions?'試看男主 14 種表情':'試看男主換裝與表情';
  $('menuVeil').querySelector('.choices').prepend(preview);
  let ready;
  const loadLayers=()=>{
   if(!ready)ready=new Promise((resolve,reject)=>{
    const script=document.createElement('script');
-   script.src=new URL(rebuiltPortraits?'./assets/protagonist_layer_trial_v11.js':'./assets/protagonist_layer_trial_v8.js',location.href).href;
-   script.onload=()=>resolve(window.DungeonProtagonistLayerTrialV1.create());
+   const src=newExpressions?'./assets/protagonist_expression_trial_v12.js':rebuiltPortraits?'./assets/protagonist_layer_trial_v11.js':'./assets/protagonist_layer_trial_v8.js';
+   script.src=new URL(src,location.href).href;
+   script.onload=()=>resolve((newExpressions?window.DungeonProtagonistExpressionTrialV12:window.DungeonProtagonistLayerTrialV1).create());
    script.onerror=reject;document.head.appendChild(script);
   }).catch(err=>{ready=null;throw err;});
   return ready;
@@ -11572,10 +11583,19 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-layers')==='1
     surprise:['驚訝','咦，這封信怎麼會在這裡？'],
     alert:['警戒','等等。先別開門。']
    };
+   if(newExpressions)Object.assign(samples,{
+    puzzled:['疑惑','這封信……是留給我的？'],
+    resigned:['無奈','好吧，只能再走一趟。'],
+    tired:['疲憊','先讓我歇一下。'],
+    drowsy:['睡意','再等一下……我還醒著。'],
+    shy:['害羞','不用特地謝我。'],
+    angry:['生氣','你早就知道，對吧？'],
+    relieved:['鬆一口氣','還好，總算趕上了。']
+   });
    const expressionOrder=Object.keys(samples);
    const box=$('sceneDialogue');
    const render=(focus=0)=>{
-    box.dataset.portraitTrial='1';
+    box.dataset.portraitTrial=newExpressions?'expressions':'1';
     const [name,text]=samples[state.expression];
     openSceneDialogue([{kind:'speech',speaker:'主角',portrait:'protagonist',text,image:compose(state)}],
      'city-protagonist-layer-preview',[
@@ -11584,7 +11604,21 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-layers')==='1
       {label:'表情：'+name,fn:()=>{state.expression=expressionOrder[(expressionOrder.indexOf(state.expression)+1)%expressionOrder.length];render(2);}},
       {label:'結束測試',fn:()=>{delete box.dataset.portraitTrial;$('hudSettingsBtn').focus({preventScroll:true});}}
      ]);
-    $('sceneDialogueChoices').children[focus]?.focus({preventScroll:true});
+    const choices=$('sceneDialogueChoices');
+    if(newExpressions){
+     const select=document.createElement('select');
+     select.className='portrait-expression-select';
+     select.setAttribute('aria-label','選擇表情');
+     for(const key of expressionOrder){
+      const option=document.createElement('option');
+      option.value=key;option.textContent='表情：'+samples[key][0];
+      select.appendChild(option);
+     }
+     select.value=state.expression;
+     select.onchange=()=>{state.expression=select.value;render(2);};
+     choices.children[2].replaceWith(select);
+    }
+    choices.children[focus]?.focus({preventScroll:true});
    };
    render();
   }catch{toast('立繪素材暫時無法載入，請再試一次。');}
@@ -11999,7 +12033,11 @@ function frame(ms){
  if(AINO_TRIAL){sceneActionView={actor:s,scene:s.scene};$('restartBtn').hidden=true;$('menuStatus').textContent='艾諾獨立測試：不會覆寫正式旅程。';ainoTrialLinks($('menuVeil').querySelector('.panel'));}
  for(const id of ['importBtn','restorePreviousBtn','exportPreviousBtn','exportBtn','battlePlaytestBtn'])if($(id))$(id).hidden=true;
  const home=document.createElement('a');home.className='choice';home.href='./';home.textContent='返回遊戲主選單';$('menuVeil').querySelector('.panel').appendChild(home);
- try{history.replaceState(null,'',location.pathname+'?campaign=city'+(AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:''));}catch{}
+ try{
+  const params=new URLSearchParams(location.search);
+  const resumePortrait=params.get('portrait-layers')==='1'&&params.get('portrait-system')==='1';
+  history.replaceState(null,'',location.pathname+'?campaign=city'+(AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:'')+(resumePortrait?'&portrait-layers=1&portrait-system=1':''));
+ }catch{}
 }
 requestAnimationFrame(frame);render();
  if(!CITY_NATIVE&&!DEV_PREVIEW_MODE){const launch=new URLSearchParams(location.search).get('launch');if(launch==='new')$('startBtn').click();else if(launch==='continue'&&hasSave)$('continueBtn').click();if(launch==='new'||launch==='continue'){try{const u=new URL(location.href);u.searchParams.delete('launch');history.replaceState(null,'',u.pathname+u.search+u.hash);}catch{}}}
