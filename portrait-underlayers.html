@@ -18,7 +18,7 @@ p{color:#c6baaa;margin:0 0 14px;line-height:1.55;font-size:14px}
 button{font:inherit;font-size:14px;min-height:44px;padding:0 10px;border:1px solid #866d56;border-radius:6px;color:#e5ddce;background:#33312c;cursor:pointer}
 button[aria-pressed=true]{color:#211d17;background:#d0b193;border-color:#edca9e}
 button:focus-visible{outline:2px solid #f0d6a9;outline-offset:2px}
-small{display:block;color:#bfb1a0}
+small{display:block;color:#bfb1a0;min-height:2.8em;line-height:1.4}
 @media(orientation:landscape){figure{width:min(46vw,calc((100svh - 68px)*.8),270px)}}
 @media(max-width:510px) and (orientation:portrait){main{flex-direction:column;gap:14px;text-align:center}figure{width:min(70vw,250px)}.buttons{justify-content:center}}
 </style>
@@ -27,7 +27,12 @@ small{display:block;color:#bfb1a0}
 <figure><canvas id="portrait" width="400" height="500" role="img" aria-label="男主穿米白繫帶底衣"></canvas></figure>
 <section aria-labelledby="title">
 <h1 id="title">男主底衣試穿</h1>
-<p>同一張半身底圖，底衣和表情可分開切換。</p>
+<p>同一張半身底圖，髮型、底衣和表情可分開切換。</p>
+<div class="buttons" role="group" aria-label="切換髮型">
+<button id="hair-a" type="button" aria-pressed="true" disabled>髮型 A</button>
+<button id="hair-b" type="button" aria-pressed="false" disabled>髮型 B</button>
+<button id="hair-c" type="button" aria-pressed="false" disabled>髮型 C</button>
+</div>
 <div class="buttons" role="group" aria-label="切換底衣">
 <button id="linen" type="button" aria-pressed="true" disabled>米白繫帶</button>
 <button id="henley" type="button" aria-pressed="false" disabled>暖灰白亨利領</button>
@@ -46,7 +51,8 @@ const canvas=document.getElementById('portrait');
 const context=canvas.getContext('2d',{willReadFrequently:true});
 const names={linen:'米白繫帶',henley:'暖灰白亨利領'};
 const expressions={neutral:'平靜',surprise:'驚訝',laugh:'笑出聲'};
-const state={outfit:'linen',expression:'neutral'};
+const hairNames={'hair-a':'髮型 A','hair-b':'髮型 B','hair-c':'髮型 C'};
+const state={hair:'hair-a',outfit:'linen',expression:'neutral'};
 const info=document.getElementById('status');
 const load=async(name,width=400,height=500)=>{
  const image=new Image();
@@ -55,45 +61,54 @@ const load=async(name,width=400,height=500)=>{
  if(image.width!==width||image.height!==height)throw Error('Portrait asset dimensions');
  return image;
 };
-Promise.all([load('skin-r2'),load('linen-r2'),load('henley-r2'),load('expressions-r2',248,112)]).then(([skin,linen,henley,atlas])=>{
+Promise.all([
+ load('skin-r2'),load('linen-r2'),load('henley-r2'),load('expressions-r2',248,112),
+ load('head-b-r1',400,253),load('head-c-r1',400,253),
+ load('expressions-b-r1',248,112),load('expressions-c-r1',248,112)
+]).then(([skin,linen,henley,atlasA,headB,headC,atlasB,atlasC])=>{
  const garments={linen,henley};
- // Keep skin at the open neck; the sleeves/torso outside the worn garment are never drawn.
+ // Keep skin at the open neck; skin outside the worn garment is never drawn.
  const neckAndHead=new Path2D('M0 0H400V264H300L292 297L280 351L257 355L227 313L173 283L130 264H0Z');
- context.save();
- context.clip(neckAndHead);
- context.drawImage(skin,0,0);
- context.restore();
- const common=context.getImageData(0,0,400,500);
- const expressionsCanvas=document.createElement('canvas');
- expressionsCanvas.width=248;expressionsCanvas.height=112;
- const e=expressionsCanvas.getContext('2d',{willReadFrequently:true});
- e.drawImage(atlas,0,0);
- const frames={neutral:common};
- ['surprise','laugh'].forEach((key,k)=>{
-  const tile=e.getImageData(k*124,0,124,112).data;
-  const frame=new ImageData(new Uint8ClampedArray(common.data),400,500);
-  for(let y=0;y<112;y++)for(let x=0;x<124;x++){
-   const i=(y*124+x)*4;if(!tile[i+3])continue;
-   const j=((y+113)*400+x+196)*4;
-   if(frame.data[j+3]<248)continue;
-   for(let c=0;c<3;c++)frame.data[j+c]=tile[i+c];
-  }
-  frames[key]=frame;
- });
+ const tileCanvas=document.createElement('canvas');
+ tileCanvas.width=248;tileCanvas.height=112;
+ const e=tileCanvas.getContext('2d',{willReadFrequently:true});
+ const frames={};
+ for(const [id,head,atlas] of [['hair-a',null,atlasA],['hair-b',headB,atlasB],['hair-c',headC,atlasC]]){
+  context.clearRect(0,0,400,500);
+  context.save();context.clip(neckAndHead);
+  context.drawImage(skin,0,0);
+  if(head){context.clearRect(0,0,400,253);context.drawImage(head,0,0);}
+  context.restore();
+  const common=context.getImageData(0,0,400,500);
+  e.clearRect(0,0,248,112);e.drawImage(atlas,0,0);
+  const result={neutral:common};frames[id]=result;
+  ['surprise','laugh'].forEach((key,k)=>{
+   const tile=e.getImageData(k*124,0,124,112).data;
+   const frame=new ImageData(new Uint8ClampedArray(common.data),400,500);
+   for(let y=0;y<112;y++)for(let x=0;x<124;x++){
+    const i=(y*124+x)*4;if(!tile[i+3])continue;
+    const j=((y+113)*400+x+196)*4;
+    if(frame.data[j+3]<248)continue;
+    for(let c=0;c<3;c++)frame.data[j+c]=tile[i+c];
+   }
+   result[key]=frame;
+  });
+ }
  const draw=()=>{
-  const {outfit,expression}=state;
-  context.putImageData(frames[expression],0,0);
+  const {hair,outfit,expression}=state;
+  context.putImageData(frames[hair][expression],0,0);
   context.drawImage(garments[outfit],0,0);
   for(const button of document.querySelectorAll('.buttons button')){
-   button.setAttribute('aria-pressed',String(button.id===outfit||button.id===expression));
+   button.setAttribute('aria-pressed',String(button.id===hair||button.id===outfit||button.id===expression));
   }
-  canvas.setAttribute('aria-label','男主穿'+names[outfit]+'底衣，表情：'+expressions[expression]);
-  info.textContent=names[outfit]+' ／ '+expressions[expression]+'。僅供試穿，不影響遊戲。';
+  canvas.setAttribute('aria-label','男主，'+hairNames[hair]+'，穿'+names[outfit]+'底衣，表情：'+expressions[expression]);
+  info.textContent=hairNames[hair]+' ／ '+names[outfit]+' ／ '+expressions[expression]+'。僅供試穿，不影響遊戲。';
  };
  for(const button of document.querySelectorAll('.buttons button')){
   button.disabled=false;
   button.addEventListener('click',()=>{
-   if(Object.hasOwn(names,button.id))state.outfit=button.id;
+   if(Object.hasOwn(hairNames,button.id))state.hair=button.id;
+   else if(Object.hasOwn(names,button.id))state.outfit=button.id;
    else state.expression=button.id;
    draw();
   });
