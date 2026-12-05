@@ -11644,21 +11644,22 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-layers')==='1
 if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-aligned')==='1'){
  const params=new URLSearchParams(location.search);
  const pendantTest=params.get('portrait-pendant-test')==='1';
- const outfitTrial=pendantTest||params.get('portrait-outfit-test')==='1';
- const neckFit=pendantTest||(outfitTrial&&params.get('portrait-neck-fit')==='1');
+ const bureauTest=!pendantTest&&params.get('portrait-bureau-test')==='1';
+ const outfitTrial=pendantTest||bureauTest||params.get('portrait-outfit-test')==='1';
+ const neckFit=pendantTest||bureauTest||(outfitTrial&&params.get('portrait-neck-fit')==='1');
  const hairTrial=outfitTrial||params.get('portrait-hair-test')==='1';
  const preview=document.createElement('button');
  preview.type='button';preview.id='protagonistAlignedPreview';preview.className='choice';
- preview.textContent=pendantTest?'試戴留燈墜':outfitTrial?'試看男主換衣':hairTrial?'試看男主髮型':'試看男主對齊立繪';
+ preview.textContent=pendantTest?'試戴留燈墜':bureauTest?'試穿調查局制服':outfitTrial?'試看男主換衣':hairTrial?'試看男主髮型':'試看男主對齊立繪';
  $('menuVeil').querySelector('.choices').prepend(preview);
  let ready;
  function loadAligned(){
   if(!ready)ready=new Promise((resolve,reject)=>{
    const script=document.createElement('script');
-   script.src=new URL(hairTrial?'./assets/protagonist_aligned_hair_trial_v1.js'+(pendantTest?'?outfit=14':neckFit?'?outfit=3':outfitTrial?'?outfit=1':''):'./assets/protagonist_aligned_trial_v3.js',location.href).href;
+   script.src=new URL(hairTrial?'./assets/protagonist_aligned_hair_trial_v1.js'+(pendantTest?'?outfit=14':bureauTest?'?outfit=bureau1':neckFit?'?outfit=3':outfitTrial?'?outfit=1':''):'./assets/protagonist_aligned_trial_v3.js',location.href).href;
    script.onload=()=>resolve();
    script.onerror=reject;document.head.appendChild(script);
-  }).then(()=>(hairTrial?window.DungeonProtagonistAlignedHairTrialV1:window.DungeonProtagonistAlignedTrialV3).create({outfitTest:outfitTrial,neckFit,pendantTest})).catch(err=>{ready=null;throw err;});
+  }).then(()=>(hairTrial?window.DungeonProtagonistAlignedHairTrialV1:window.DungeonProtagonistAlignedTrialV3).create({outfitTest:outfitTrial,neckFit,pendantTest,bureauTest})).catch(err=>{ready=null;throw err;});
   return ready;
  }
  preview.onclick=async ()=>{
@@ -11668,7 +11669,7 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-aligned')==='
    const compose=await loadAligned();
    if(cityBusy||activeDialogueSurface()||$('menuVeil').classList.contains('hidden'))return;
    const box=$('sceneDialogue');
-   const state={expression:'neutral',outfit:pendantTest?'henley':'linen',hair:'A',pendant:pendantTest,pendantPosition:'left'};
+   const state={expression:'neutral',outfit:pendantTest?'henley':bureauTest?'bureau':'linen',hair:'A',pendant:pendantTest,pendantPosition:'left'};
    const expressions={
     neutral:['平靜','推薦信在這。'],smile:['微笑','還好，你有來。'],think:['思考','這個記號……剛才在門邊也見過。'],
     surprise:['驚訝','咦，這封信怎麼會在這裡？'],tired:['疲憊','先歇一下，再出門吧。'],determined:['堅定','走吧，該把這件事查清楚了。'],
@@ -11677,7 +11678,7 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-aligned')==='
     shy:['害羞','不用特地謝我。'],angry:['生氣','你早就知道，對吧？'],relieved:['鬆一口氣','還好，總算趕上了。'],
     hurt:['忍痛','沒事，我還能走。'],fear:['害怕','……剛才那個聲音，離得太近了。'],disgust:['嫌惡','這味道……別靠太近。']
    };
-   const clothes={linen:'米白繫帶',henley:'暖灰白亨利領',...(outfitTrial?{uniform:'軍服'}:{})};
+   const clothes={linen:'米白繫帶',henley:'暖灰白亨利領',...(bureauTest?{bureau:'調查局制服'}:outfitTrial?{uniform:'軍服'}:{})};
    function render(focus=1){
     const [name,text]=expressions[state.expression];
     const image=compose(state);
@@ -12157,7 +12158,7 @@ function frame(ms){
   const fullHalf=params.get('portrait-full-half')==='1';
   const aligned=params.get('portrait-aligned')==='1';
   const resumePortrait=params.get('portrait-layers')==='1'&&(fullHalf||concept||params.get('portrait-system')==='1');
-  history.replaceState(null,'',location.pathname+'?campaign=city'+(AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:'')+(aligned?'&portrait-aligned=1'+(params.get('portrait-hair-test')==='1'?'&portrait-hair-test=1':'')+(params.get('portrait-pendant-test')==='1'?'&portrait-pendant-test=1':'')+(params.get('portrait-outfit-test')==='1'?'&portrait-outfit-test=1'+(params.get('portrait-neck-fit')==='1'?'&portrait-neck-fit=1':''):''):'')+(resumePortrait?'&portrait-layers=1&'+(fullHalf?'portrait-full-half=1':concept?'portrait-concept=1':'portrait-system=1'):''));
+  history.replaceState(null,'',location.pathname+'?campaign=city'+(AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:'')+(aligned?'&portrait-aligned=1'+(params.get('portrait-hair-test')==='1'?'&portrait-hair-test=1':'')+(params.get('portrait-pendant-test')==='1'?'&portrait-pendant-test=1':'')+(params.get('portrait-bureau-test')==='1'?'&portrait-bureau-test=1':'')+(params.get('portrait-outfit-test')==='1'?'&portrait-outfit-test=1'+(params.get('portrait-neck-fit')==='1'?'&portrait-neck-fit=1':''):''):'')+(resumePortrait?'&portrait-layers=1&'+(fullHalf?'portrait-full-half=1':concept?'portrait-concept=1':'portrait-system=1'):''));
  }catch{}
 }
 requestAnimationFrame(frame);render();
