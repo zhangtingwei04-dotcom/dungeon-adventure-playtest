@@ -41,7 +41,12 @@
    // Keep only the original uniform. Its older face/skin must never enter the composite.
    const cut=document.createElement('canvas');cut.width=400;cut.height=500;
    const c=cut.getContext('2d');
-   c.clip(new Path2D('M0 250H148L154 252Q151 254 157 260C177 268 210 276 241 283Q250 285 251 295Q252 284 259 281Q279 272 263 267L265 263H400V500H0Z'));
+   // On the new neck, the old rear collar opening projects past the throat.
+   // Trim just that loop; retain the original seam, piping, and front placket.
+   const collarEdge=neckFit
+    ?'Q264 280 268 276Q272 273 275 277H400'
+    :'Q279 272 263 267L265 263H400';
+   c.clip(new Path2D('M0 250H148L154 252Q151 254 157 260C177 268 210 276 241 283Q250 285 251 295Q252 284 259 281'+collarEdge+'V500H0Z'));
    c.drawImage(uniform,0,0);
    const fit=document.createElement('canvas');fit.width=400;fit.height=500;
    const f=fit.getContext('2d');f.imageSmoothingQuality='high';
