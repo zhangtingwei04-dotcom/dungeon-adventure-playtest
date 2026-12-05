@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>新版表情小樣｜迷宮盡頭的燈火</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#151615;color:#e5ddce}
+*{box-sizing:border-box}
+body{margin:0;display:grid;min-height:100svh;place-items:center;padding:16px}
+main{display:flex;align-items:center;gap:24px;width:min(100%,690px);padding:16px;border:1px solid #806450;border-radius:13px;background:#222321}
+figure{margin:0;background:radial-gradient(ellipse at 50% 42%,#58504b,#363131 65%,#2c2827);border:1px solid #8c7056;border-radius:8px;overflow:hidden;width:min(43vw,270px);flex:none}
+canvas{display:block;width:100%;height:auto;aspect-ratio:4/5}
+h1{margin:0 0 6px;font-size:clamp(19px,4vw,27px)}
+p{color:#c6baaa;margin:0 0 14px;line-height:1.55;font-size:14px}
+.buttons{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:11px}
+button{font:inherit;font-size:14px;min-height:44px;padding:0 10px;border:1px solid #866d56;border-radius:6px;color:#e5ddce;background:#33312c;cursor:pointer}
+button[aria-pressed=true]{color:#211d17;background:#d0b193;border-color:#edca9e}
+button:focus-visible,select:focus-visible{outline:2px solid #f0d6a9;outline-offset:2px}
+.expression{display:grid;gap:4px;margin-bottom:11px;max-width:295px;color:#c6baaa;font-size:13px}
+select{width:100%;min-height:44px;border:1px solid #866d56;border-radius:6px;background:#33312c;color:#e5ddce;font:inherit;font-size:16px;padding:0 8px}
+small{display:block;color:#bfb1a0;min-height:2.8em;line-height:1.4}
+@media(orientation:landscape){figure{width:min(46vw,calc((100svh - 68px)*.8),270px)}}
+@media(max-width:510px) and (orientation:portrait){main{flex-direction:column;gap:14px;text-align:center}figure{width:min(70vw,250px)}.buttons{justify-content:center}.expression{margin-inline:auto}}
+</style>
+</head>
+<body><main>
+<figure><canvas id="portrait" width="400" height="500" role="img" aria-label="男主穿米白繫帶底衣"></canvas></figure>
+<section aria-labelledby="title">
+<h1 id="title">新版表情小樣</h1>
+<p>用右版底圖試三個新版表情。先固定側分髮型，只測表情與底衣。</p>
+<div class="buttons" role="group" aria-label="切換底衣">
+<button id="linen" data-outfit="linen" type="button" aria-pressed="true" disabled>米白繫帶</button>
+<button id="henley" data-outfit="henley" type="button" aria-pressed="false" disabled>暖灰白亨利領</button>
+</div>
+<label class="expression" for="expression">新版表情（3 種）
+<select id="expression" disabled></select>
+</label>
+<small id="status" aria-live="polite">正在載入素材…</small>
+</section>
+</main>
+<script>
+'use strict';
+const canvas=document.getElementById('portrait'),ctx=canvas.getContext('2d',{willReadFrequently:true});
+const select=document.getElementById('expression'),info=document.getElementById('status');
+const outfitNames={linen:'米白繫帶',henley:'暖灰白亨利領'};
+const emotions={neutral:'平靜',tired:'疲憊',sad:'難過'};
+const state={outfit:'linen',expression:'neutral'};
+async function load(url,width,height){
+ const i=new Image();i.src=url;await i.decode();
+ if(i.naturalWidth!==width||i.naturalHeight!==height)throw Error('Wrong portrait geometry');
+ return i;
+}
+const garment='./assets/portrait-underlayers/',head='./assets/portrait-head-rebuild/';
+Promise.all([
+ load(garment+'skin-r2.webp',400,500),
+ load(garment+'linen-r2.webp',400,500),
+ load(garment+'henley-r2.webp',400,500),
+ load(head+'head-01-v1.webp',400,262),
+ load(head+'head-05-v1.webp',400,262),
+ load(head+'head-07-v1.webp',400,262)
+]).then(([skin,linen,henley,neutral,tired,sad])=>{
+ const wardrobe={linen,henley},heads={neutral,tired,sad};
+ const neck=new Path2D('M0 0H400V264H300L292 297L280 351L257 355L227 313L173 283L130 264H0Z');
+ ctx.save();ctx.clip(neck);ctx.drawImage(skin,0,0);ctx.clearRect(0,0,400,262);ctx.restore();
+ const neckOnly=ctx.getImageData(0,0,400,500);
+ function render(){
+  ctx.putImageData(neckOnly,0,0);
+  // The area where the head goes is empty. There is never an old face under the new face.
+  ctx.drawImage(heads[state.expression],0,0);
+  ctx.drawImage(wardrobe[state.outfit],0,0);
+  for(const button of document.querySelectorAll('button[data-outfit]')){
+   button.setAttribute('aria-pressed',String(button.dataset.outfit===state.outfit));
+  }
+  const text=outfitNames[state.outfit]+' ／ '+emotions[state.expression];
+  info.textContent=text+'。獨立小樣，不影響遊戲。';
+  canvas.setAttribute('aria-label','男主，'+text);
+ }
+ for(const button of document.querySelectorAll('button[data-outfit]')){
+  button.disabled=false;button.onclick=()=>{state.outfit=button.dataset.outfit;render();};
+ }
+ for(const [value,label] of Object.entries(emotions))select.add(new Option(label,value));
+ select.disabled=false;select.onchange=()=>{if(Object.hasOwn(emotions,select.value)){state.expression=select.value;render();}};
+ render();
+}).catch(()=>{info.textContent='素材暫時載入失敗，請重新整理。';});
+</script></body></html>
