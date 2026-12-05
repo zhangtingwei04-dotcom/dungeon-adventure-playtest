@@ -3443,11 +3443,11 @@ html.stage-locked #app #sceneStage #sceneDialoguePortrait::after{
 /* Keep all scene actions and the three information cells untouched. */
 
 /* The cutout uses only its alpha silhouette; keep the original dialogue glass. */
-html.stage-locked #app #sceneStage #sceneDialoguePortrait:has(img[src$="/protagonist-dialogue-male-alpha-v1.webp"]){
+html.stage-locked #app #sceneStage #sceneDialoguePortrait:has(img[src*="/protagonist-dialogue-male-alpha-v1"][src$=".webp"]){
  border:0;border-radius:0;background:none;box-shadow:none;overflow:visible;
 }
-html.stage-locked #app #sceneStage #sceneDialoguePortrait:has(img[src$="/protagonist-dialogue-male-alpha-v1.webp"])::after{content:none;}
-html.stage-locked #app #sceneStage #sceneDialoguePortrait img[src$="/protagonist-dialogue-male-alpha-v1.webp"]{
+html.stage-locked #app #sceneStage #sceneDialoguePortrait:has(img[src*="/protagonist-dialogue-male-alpha-v1"][src$=".webp"])::after{content:none;}
+html.stage-locked #app #sceneStage #sceneDialoguePortrait img[src*="/protagonist-dialogue-male-alpha-v1"][src$=".webp"]{
  object-fit:contain;object-position:center bottom;
 }
 
@@ -11491,13 +11491,24 @@ $('hudWeatherBtn').onclick=()=>{ syncWakeDressSetting();syncActualTimeInput();$(
 $('timePreviewTag').onclick=()=>{previewPeriod=null;previewWeather=null;previewWind=null;previewWindDir=null;syncTimeAtmosphere();renderHotspots();renderPlaceDrawer();renderSceneInfoBar();};
 // Explicitly opt in; this sample never changes the actor, inventory, or save.
 if(CITY_NATIVE&&new URLSearchParams(location.search).get('protagonist-dialogue')==='1'){
+ const lines=[
+  ['', '推薦信在這。'],
+  ['smile', '還好，沒被我夾進哪本書裡。'],
+  ['think', '報到的地址……是在河對岸吧？'],
+  ['surprise', '咦，已經這麼晚了？']
+ ].map(([expression,text])=>{
+  const suffix=expression?'-'+expression:'';
+  const image=new URL('./assets/protagonist-dialogue-male-alpha-v1'+suffix+'.webp',location.href).href;
+  return {kind:'speech',speaker:'主角',portrait:'protagonist',image,text};
+ });
+ // Load the four cutouts in the opted-in preview only, before the first tap.
+ const preloaded=lines.map(({image})=>{const pic=new Image();pic.src=image;return pic;});
  const preview=document.createElement('button');
  preview.type='button';preview.id='protagonistDialoguePreview';preview.className='choice';preview.textContent='試看男主對話';
  preview.onclick=()=>{
   if(cityBusy||activeDialogueSurface())return;
   $('menuVeil').classList.add('hidden');
-  const image=new URL('./assets/protagonist-dialogue-male-alpha-v1.webp',location.href).href;
-  openSceneDialogue(['推薦信在這。','差不多該出門了。'].map(text=>({kind:'speech',speaker:'主角',portrait:'protagonist',image,text})),'city-protagonist-preview');
+  openSceneDialogue(lines.map((line,i)=>({...line,image:preloaded[i].src})),'city-protagonist-preview');
   $('sceneDialogueNext').focus({preventScroll:true});
  };
  $('menuVeil').querySelector('.choices').prepend(preview);
