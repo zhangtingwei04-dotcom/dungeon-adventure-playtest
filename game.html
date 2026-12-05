@@ -11640,6 +11640,39 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-layers')==='1
   finally{preview.textContent=title;preview.disabled=false;}
  };
 }
+// First-floor lobby preview is opt-in and never changes residence routes.
+if(CITY_NATIVE&&new URLSearchParams(location.search).get('lobby-trial')==='1'){
+ const entry=document.createElement('button');
+ entry.type='button';entry.id='lobbyTrialEntry';entry.className='choice';entry.textContent='試玩一樓大廳';
+ $('menuVeil').querySelector('.choices').prepend(entry);
+ let loaded,lab;
+ function load(){
+  if(!loaded)loaded=new Promise((resolve,reject)=>{
+   const script=document.createElement('script');script.src='./assets/lobby_trial_v1.js?v=1';
+   script.onload=resolve;script.onerror=reject;document.head.append(script);
+  }).catch(error=>{loaded=null;throw error;});
+  return loaded;
+ }
+ entry.onclick=async ()=>{
+  if(entry.disabled||cityBusy||activeDialogueSurface())return;
+  entry.disabled=true;
+  try{
+   await load();
+   if($('menuVeil').classList.contains('hidden')||cityBusy||activeDialogueSurface())return;
+   lab??=window.DungeonLobbyTrialV1.mount({
+    sample:({kind,minute})=>{
+     const engine=window.DungeonWeatherV1;
+     const m=minute??previewLightMinute()??s.worldMinutes;
+     const data=engine.visualAt(engine.seedFor(s),s.worldMinutes,'rental-street',{kind:kind??previewWeather,lightMinute:m});
+     return {...data,minute:m};
+    },
+    returnFocus:()=>$('hudSettingsBtn').focus({preventScroll:true})
+   });
+   $('menuVeil').classList.add('hidden');lab.open();
+  }catch(error){console.warn(error);toast('大廳試玩暫時無法載入，請重試。');}
+  finally{entry.disabled=false;}
+ };
+}
 // Isolated use of the aligned portraits in the original city dialogue surface.
 if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-aligned')==='1'){
  const params=new URLSearchParams(location.search);
@@ -12158,7 +12191,7 @@ function frame(ms){
   const fullHalf=params.get('portrait-full-half')==='1';
   const aligned=params.get('portrait-aligned')==='1';
   const resumePortrait=params.get('portrait-layers')==='1'&&(fullHalf||concept||params.get('portrait-system')==='1');
-  history.replaceState(null,'',location.pathname+'?campaign=city'+(AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:'')+(aligned?'&portrait-aligned=1'+(params.get('portrait-hair-test')==='1'?'&portrait-hair-test=1':'')+(params.get('portrait-pendant-test')==='1'?'&portrait-pendant-test=1':'')+(params.get('portrait-bureau-test')==='1'?'&portrait-bureau-test=1':'')+(params.get('portrait-outfit-test')==='1'?'&portrait-outfit-test=1'+(params.get('portrait-neck-fit')==='1'?'&portrait-neck-fit=1':''):''):'')+(resumePortrait?'&portrait-layers=1&'+(fullHalf?'portrait-full-half=1':concept?'portrait-concept=1':'portrait-system=1'):''));
+  history.replaceState(null,'',location.pathname+'?campaign=city'+(params.get('lobby-trial')==='1'?'&lobby-trial=1':'')+(AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:'')+(aligned?'&portrait-aligned=1'+(params.get('portrait-hair-test')==='1'?'&portrait-hair-test=1':'')+(params.get('portrait-pendant-test')==='1'?'&portrait-pendant-test=1':'')+(params.get('portrait-bureau-test')==='1'?'&portrait-bureau-test=1':'')+(params.get('portrait-outfit-test')==='1'?'&portrait-outfit-test=1'+(params.get('portrait-neck-fit')==='1'?'&portrait-neck-fit=1':''):''):'')+(resumePortrait?'&portrait-layers=1&'+(fullHalf?'portrait-full-half=1':concept?'portrait-concept=1':'portrait-system=1'):''));
  }catch{}
 }
 requestAnimationFrame(frame);render();
