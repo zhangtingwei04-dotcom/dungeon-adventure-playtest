@@ -11640,6 +11640,57 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-layers')==='1
   finally{preview.textContent=title;preview.disabled=false;}
  };
 }
+// Isolated use of the aligned portraits in the original city dialogue surface.
+if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-aligned')==='1'){
+ const preview=document.createElement('button');
+ preview.type='button';preview.id='protagonistAlignedPreview';preview.className='choice';
+ preview.textContent='試看男主對齊立繪';
+ $('menuVeil').querySelector('.choices').prepend(preview);
+ let ready;
+ function loadAligned(){
+  if(!ready)ready=new Promise((resolve,reject)=>{
+   const script=document.createElement('script');
+   script.src=new URL('./assets/protagonist_aligned_trial_v1.js',location.href).href;
+   script.onload=()=>resolve();
+   script.onerror=reject;document.head.appendChild(script);
+  }).then(()=>window.DungeonProtagonistAlignedTrialV1.create()).catch(err=>{ready=null;throw err;});
+  return ready;
+ }
+ preview.onclick=async ()=>{
+  if(cityBusy||activeDialogueSurface()||preview.disabled)return;
+  const title=preview.textContent;preview.disabled=true;preview.textContent='載入立繪…';
+  try{
+   const compose=await loadAligned();
+   if(cityBusy||activeDialogueSurface()||$('menuVeil').classList.contains('hidden'))return;
+   const box=$('sceneDialogue');
+   const state={expression:'neutral',outfit:'linen'};
+   const expressions={neutral:['平靜','推薦信在這。'],tired:['疲憊','先歇一下，再出門吧。'],sad:['難過','這封信，本來想讓他也看看。']};
+   const clothes={linen:'米白繫帶',henley:'暖灰白亨利領'};
+   function render(focus=1){
+    const [name,text]=expressions[state.expression];
+    const image=compose(state);
+    $('menuVeil').classList.add('hidden');
+    box.dataset.portraitTrial='expressions';
+    openSceneDialogue([{kind:'speech',speaker:'主角',portrait:'protagonist',text,image}],
+     'city-protagonist-aligned-preview',[
+      {label:'服裝：'+clothes[state.outfit],fn:()=>{state.outfit=state.outfit==='linen'?'henley':'linen';render(0);}},
+      {label:'表情：'+name,fn:()=>{}},
+      {label:'結束測試',fn:()=>{delete box.dataset.portraitTrial;$('hudSettingsBtn').focus({preventScroll:true});}}
+     ]);
+    const choices=$('sceneDialogueChoices'), select=document.createElement('select');
+    select.className='portrait-expression-select';
+    select.setAttribute('aria-label','選擇表情');
+    for(const [key,[label]] of Object.entries(expressions))select.add(new Option('表情：'+label,key));
+    select.value=state.expression;
+    select.onchange=()=>{if(Object.hasOwn(expressions,select.value)){state.expression=select.value;render(1);}};
+    choices.children[1].replaceWith(select);
+    choices.children[focus]?.focus({preventScroll:true});
+   }
+   render();
+  }catch{toast('立繪素材暫時無法載入，請再試一次。');}
+  finally{preview.textContent=title;preview.disabled=false;}
+ };
+}
 // Standalone opt-in fit check for the selected linen home portrait only.
 if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-lace')==='1'){
  const preview=document.createElement('button');
@@ -12052,8 +12103,9 @@ function frame(ms){
   const params=new URLSearchParams(location.search);
   const concept=params.get('portrait-concept')==='1';
   const fullHalf=params.get('portrait-full-half')==='1';
+  const aligned=params.get('portrait-aligned')==='1';
   const resumePortrait=params.get('portrait-layers')==='1'&&(fullHalf||concept||params.get('portrait-system')==='1');
-  history.replaceState(null,'',location.pathname+'?campaign=city'+(AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:'')+(resumePortrait?'&portrait-layers=1&'+(fullHalf?'portrait-full-half=1':concept?'portrait-concept=1':'portrait-system=1'):''));
+  history.replaceState(null,'',location.pathname+'?campaign=city'+(AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:'')+(aligned?'&portrait-aligned=1':'')+(resumePortrait?'&portrait-layers=1&'+(fullHalf?'portrait-full-half=1':concept?'portrait-concept=1':'portrait-system=1'):''));
  }catch{}
 }
 requestAnimationFrame(frame);render();
