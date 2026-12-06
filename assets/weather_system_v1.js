@@ -91,10 +91,14 @@ window.DungeonWeatherV1=(function(){
   const soil=clamp((previous.soil||0)+h*(rain*.32-evap*.38)+melt*.68,0,1);
   const plantWet=clamp((previous.plantWet||0)+h*(rain*.56+(kind==='fog'?.075:0)-evap*.84)+melt*.32,0,1);
   const puddles=clamp((previous.puddles||0)+h*(rain*.30*(.35+.65*soil)-evap*.72-.025*profile.drain)+melt*.63,0,1);
+  // Shallow overflow is fed by sustained storm rain and drains separately.
+  // Ordinary rain can keep the main hollows wet but does not create storm overflow.
+  const stormOverflow=Math.min(puddles,clamp((previous.stormOverflow||0)+h*
+   (kind==='storm'?.58*profile.rain*(.35+.65*soil):-(.11*profile.drain+evap*.48)),0,1));
   const frost=clamp((previous.frost||0)+h*(temp<=0?.14*(.35+.65*plantWet)+(k.snow||0)*.08:-(.055+temp*.018)),0,1);
-  return {snowCover,soil,plantWet,puddles,frost,wet:clamp(soil*.7+puddles*.3,0,1),...waterFreezeStep(previous,temp,minutes,kind)};
+  return {snowCover,soil,plantWet,puddles,stormOverflow,frost,wet:clamp(soil*.7+puddles*.3,0,1),...waterFreezeStep(previous,temp,minutes,kind)};
  }
- const emptyEnvironment=()=>({snowCover:0,soil:0,plantWet:0,puddles:0,frost:0,wet:0,poolIce:0,edgeIce:0,flowIce:0,iceSnow:0});
+ const emptyEnvironment=()=>({snowCover:0,soil:0,plantWet:0,puddles:0,stormOverflow:0,frost:0,wet:0,poolIce:0,edgeIce:0,flowIce:0,iceSnow:0});
  function at(seed,minutes,locationId='wreck'){
   const block=Math.floor(Math.max(0,Number(minutes)||0)/180);
   const key=String(seed??'world');let history=histories.get(key);

@@ -30,3 +30,21 @@ test('front and left views share a lamp clock regardless of preview weather',()=
  assert.equal(frontLevels(1200,'rain').dark,1);
  assert(frontLevels(720,'rain').weather<frontLevels(720,'clear').weather);
 });
+
+test('storm fills additional hollows over time and recedes after the storm',()=>{
+ const {readFileSync}=require('node:fs'),{runInNewContext}=require('node:vm');
+ const ctx={window:{}};runInNewContext(readFileSync(require.resolve('../assets/weather_system_v1.js'),'utf8'),ctx);
+ const w=ctx.window.DungeonWeatherV1;
+ const profile=w.profileFor('rental-street');
+ const steadyRain=w.environmentStep({},'rain',18,180,profile);
+ const storm=w.environmentStep({},'storm',18,180,profile);
+ const laterRain=w.environmentStep(storm,'rain',18,75,profile);
+ assert(steadyRain.puddles>0);assert.equal(steadyRain.stormOverflow,0);
+ assert.equal(w.environmentStep({},'storm',18,0,profile).stormOverflow,0);
+ assert(storm.stormOverflow>=.45&&storm.stormOverflow<=storm.puddles);
+ assert(laterRain.stormOverflow>0&&laterRain.stormOverflow<storm.stormOverflow);
+ assert.equal(s(720,'rain',{actual:steadyRain}).overflow,0);
+ assert.equal(s(720,'storm',{actual:storm}).overflow,1);
+ const preview=stateAt({mode:'storm',weather:{kind:'storm'},actual:storm},{water:.40,overflow:.18});
+ assert.equal(preview.water,.40);assert.equal(preview.overflow,.18);
+});

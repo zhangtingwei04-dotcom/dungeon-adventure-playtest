@@ -29,6 +29,7 @@
   // Puddles use the authoritative accumulated rain history, not the instantaneous rain particle count.
   const wet=mode==='auto'?clamp((actual.wet||0)*2.4):clamp(preview?.wet||0);
   const water=mode==='auto'?smooth(.027,.33,actual.puddles||0):clamp(preview?.water||0);
+  const overflow=mode==='auto'?smooth(.025,.45,actual.stormOverflow||0):clamp(preview?.overflow||0);
   const solar=smooth(355,485,t)*(1-smooth(1015,1120,t));
   const castStrength=(weather.kind==='clear'?.53:weather.kind==='cloudy'?.12:0)*solar*(1-.65*approach);
   const q=t<720?smooth(480,720,t):smooth(720,1060,t);
@@ -36,7 +37,7 @@
   const lamp=lampAt(minute);
   const brightness=clamp(light.outsideBrightness??1);
   const night=1-smooth(.08,.65,brightness);
-  return {t,cloud:Math.max(cloud,clamp(approach)*.8),rain,snow,wet,water,lamp,brightness,night,castStrength,cast:[mix(from[0],to[0],q),mix(from[1],to[1],q)],snowCover:mode==='auto'?clamp(actual.snowCover||0):snow*.48,fog:clamp(weather.fog||0),wind:clamp(weather.wind||0),dir:clamp(weather.windDir??-1,-1,1)};
+  return {t,cloud:Math.max(cloud,clamp(approach)*.8),rain,snow,wet,water,overflow,lamp,brightness,night,castStrength,cast:[mix(from[0],to[0],q),mix(from[1],to[1],q)],snowCover:mode==='auto'?clamp(actual.snowCover||0):snow*.48,fog:clamp(weather.fog||0),wind:clamp(weather.wind||0),dir:clamp(weather.windDir??-1,-1,1)};
  }
  function trace(g,p){g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();}
  function radial(g,x,y,rx,ry,a,color,edge=.42){
@@ -118,7 +119,7 @@
   const make=(w,h)=>{const o=doc.createElement('canvas');o.width=w;o.height=h;return o.getContext('2d');};
   const sky=make(W,368),pool=make(240,96);
   const file=n=>new URL(n+'.webp',ASSETS).href;
-  const imgs={};let load=null,ready=false,shown=false,raf=0,last=-Infinity,m=null,preview={mode:'auto',at:0,wet:0,water:0},animFrom=null;
+  const imgs={};let load=null,ready=false,shown=false,raf=0,last=-Infinity,m=null,preview={mode:'auto',at:0,wet:0,water:0,overflow:0},animFrom=null;
   const reduce=win.matchMedia('(prefers-reduced-motion: reduce)');
   const particle=Array.from({length:132},(_,i)=>[fract(i*.6423+.31),fract(i*.5227+.18),fract(i*.3319+.42),fract(i*.97144+.1)]);
   function fract(v){return v-Math.floor(v);}
@@ -131,11 +132,16 @@
   function moisture(now,input){
    if(input.mode==='auto')return null;
    const d=Math.max(0,now-preview.at),r=input.weather?.rain||0;
+   const storm=input.weather?.kind==='storm';
+   const overflow=storm
+    ?Math.max(preview.overflow,reduce.matches?.81:smooth(2100,9300,d))
+    :preview.overflow*(1-smooth(1200,15500,d));
    if(r>.05){
     return {wet:Math.max(preview.wet,reduce.matches?.65:.82*smooth(500,5700,d)),
-     water:Math.max(preview.water,reduce.matches?.54:(r>.5?1:.54)*smooth(3500,12500,d))};
+     water:Math.max(preview.water,reduce.matches?.54:(r>.5?1:.54)*smooth(storm?2300:3500,storm?9000:12500,d)),overflow};
    }
-   return {wet:preview.wet*(1-.91*smooth(0,18500,d)),water:preview.water*(1-smooth(2400,15000,d))};
+   return {wet:preview.wet*(1-.91*smooth(0,18500,d)),water:preview.water*(1-smooth(2400,15000,d)),overflow};
+
   }
   function schedule(){if(shown&&ready&&!doc.hidden&&!raf)raf=win.requestAnimationFrame(draw);}
   function update(active,input){
@@ -143,7 +149,7 @@
    if(input){
     if(input.mode!==preview.mode){
      const now=win.performance.now(),prev=m?moisture(now,m):null;
-     preview={mode:input.mode,at:now,wet:input.mode==='auto'?0:prev?.wet||0,water:input.mode==='auto'?0:prev?.water||0};
+     preview={mode:input.mode,at:now,wet:input.mode==='auto'?0:prev?.wet||0,water:input.mode==='auto'?0:prev?.water||0,overflow:input.mode==='auto'?0:prev?.overflow||0};
      if(m&&m.weather.kind!==input.weather.kind){
       animFrom={at:now,light:m.light,weather:m.weather,cloud:stateAt(m).cloud};
      }
@@ -157,17 +163,20 @@
   }
   // Hand-placed hollows on the road surface, kept away from pavements and props.
   const hollows=[
-   {x:494,y:528,w:218,h:79,min:.025,max:.74,alpha:.92,shape:[[.03,.59],[.07,.49],[.17,.44],[.22,.34],[.34,.33],[.40,.25],[.55,.25],[.61,.29],[.71,.24],[.82,.32],[.86,.39],[.94,.44],[.98,.56],[.94,.65],[.85,.66],[.81,.76],[.66,.76],[.59,.86],[.45,.80],[.34,.87],[.25,.80],[.16,.82],[.09,.71]]},
-   {x:421,y:473,w:103,h:35,min:.27,max:.89,alpha:.70,shape:[[.03,.56],[.11,.40],[.29,.37],[.37,.26],[.56,.31],[.65,.24],[.78,.34],[.93,.41],[.97,.52],[.91,.66],[.78,.67],[.69,.80],[.52,.73],[.43,.81],[.29,.70],[.15,.73]]},
+   {x:494,y:528,w:218,h:79,growX:1.36,growY:1.22,min:.025,max:.74,alpha:.92,shape:[[.03,.59],[.07,.49],[.17,.44],[.22,.34],[.34,.33],[.40,.25],[.55,.25],[.61,.29],[.71,.24],[.82,.32],[.86,.39],[.94,.44],[.98,.56],[.94,.65],[.85,.66],[.81,.76],[.66,.76],[.59,.86],[.45,.80],[.34,.87],[.25,.80],[.16,.82],[.09,.71]]},
+   {x:421,y:473,w:103,h:35,growX:1.20,growY:1.14,min:.27,max:.89,alpha:.70,shape:[[.03,.56],[.11,.40],[.29,.37],[.37,.26],[.56,.31],[.65,.24],[.78,.34],[.93,.41],[.97,.52],[.91,.66],[.78,.67],[.69,.80],[.52,.73],[.43,.81],[.29,.70],[.15,.73]]},
    {x:532,y:438,w:81,h:23,min:.33,max:.90,alpha:.66,distant:true,shape:[[.04,.56],[.15,.44],[.31,.40],[.42,.29],[.62,.35],[.73,.27],[.89,.39],[.97,.52],[.90,.66],[.76,.62],[.65,.76],[.48,.70],[.29,.76],[.13,.67]]},
-   {x:357,y:402,w:53,h:14,min:.43,max:.95,alpha:.65,distant:true,shape:[[.04,.63],[.14,.44],[.31,.45],[.47,.29],[.63,.36],[.77,.32],[.92,.42],[.97,.57],[.84,.66],[.70,.64],[.56,.79],[.37,.71],[.23,.76],[.11,.70]]}
+   {x:357,y:402,w:53,h:14,min:.43,max:.95,alpha:.65,distant:true,shape:[[.04,.63],[.14,.44],[.31,.45],[.47,.29],[.63,.36],[.77,.32],[.92,.42],[.97,.57],[.84,.66],[.70,.64],[.56,.79],[.37,.71],[.23,.76],[.11,.70]]},
+   {x:655,y:467,w:126,h:44,min:.23,max:.90,alpha:.73,stormOnly:true,shape:[[.04,.52],[.10,.43],[.30,.37],[.35,.28],[.56,.33],[.69,.24],[.79,.32],[.89,.46],[.97,.48],[.94,.64],[.81,.70],[.68,.65],[.55,.79],[.37,.69],[.23,.76],[.13,.64]]},
+   {x:328,y:511,w:112,h:42,min:.40,max:.96,alpha:.80,stormOnly:true,shape:[[.03,.58],[.12,.52],[.21,.41],[.33,.39],[.46,.28],[.56,.38],[.70,.25],[.78,.40],[.93,.44],[.98,.57],[.86,.67],[.72,.68],[.60,.79],[.48,.73],[.36,.83],[.26,.73],[.13,.76]]}
   ];
   function drawPuddle(s,sec,motion){
    for(const [index,h] of hollows.entries()){
-    const fill=smooth(h.min,h.max,s.water);
+    const fill=smooth(h.min,h.max,h.stormOnly?Math.min(s.water,s.overflow):s.water);
     if(fill<.012)continue;
     const w=pool.canvas.width, hh=pool.canvas.height;
-    const scale=.73+fill*.27, destW=h.w*scale,destH=h.h*scale;
+    const scale=.73+fill*.27, grow=s.overflow*fill;
+    const destW=h.w*scale*mix(1,h.growX||1,grow),destH=h.h*scale*mix(1,h.growY||1,grow);
     const x=h.x+(h.w-destW)*.5,y=h.y+(h.h-destH)*.5;
     const pts=h.shape.map(([u,v])=>[u*w,v*hh]);
     const outline=()=>{
@@ -279,8 +288,8 @@
    canvas.dataset.weather=m.weather.kind;
    canvas.dataset.sun=s.castStrength>.015?'on':'off';
    canvas.dataset.lamps=s.lamp>.1?'on':'off';
-   canvas.dataset.water=s.water.toFixed(2);canvas.dataset.wet=s.wet.toFixed(2);
-   const evolving=m.mode!=='auto'&&now-preview.at<19000&&(m.weather.rain||preview.water||preview.wet);
+   canvas.dataset.water=s.water.toFixed(2);canvas.dataset.overflow=s.overflow.toFixed(2);canvas.dataset.wet=s.wet.toFixed(2);
+   const evolving=m.mode!=='auto'&&now-preview.at<19000&&(m.weather.rain||preview.water||preview.wet||preview.overflow);
    if(mv&&(s.cloud>.01||s.rain>.01||s.snow>.01||settling||evolving))schedule();
   }
   doc.addEventListener('visibilitychange',()=>{if(doc.hidden&&raf){win.cancelAnimationFrame(raf);raf=0;}else schedule();});
