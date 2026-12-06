@@ -240,7 +240,13 @@
     // The hinge is the painted book's spine. Only the far edge travels.
     const outer=thumbX+4*Math.cos(Math.PI*turn),top=thumbX-3*Math.cos(Math.PI*turn);
     const paper=g.createLinearGradient(683,487,outer+.01,thumbY);
-    paper.addColorStop(0,'#b98655');paper.addColorStop(.47,'#edc894');paper.addColorStop(1,'#ffe1b1');
+    // Match the aged ledger, and shade the paper as it turns edge-on.
+    // A pale edge highlight becomes a white streak at mobile scale.
+    const edgeOn=1-Math.abs(Math.cos(Math.PI*turn));
+    paper.addColorStop(0,'#aa784d');
+    const shadePaper=(r,g,b)=>'rgb('+[r-edgeOn*18,g-edgeOn*18,b-edgeOn*14].map(Math.round).join(',')+')';
+    paper.addColorStop(.55,shadePaper(195,154,112));
+    paper.addColorStop(1,shadePaper(199,158,115));
     g.globalAlpha=easePage((dt-175)/80)*(1-easePage((dt-745)/55));
     g.beginPath();g.moveTo(683,489);
     g.bezierCurveTo(683+(top-683)*.58,486-17*uplift,top-4*uplift,thumbY-8,top,thumbY-7);
@@ -263,8 +269,6 @@
    g.beginPath();g.moveTo(704,489);g.quadraticCurveTo(bend,Math.min(490,y+5),x,y);
    g.lineWidth=7.2;g.strokeStyle='#8e7460';g.stroke();
    g.lineWidth=5.9;g.strokeStyle='#c2aa90';g.stroke();
-   g.beginPath();g.moveTo(704,488);g.quadraticCurveTo(bend,Math.min(489,y+4),x,y-1);
-   g.lineWidth=1.3;g.strokeStyle='#e2c9aa';g.stroke();
    g.beginPath();g.ellipse(x+(x<704?-1.8:1.8),y+.1,4.1,2.45,(y-489)*.022,0,Math.PI*2);
    g.fillStyle='#d4a380';g.fill();g.lineWidth=.6;g.strokeStyle='#92654c';g.stroke();
    g.globalAlpha=1;
