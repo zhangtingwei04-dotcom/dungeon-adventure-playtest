@@ -214,7 +214,7 @@
    up.src=asset('nora-scene-'+look+'-eyes-up-v1.webp');
    island.append(i);return [look,record];
   })):null;
-  // A desk-space overlay: the hand and loose page can pass in front of the
+  // A desk-space overlay: only the loose page can pass in front of the
   // ledger without moving the portrait, its desk mask, or the painted book.
   const pageFx=reverseArt?doc.createElement('canvas'):null;
   const pageCtx=pageFx?.getContext('2d');
@@ -231,48 +231,37 @@
    const g=pageCtx;
    g.clearRect(638,461,94,46);
    const turn=easePage((dt-230)/570),uplift=Math.sin(Math.PI*turn);
-   const reach=easePage(dt/230),back=easePage((dt-800)/260);
    const sweep=Math.cos(Math.PI*turn);
    // Slide one loose corner across the gutter. The rear edge and the gutter
-   // stay low while the rounded near corner follows her pinching fingers.
-   const thumbX=683+32*sweep,thumbY=495-6.8*uplift;
+   // stay low while the rounded near corner rolls across the open book.
+   const tipX=683+32*sweep,tipY=495-6.8*uplift;
    if(dt>=175&&dt<800){
-    const spread=thumbX-683;
+    const spread=tipX-683;
     const rear=683+spread*.76-4+3*uplift;
-    const near=thumbX+2*sweep;
+    const near=tipX+2*sweep;
     const rearY=491-1.2*uplift;
-    const shade=g.createRadialGradient(thumbX,495,0,thumbX,495,15);
+    const shade=g.createRadialGradient(tipX,495,0,tipX,495,15);
     shade.addColorStop(0,'rgba(48,22,10,'+(.24*uplift)+')');shade.addColorStop(1,'rgba(48,22,10,0)');
-    g.fillStyle=shade;g.beginPath();g.ellipse(thumbX,495,15,2.25,0,0,Math.PI*2);g.fill();
-    const paper=g.createLinearGradient(683,499,thumbX+.01,thumbY);
+    g.fillStyle=shade;g.beginPath();g.ellipse(tipX,495,15,2.25,0,0,Math.PI*2);g.fill();
+    const paper=g.createLinearGradient(683,499,tipX+.01,tipY);
     paper.addColorStop(0,'#aa784d');paper.addColorStop(.65,'#c0986e');paper.addColorStop(1,'#b78d64');
     g.globalAlpha=easePage((dt-175)/80)*(1-easePage((dt-745)/55));
     g.beginPath();g.moveTo(683,490);
     g.bezierCurveTo(683+spread*.26,491,683+spread*.62,rearY+.8,rear,rearY);
-    g.bezierCurveTo(rear+3,rearY-.3,near-2,thumbY-1.7,near,thumbY);
-    g.bezierCurveTo(near+1,thumbY+1.7,683+spread*.61,496.2,684,498.2);
+    g.bezierCurveTo(rear+3,rearY-.3,near-2,tipY-1.7,near,tipY);
+    g.bezierCurveTo(near+1,tipY+1.7,683+spread*.61,496.2,684,498.2);
     g.quadraticCurveTo(682,495,683,490);g.closePath();
     g.fillStyle=paper;g.fill();
-    // A soft underside fold ends beneath the fingers, never a bright rim.
+    // Shade only the soft underside fold, without adding a bright rim.
     g.save();g.clip();g.globalAlpha*=uplift*.32;
     g.beginPath();g.moveTo(rear,rearY);
-    g.bezierCurveTo(rear+2,rearY+.7,near-1,thumbY,near,thumbY);
-    g.bezierCurveTo(near-5,thumbY+4,683+spread*.56,496.2,684,498.2);
-    g.bezierCurveTo(683+spread*.61,496.2,near+1,thumbY+1.7,near,thumbY);
-    g.quadraticCurveTo(near-2,thumbY-1.7,rear,rearY);g.closePath();
+    g.bezierCurveTo(rear+2,rearY+.7,near-1,tipY,near,tipY);
+    g.bezierCurveTo(near-5,tipY+4,683+spread*.56,496.2,684,498.2);
+    g.bezierCurveTo(683+spread*.61,496.2,near+1,tipY+1.7,near,tipY);
+    g.quadraticCurveTo(near-2,tipY-1.7,rear,rearY);g.closePath();
     g.fillStyle='#805334';g.fill();g.restore();
     g.globalAlpha=1;
    }
-   const x=704+(thumbX-704)*reach*(1-back),y=490+(thumbY-490)*reach*(1-back);
-   const bend=704+(x-704)*.48;
-   g.globalAlpha=easePage(dt/90)*(1-easePage((dt-960)/100));
-   g.lineCap='round';
-   g.beginPath();g.moveTo(704,489);g.quadraticCurveTo(bend,Math.min(490,y+5),x,y);
-   g.lineWidth=7.2;g.strokeStyle='#8e7460';g.stroke();
-   g.lineWidth=5.9;g.strokeStyle='#c2aa90';g.stroke();
-   g.beginPath();g.ellipse(x+(x<704?-1.8:1.8),y+.1,4.1,2.45,(y-489)*.022,0,Math.PI*2);
-   g.fillStyle='#d4a380';g.fill();g.lineWidth=.6;g.strokeStyle='#92654c';g.stroke();
-   g.globalAlpha=1;
   }
   let noraPresent=null,noraSpeaking=false,noraWatched=null,noraAnimation=0,noraGaze=0,noraTalkEnd=null;
   let pageTimer=0,pageFrame=0,pageTalk=null;
