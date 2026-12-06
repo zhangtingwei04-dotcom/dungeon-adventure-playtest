@@ -88,27 +88,44 @@
  const fixtures=Object.freeze({
   lamp:['rental-room','吊燈','switch-on','switch-off'],
   'desk-lamp':['rental-room','桌上油燈','desk-lamp-on','desk-lamp-off'],
-  'lobby-lamp':['rental-lobby','壁燈','lobby-lamp-on','lobby-lamp-off'],
-  'lobby-counter-oil':['rental-lobby','櫃檯油燈','counter-oil-on','counter-oil-off']
+  'lobby-lamp':['rental-lobby','壁燈','lobby-lamp-on','lobby-lamp-off']
  });
  const lightMinute=n=>((n%1440)+1440)%1440;
- function serviceLampStrength(minute){
-  const t=lightMinute(minute),clamp=n=>Math.max(0,Math.min(1,n));
-  return Math.max(clamp((t-1065)/35),clamp((375-t)/40));
+ const nightWallLights=t=>t>=1080||t<360;
+ // Return the next schedule boundary in absolute game minutes (including overnight).
+ function lobbyNextLightSwitch(minute){
+  const t=lightMinute(minute),day=minute-t;
+  return day+(t<360?360:t<1080?1080:1800);
  }
- function lightState(a,id,{minute=a.worldMinutes,preview='auto',occupants=0,scene=a.scene}={}){
-  const t=lightMinute(minute);
-  if(id==='corridor-lamps')return preview==='on'||(preview!=='off'&&(t>=1080||t<360));
+ const lobbyCounterShift=Object.freeze({start:14*60,end:22*60});
+ function lobbyLighting(a,{minute,brightness}={}){
+  // Visual previews sample a clock face, never a new saved time or a new override.
+  const preview=Number.isFinite(minute),t=lightMinute(preview?minute:a.worldMinutes);
+  const actual=a.worldMinutes,override=a.flags?.lobbyWallOverrideV1;
+  const wallManual=!preview&&override&&actual<override.until&&override.until===lobbyNextLightSwitch(actual);
+  const wallOn=wallManual?override.on:nightWallLights(t);
+  const clamp=n=>Math.max(0,Math.min(1,n));
+  const wallStrength=wallOn?wallManual?1:t>=1080?.56+.44*clamp((t-1080)/12):.35+.65*clamp((360-t)/10):0;
+  const clerkOnDuty=t>=lobbyCounterShift.start&&t<lobbyCounterShift.end;
+  // The prototype attendant owns this lamp; do not inherit the public wall switch.
+  const counterOil=clerkOnDuty&&(t>=1080||(Number.isFinite(brightness)&&brightness<.62));
+  return {wallOn,wallStrength,wallManual:!!wallManual,clerkOnDuty,counterOil};
+ }
+ function lightState(a,id,{minute,brightness,preview='auto',occupants=0,scene=a.scene}={}){
+  const t=lightMinute(minute??a.worldMinutes);
+  if(id==='corridor-lamps')return preview==='on'||(preview!=='off'&&nightWallLights(t));
   if(id==='washroom-lamps')return scene==='rental-washroom-entry'||scene==='rental-washroom'||Number(occupants)>0;
-  const value=a.flags?.furnitureOpen?.[id];
-  if(id==='lobby-counter-oil'&&typeof value!=='boolean')return a.flags?.furnitureOpen?.['lobby-lamp']===true;
-  return Object.hasOwn(fixtures,id)&&value===true;
+  if(id==='lobby-lamp'||id==='lobby-counter-oil'){
+   const state=lobbyLighting(a,{minute,brightness});
+   return id==='lobby-lamp'?state.wallOn:state.counterOil;
+  }
+  return Object.hasOwn(fixtures,id)&&a.flags?.furnitureOpen?.[id]===true;
  }
  function fixtureView(a,id){
   const [scene,name,on,off]=fixtures[id];
   if(a.scene!==scene)return null;
   const lit=lightState(a,id);
-  return {id,text:name+(lit?'亮著。':'已熄滅。'),actions:[[lit?off:on,(lit?'熄滅':'點亮')+name]]};
+  return {id,text:name+(lit?'亮著。':'已熄滅。')+(id==='lobby-lamp'?'手動調整會保留到下一次自動開關。':''),actions:[[lit?off:on,(lit?'熄滅':'點亮')+name]]};
  }
  // Sequence lights using snapshots; the live state remains a single validated action.
  function lightVisualSteps(from,to){
@@ -481,7 +498,8 @@
   if(key.startsWith("curtain-")){const state={"curtain-open":"open","curtain-half":"half","curtain-close":"closed"}[key];if(state){a.flags.curtainState=state;(a.flags.furnitureOpen??={}).window=state!=="closed";return {ok:true,message:{open:"拉開了窗簾。",half:"將窗簾拉至半開。",closed:"拉上了窗簾。"}[state],minutes:0};}}
   if(Object.hasOwn(fixtures,id)){
    const [,name,onKey]=fixtures[id],on=key===onKey;
-   life.setFixture(a,id,on);
+   if(id==='lobby-lamp')a.flags.lobbyWallOverrideV1={on,until:lobbyNextLightSwitch(a.worldMinutes)};
+   else life.setFixture(a,id,on);
    return {ok:true,message:(on?'點亮了':'熄滅了')+name+'。',minutes:0};
   }
   const departureStarted=a.worldMinutes;
@@ -523,5 +541,5 @@
    events.appendTravel(a,'daily',(storing?'將物品存入':'從'+target+'取出')+(storing?target+'：':'：')+moved.join('、')+'。','');
   }});
  }
- return Object.freeze({version:"1.28.0",lightState,serviceLampStrength,departurePrep,prepareDeparture,facilitySlots,objectOccupancy,washroomHours,washroomAccess,washroomStock,validWashroomStock,washroomCycle,scheduledAccess,itemCatalog,locationGraph,residentialEntry,sleepVisualPreparation,sleepVisualSteps,lightVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,entryBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,seatedAtDesk,deskContext,leaveDesk,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
+ return Object.freeze({version:"1.29.0",lightState,lobbyLighting,lobbyNextLightSwitch,departurePrep,prepareDeparture,facilitySlots,objectOccupancy,washroomHours,washroomAccess,washroomStock,validWashroomStock,washroomCycle,scheduledAccess,itemCatalog,locationGraph,residentialEntry,sleepVisualPreparation,sleepVisualSteps,lightVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,entryBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,seatedAtDesk,deskContext,leaveDesk,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
 })(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.16.0',requires:['items.catalog','engine.time','engine.events','character.life-actions','items.containers','scene.object-interaction','scene.action-flow','character.equipment','world.access','world.locations'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);

@@ -48,11 +48,12 @@ act(b,'stairs','downstairs');ck(b.scene==='rental-lobby'&&b.worldMinutes===onCor
 ck(save.write(local,b)&&save.load(local).state.scene==='rental-lobby','lobby can be saved and resumed');
 ck(c.residentialEntry(b)?.id==='lobby-stair-foot'&&c.residentialEntry(b)?.facing==='counter','downstairs has fixed foot-of-stairs entrance view');
 ck(c.residentialEntry(save.load(local).state)?.id==='lobby-stair-foot','arrival survives reloading a save');
-ck(!c.isOpen(b,'lobby-lamp'),'older lobby saves default to lamps off');
+ck(c.lightState(b,'lobby-lamp')===c.lightState(b,'corridor-lamps'),'older lobby saves use the day/night schedule');
+if(c.lightState(b,'lobby-lamp'))act(b,'lobby-lamp','lobby-lamp-off');
 const beforeLamp=b.worldMinutes;
-ck(act(b,'lobby-lamp','lobby-lamp-on').minutes===0&&b.worldMinutes===beforeLamp&&c.isOpen(b,'lobby-lamp'),'wall lamps are independent and instantaneous');
-ck(save.write(local,b)&&c.isOpen(save.load(local).state,'lobby-lamp'),'lobby lamp state survives reload');
-ck(act(b,'lobby-lamp','lobby-lamp-off').ok&&!c.isOpen(b,'lobby-lamp'),'can switch wall lamps off');
+ck(act(b,'lobby-lamp','lobby-lamp-on').minutes===0&&b.worldMinutes===beforeLamp&&c.lightState(b,'lobby-lamp'),'wall lamps are independent and instantaneous');
+ck(save.write(local,b)&&c.lightState(save.load(local).state,'lobby-lamp'),'lobby lamp state survives reload');
+ck(act(b,'lobby-lamp','lobby-lamp-off').ok&&!c.lightState(b,'lobby-lamp'),'can switch wall lamps off');
 act(b,'street-door','exit-lobby');ck(b.scene==='rental-street'&&b.worldMinutes===onCorridor+3,'street route retains elapsed time');
 ck(save.valid(JSON.parse(JSON.stringify(b))),'old street scene remains compatible');
 ck(c.residentialEntry(b)?.id==='street-door-outside'&&c.residentialEntry(b)?.facing==='front','outdoor anchor faces across the street');
@@ -321,7 +322,7 @@ ck(window.DungeonEngineV1.diagnostics().modules.filter(m=>['character.equipment'
 })().catch(error=>{console.error(error);process.exitCode=1;});
 
 
-// Same interaction/state pipeline for private and shared fixtures, without touching the clock.
+// The lobby shares one schedule across both views, without advancing the clock.
 const lightsActor=c.create(),lightsTime=lightsActor.worldMinutes;
 assert.deepEqual(c.inspect(lightsActor,'lamp').actions,[['switch-off','熄滅吊燈']]);
 assert(c.act(lightsActor,'lamp','switch-off').ok);
@@ -330,17 +331,36 @@ assert(c.act(lightsActor,'desk-lamp','desk-lamp-on').ok);
 assert(!c.lightState(lightsActor,'lamp')&&c.lightState(lightsActor,'desk-lamp'));
 assert.equal(c.inspect(lightsActor,'lobby-lamp'),null);
 assert(!c.act(lightsActor,'lobby-counter-oil','counter-oil-on').ok);
-lightsActor.scene='rental-lobby';
-assert(c.act(lightsActor,'lobby-lamp','lobby-lamp-on').ok);
-assert(c.lightState(lightsActor,'lobby-counter-oil')); // old save/default follows the hall
-assert(c.act(lightsActor,'lobby-counter-oil','counter-oil-off').ok);
-assert(c.lightState(lightsActor,'lobby-lamp')&&!c.lightState(lightsActor,'lobby-counter-oil'));
-assert(save.write(local,lightsActor));
-assert(!c.lightState(save.load(local).state,'lobby-counter-oil')); // saved false is an override
-assert(c.act(lightsActor,'lobby-counter-oil','counter-oil-on').ok);
-assert(c.act(lightsActor,'lobby-lamp','lobby-lamp-off').ok);
-assert(c.lightState(lightsActor,'lobby-counter-oil')&&!c.lightState(lightsActor,'lobby-lamp'));
 assert.equal(lightsActor.worldMinutes,lightsTime);
+
+lightsActor.scene='rental-lobby';
+lightsActor.worldMinutes=1079;
+assert(!c.lobbyLighting(lightsActor).wallOn);
+assert(c.act(lightsActor,'lobby-lamp','lobby-lamp-on').ok);
+assert.equal(lightsActor.worldMinutes,1079);
+assert.equal(lightsActor.flags.lobbyWallOverrideV1.until,1080);
+assert(c.lobbyLighting(lightsActor).wallManual);
+assert(save.write(local,lightsActor));
+assert(c.lobbyLighting(save.load(local).state).wallManual);
+const vis=window.DungeonCityTransitionsV1.visualState(lightsActor);
+assert.deepEqual(vis.flags.lobbyWallOverrideV1,{on:true,until:1080});
+assert(!c.lobbyLighting(lightsActor,{minute:800}).wallOn); // previews do not use the saved switch
+assert.equal(lightsActor.flags.lobbyWallOverrideV1.until,1080);
+lightsActor.worldMinutes=1080;
+assert(c.lobbyLighting(lightsActor).wallOn&&!c.lobbyLighting(lightsActor).wallManual);
+assert(c.lobbyLighting(lightsActor,{minute:1080}).wallStrength<c.lobbyLighting(lightsActor,{minute:1092}).wallStrength);
+assert(c.act(lightsActor,'lobby-lamp','lobby-lamp-off').ok);
+assert(!c.lobbyLighting(lightsActor).wallOn&&c.lobbyLighting(lightsActor).counterOil);
+lightsActor.worldMinutes=1500;
+assert(!c.lobbyLighting(lightsActor).wallOn&&c.lobbyLighting(lightsActor).wallManual); // midnight does not reset manual
+lightsActor.worldMinutes=1800;
+assert(!c.lobbyLighting(lightsActor).wallOn&&!c.lobbyLighting(lightsActor).wallManual);
+assert(c.lobbyLighting(lightsActor,{minute:359}).wallOn);
+assert(c.lobbyLighting(lightsActor,{minute:1100}).wallOn&&c.lobbyLighting(lightsActor,{minute:1100}).counterOil);
+assert(c.lobbyLighting(lightsActor,{minute:1320}).wallOn&&!c.lobbyLighting(lightsActor,{minute:1320}).clerkOnDuty&&!c.lobbyLighting(lightsActor,{minute:1320}).counterOil);
+assert(c.lobbyLighting(lightsActor,{minute:900,brightness:.4}).counterOil&&!c.lobbyLighting(lightsActor,{minute:900,brightness:.8}).counterOil);
+assert(!c.lobbyLighting(lightsActor,{minute:800,brightness:.4}).counterOil);
+assert(!c.act(lightsActor,'lobby-counter-oil','counter-oil-on').ok);
 assert(!c.lightState(lightsActor,'corridor-lamps',{minute:1079}));
 assert(c.lightState(lightsActor,'corridor-lamps',{minute:1080}));
 assert(c.lightState(lightsActor,'corridor-lamps',{minute:359}));
@@ -350,6 +370,5 @@ assert(!c.lightState(lightsActor,'washroom-lamps'));
 assert(c.lightState(lightsActor,'washroom-lamps',{occupants:1}));
 assert(c.lightState(lightsActor,'washroom-lamps',{scene:'rental-washroom-entry'}));
 assert(c.lightState(lightsActor,'washroom-lamps',{scene:'rental-washroom'}));
-assert.equal(c.serviceLampStrength(720),0);assert.equal(c.serviceLampStrength(1260),1);
-assert(!save.valid({...lightsActor,flags:{...lightsActor.flags,furnitureOpen:{'lobby-counter-oil':'on'}}}));
-console.log('Shared lighting: manual isolation, saved oil-lamp override, scheduled and occupancy rules passed.');
+assert(!save.valid({...lightsActor,flags:{...lightsActor.flags,lobbyWallOverrideV1:{on:true,until:1111}}}));
+console.log('Lobby lighting: automatic edges, dim-weather duty, manual expiry, preview and save isolation passed.');

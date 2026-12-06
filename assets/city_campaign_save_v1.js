@@ -39,6 +39,8 @@
   if(a.lifeV1!==undefined&&(!root.DungeonLifeActionsV1?.valid(a.lifeV1)||a.lifeV1.lastSleep!==null&&a.lifeV1.lastSleep>a.worldMinutes))return false;
   for(const key of Object.keys(root.DungeonLifeActionsV1.settings))if(a.flags[key]!==undefined&&typeof a.flags[key]!=='boolean')return false;
   for(const id of ['lobby-lamp','lobby-counter-oil'])if(a.flags.furnitureOpen[id]!==undefined&&typeof a.flags.furnitureOpen[id]!=='boolean')return false;
+  const lobbyOverride=a.flags.lobbyWallOverrideV1;
+  if(lobbyOverride!==undefined&&(!map(lobbyOverride)||typeof lobbyOverride.on!=='boolean'||!Number.isSafeInteger(lobbyOverride.until)||lobbyOverride.until<0||!([360,1080].includes(lobbyOverride.until%1440))))return false;
   if(a.flags.furnitureOpen.chair!==undefined&&(typeof a.flags.furnitureOpen.chair!=='boolean'||a.flags.furnitureOpen.chair&&a.scene!=='rental-room'))return false;
   if(a.flags.bedMadeV1!==undefined&&typeof a.flags.bedMadeV1!=='boolean')return false;
   const extra=a.flags.extraBagsV1;

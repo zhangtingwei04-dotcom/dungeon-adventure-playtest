@@ -145,7 +145,7 @@
     requestAnimationFrame(step);
    });
   }
-  function update(scene,nextFacing,{light,visible,minute,lamp=false,lobbyFacing='stairs',keys=null,umbrellaPlaced=false,oilLamp=null,serviceLight=0}){
+  function update(scene,nextFacing,{light,visible,minute,lampPlan,lobbyFacing='stairs',keys=null,umbrellaPlaced=false}){
    const streetMode=scene==='rental-street',show=scene==='rental-lobby'||streetMode;
    const sameScene=scene===activeScene,wasReverse=reverse;
    if(!sameScene){animateId++;setDoor(0);activeScene=scene;}
@@ -175,17 +175,19 @@
    if(reverse)reverseExteriorThumb.style.filter='brightness('+reversePane.style.getPropertyValue('--pane-brightness')+') saturate('+reversePane.style.getPropertyValue('--pane-saturation')+')';
    const t=(minute%1440+1440)%1440;
    // Indoor surfaces receive ambient bounce; the pane layer is left independent.
+   const level=clamp(lampPlan?.wallStrength??0);
+   const lamp=!!lampPlan?.wallOn;
+   const counterLit=!!lampPlan?.counterOil;
+   host.dataset.counterDuty=!streetMode&&lampPlan?.clerkOnDuty?'on':'off';
    const daylight=clamp((light.outsideBrightness-.10)/.98);
    const warm=Number(exterior.paneTwilight(minute,visible.kind).opacity);
    const ambient=.31+.69*Math.pow(daylight,.71);
-   const lit=Math.min(1.02,ambient+(lamp?.12*(1-daylight):0));
+   const lit=Math.min(1.02,ambient+level*.12*(1-daylight));
    const saturation=.55+.45*daylight+warm*.10;
    const roomFilter='brightness('+lit.toFixed(3)+') saturate('+saturation.toFixed(3)+') sepia('+(warm*.23).toFixed(3)+')';
    for(const layer of indoorLayers)layer.style.filter=roomFilter;
-   const auto=clamp(serviceLight);
-   const counterLit=oilLamp===null?lamp:oilLamp===true;
    // Rear lamps contribute localized highlights, not a uniform lift over the image.
-   const bounce=(lamp?.028:0)+(counterLit?.026:0)+auto*.032;
+   const bounce=level*.060+(counterLit?.026:0);
    const rearAmbient=Math.min(1.02,ambient+.015+bounce*(1-.67*daylight));
    const rearFilter='brightness('+rearAmbient.toFixed(3)+') saturate('+(.61+.39*daylight+warm*.10).toFixed(3)+') sepia('+(warm*.16).toFixed(3)+')';
    if(reverseArt)reverseArt.style.filter=rearFilter;
@@ -193,12 +195,11 @@
    if(folded)folded.style.filter=reverse?rearFilter:roomFilter;
    if(wallLight&&leftLight&&oilLight){
     wallLight.hidden=leftLight.hidden=oilLight.hidden=!reverse;
-    wallLight.style.opacity=auto.toFixed(3);
-    leftLight.style.opacity=lamp?'1':'0';
+    wallLight.style.opacity=leftLight.style.opacity=level.toFixed(3);
     oilLight.style.opacity=counterLit?'1':'0';
    }
    host.dataset.oilLamp=reverse&&counterLit?'on':'off';
-   lampGlow.style.opacity=!streetMode&&lamp?(.80+.20*(1-daylight)).toFixed(3):'0';
+   lampGlow.style.opacity=!streetMode?(level*(.80+.20*(1-daylight))).toFixed(3):'0';
    host.dataset.ambient=lit.toFixed(3);host.dataset.lamp=lamp?'on':'off';
    const weatherRay=({clear:1,cloudy:.10,fog:0,drizzle:0,rain:0,snow:0,storm:0,blizzard:0})[visible.kind]??0;
    const rise=clamp((t-430)/100),fall=clamp((1100-t)/150);
