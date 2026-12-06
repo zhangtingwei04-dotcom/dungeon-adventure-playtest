@@ -54,7 +54,7 @@ test('the right curb takes warm reflections only while wet and lamps are on',()=
  assert.deepEqual(rightCurbReflection({water:1,lamp:0,t:720}),{lamp:0,window:0});
  assert.deepEqual(rightCurbReflection({water:0,lamp:1,t:1200}),{lamp:0,window:0});
  assert.deepEqual(rightCurbReflection({water:1,lamp:1,t:1200}),{lamp:1,window:1});
- assert.deepEqual(rightCurbReflection({water:1,lamp:1,t:1300}),{lamp:1,window:0});
+ assert.deepEqual(rightCurbReflection({water:1,lamp:1,t:1300}),{lamp:1,window:1});
 });
 
 test('same light and water show progressively thicker sky decks with rain intensity',()=>{
@@ -117,6 +117,16 @@ test('street windows fade independently and a few remain lit after midnight',()=
  assert(count(1070)>0&&count(1070)<count(1140));
  assert.equal(count(1140),windows.length);
  assert(count(0)>0&&count(0)<windows.length);
- assert.equal(count(60),0);
- assert(windowAt(windows[0],1243)>0&&windowAt(windows[0],1243)<1);
+ assert.equal(count(60),1);
+ assert.equal(count(360),0);
+ assert.equal(windowAt(windows[0],1350),1);
+ assert(windowAt(windows[0],354)>0&&windowAt(windows[0],354)<1);
+});
+
+test('rental arch follows the actual lobby wall lamp, not the counter or a household timer',()=>{
+ const {lobbyWindowLevel}=require('../assets/residence_street_weather_v1.js');
+ assert.equal(lobbyWindowLevel({wallOn:false,wallStrength:1,counterOil:true},1),0);
+ assert.equal(lobbyWindowLevel({wallOn:true,wallStrength:.72,counterOil:false},1),.72);
+ assert(lobbyWindowLevel({wallOn:true,wallStrength:1},0)<.25);
+ assert.equal(lobbyWindowLevel(null,1),0);
 });

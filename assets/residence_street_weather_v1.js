@@ -12,7 +12,7 @@
  // Inner glass corners only (clockwise), independent household schedules.
  // An off minute greater than DAY deliberately keeps a household lit past midnight.
  const windows=[
-  {q:[[962,120],[1011,125],[1012,199],[961,199]],on:1081,off:1250,cols:2,rows:[0,.29,.69,1],gap:.07,warm:'255,183,107',power:.88},
+  {q:[[962,120],[1011,125],[1012,199],[961,199]],on:1081,off:1800,cols:2,rows:[0,.29,.69,1],gap:.07,warm:'255,183,107',power:.88},
   {q:[[964,309],[1009,311],[1011,378],[965,379]],on:1063,off:1428,cols:2,rows:[0,.39,.72,1],gap:.07,warm:'255,190,116',power:.70},
   {q:[[749,156],[772,144],[773,213],[751,224]],on:1093,off:1478,cols:2,rows:[0,.41,.77,1],gap:.07,warm:'255,203,137',power:.76},
   {q:[[643,222],[657,215],[658,254],[643,262]],on:1078,off:1329,cols:2,rows:[0,.50,1],gap:.09,warm:'255,181,107',power:.65},
@@ -20,6 +20,19 @@
   {q:[[204,198],[219,210],[221,248],[206,240]],on:1089,off:1468,cols:2,rows:[0,.41,1],gap:.11,warm:'255,187,111',power:.71},
   {q:[[425,303],[435,301],[436,323],[425,326]],on:1080,off:1495,cols:2,rows:[0,.55,1],gap:.12,warm:'255,208,148',power:.61}
  ];
+ // The left arch looks into the rental-house lobby, not an independent household.
+ // Individual glass polygons leave the timber mullions, flower box and sill untouched.
+ const lobbyGlass=[
+  [[43,174],[47,172],[56,173],[68,178],[68,223],[43,214]],
+  [[76,184],[84,190],[94,204],[101,212],[101,240],[76,231]],
+  [[43,220],[68,230],[68,282],[43,275]],
+  [[76,236],[101,245],[101,288],[76,282]],
+  [[43,281],[68,288],[68,345],[43,344]],
+  [[76,288],[101,294],[101,345],[76,344]]
+ ];
+ function lobbyWindowLevel(plan,night){
+  return plan?.wallOn?clamp(plan.wallStrength??0)*mix(.18,1,clamp(night)):0;
+ }
  function windowAt(window,minute){
   const t=clock(minute),n=t<360?t+DAY:t;
   return smooth(window.on,window.on+11,n)*(1-smooth(window.off-13,window.off,n));
@@ -198,6 +211,19 @@
   g.restore();
   return lit;
  }
+ function lobbyWindowLight(g,level){
+  if(level<.005)return;
+  g.save();g.globalCompositeOperation='screen';
+  radial(g,70,276,40,93,.11*level,'255,182,103',.49);
+  lobbyGlass.forEach((pane,i)=>{
+   g.save();trace(g,pane);g.clip();
+   g.fillStyle='rgba(255,177,94,'+((i%2?.43:.37)*level)+')';
+   g.fillRect(41,170,62,178);
+   radial(g,i%2?88:57,208+Math.floor(i/2)*53,18,38,.46*level,'255,219,157',.45);
+   g.restore();
+  });
+  g.restore();
+ }
  function snowReviewCover(ms){return .10+.90*smooth(0,16000,Math.max(0,ms));}
  function previewSnowCover(base,mode,kind,elapsed,snowTrial,motion){
   if(mode==='blizzard'&&kind==='blizzard'){
@@ -287,7 +313,7 @@
    const prior=stateAt(m);
    return {at:now,light:m.light,cloud:lastSky?.cloud??prior.cloud,
     cover:lastSky?.cover??prior.cover,bank:lastSky?.bank??prior.bank,snowCloud:lastSky?.snowCloud??prior.snowCloud,blizzard:lastSky?.blizzard??prior.blizzard,
-    windowLevels:lastSky?.windowLevels??windows.map(w=>windowAt(w,prior.t)),mist:lastSky?.mist??prior.mist,frontMist:lastSky?.frontMist??prior.frontMist,washFog:lastSky?.washFog??prior.washFog};
+    windowLevels:lastSky?.windowLevels??windows.map(w=>windowAt(w,prior.t)),lobbyWindow:lastSky?.lobbyWindow??lobbyWindowLevel(m.lobbyLampPlan,prior.night),mist:lastSky?.mist??prior.mist,frontMist:lastSky?.frontMist??prior.frontMist,washFog:lastSky?.washFog??prior.washFog};
   }
   function update(active,input){
    shown=active;
@@ -299,7 +325,7 @@
      if(m&&m.weather.kind!==input.weather.kind){
       animFrom=rememberAtmosphere(now);
      }
-    }else if(m&&(m.weather.kind!==input.weather.kind||m.minute!==input.minute||m.light?.outsideBrightness!==input.light?.outsideBrightness)){
+    }else if(m&&(m.weather.kind!==input.weather.kind||m.minute!==input.minute||m.light?.outsideBrightness!==input.light?.outsideBrightness||m.lobbyLampPlan?.wallOn!==input.lobbyLampPlan?.wallOn||m.lobbyLampPlan?.wallStrength!==input.lobbyLampPlan?.wallStrength)){
      animFrom=rememberAtmosphere(win.performance.now());
     }
     m=input;
@@ -490,10 +516,12 @@
    // Walkthrough only: compress the sample stages without changing the saved weather.
    s.snowCover=previewSnowCover(s.snowCover,m.mode,m.weather.kind,now-preview.at,snowTrial,mv);
    s.windowLevels=windows.map(w=>windowAt(w,s.t));
+   s.lobbyWindow=lobbyWindowLevel(m.lobbyLampPlan,s.night);
    let settling=false;
    if(animFrom&&mv){
     const f=smooth(0,1150,now-animFrom.at),fSky=smooth(0,1900,now-animFrom.at);settling=fSky<.999;
     s.windowLevels=s.windowLevels.map((v,i)=>mix(animFrom.windowLevels[i],v,f));
+    s.lobbyWindow=mix(animFrom.lobbyWindow,s.lobbyWindow,f);
     s.brightness=mix(animFrom.light?.outsideBrightness??s.brightness,s.brightness,f);
     s.night=1-smooth(.08,.65,s.brightness);
     s.cloud=mix(animFrom.cloud,s.cloud,f);
@@ -503,7 +531,7 @@
     s.washFog=mix(animFrom.washFog,s.washFog,fSky);
     if(!settling)animFrom=null;
    }
-   lastSky={windowLevels:s.windowLevels,cloud:s.cloud,cover:s.cover,bank:s.bank,snowCloud:s.snowCloud,blizzard:s.blizzard,mist:s.mist,frontMist:s.frontMist,washFog:s.washFog};
+   lastSky={lobbyWindow:s.lobbyWindow,windowLevels:s.windowLevels,cloud:s.cloud,cover:s.cover,bank:s.bank,snowCloud:s.snowCloud,blizzard:s.blizzard,mist:s.mist,frontMist:s.frontMist,washFog:s.washFog};
    g.clearRect(0,0,W,H);
    const shade=.40+s.brightness*.57;
    g.save();if('filter' in g)g.filter='brightness('+shade.toFixed(3)+') saturate('+(1-s.night*.29).toFixed(3)+')';
@@ -528,6 +556,7 @@
    canvas.dataset.trialWalker=p?String(p.x.toFixed(1)):'';
    canvas.dataset.walkDirection=p?String(pass.direction):'';
    if(pass.next>0&&!passWake)passWake=win.setTimeout(()=>{passWake=0;schedule();},Math.max(34,pass.next*1000));
+   lobbyWindowLight(g,s.lobbyWindow);canvas.dataset.lobbyWindowLight=s.lobbyWindow.toFixed(3);
    canvas.dataset.litWindows=String(windowLights(g,s));lights(g,s);drawPrecip(s,sec,mv);
    canvas.hidden=false;
    canvas.dataset.weather=m.weather.kind;canvas.dataset.snowCover=s.snowCover.toFixed(3);canvas.dataset.blizzard=s.blizzard.toFixed(3);canvas.dataset.cloudCover=s.cover.toFixed(2);canvas.dataset.cloudBank=s.bank.toFixed(2);canvas.dataset.streetMist=s.mist.toFixed(2);canvas.dataset.streetMistNear=s.frontMist.toFixed(2);
@@ -542,6 +571,6 @@
   reduce.addEventListener?.('change',schedule);
   return {update,thumbnail:g2=>!canvas.hidden&&g2(canvas)};
  }
- const api=Object.freeze({stateAt,frontLevels,mount,...(typeof module==='object'&&module.exports?{castShadow,windowAt,windows,rightCurbReflection,mistLamp,rightMistBank,fullSnowGroundAlpha,snowReviewCover,previewSnowCover}:{})});
+ const api=Object.freeze({stateAt,frontLevels,mount,...(typeof module==='object'&&module.exports?{castShadow,lobbyWindowLevel,windowAt,windows,rightCurbReflection,mistLamp,rightMistBank,fullSnowGroundAlpha,snowReviewCover,previewSnowCover}:{})});
  if(typeof module==='object'&&module.exports)module.exports=api;else root.DungeonResidenceStreetWeatherV1=api;
 })(typeof window==='object'?window:globalThis);

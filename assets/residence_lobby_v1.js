@@ -237,7 +237,7 @@
    const sameScene=scene===activeScene,wasReverse=reverse;
    if(!sameScene){animateId++;setDoor(0);activeScene=scene;}
    reverse=!!reverseArt&&scene==='rental-lobby'&&lobbyFacing==='counter';
-   leftWeather?.update(streetMode&&nextFacing==='left',streetSample);
+   leftWeather?.update(streetMode&&nextFacing==='left',streetSample&&{...streetSample,lobbyLampPlan:lampPlan});
    host.hidden=!show;if(!show)return;
    host.dataset.view=streetMode?'street':'lobby';layout();
    const next=Object.hasOwn(streetArt,nextFacing)?nextFacing:'front';
