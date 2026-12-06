@@ -309,7 +309,8 @@
    if(reverseArt)for(const layer of [reverseArt,reverseOpenArt,reverseDoorSprite])layer.style.filter=rearFilter;
    for(const {i} of counterKeys)i.style.filter=rearFilter;
    if(noraSprites){
-    const noraBrightness=Math.min(.89,.09+.88*rearAmbient);
+    // Slight fill keeps the small face readable without brightening the room.
+    const noraBrightness=Math.min(1.02,.29+.88*rearAmbient);
     const noraFilter='brightness('+noraBrightness.toFixed(3)+') saturate('+(.73+.15*daylight).toFixed(3)+') sepia('+(warm*.10).toFixed(3)+')';
     for(const i of Object.values(noraSprites))i.style.filter=noraFilter;
    }
