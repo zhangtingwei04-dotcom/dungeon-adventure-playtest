@@ -19,6 +19,8 @@
  .lobby-lab .lobby-art{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;user-select:none}
  .lobby-lab .indoor{transition:filter .55s ease}
  .lobby-lab .door-art{transform-origin:0 0;will-change:transform}
+ .lobby-lab .lobby-sun-plane{position:absolute;inset:0;pointer-events:none;overflow:hidden;mix-blend-mode:screen;clip-path:polygon(48% 80%,70% 76%,79% 76%,89% 88%,89% 100%,48% 100%)}
+ .lobby-lab .lobby-sun-plane img{transform-origin:74% 84%;transition:transform .8s ease,opacity .65s ease,filter .65s ease}
  .lobby-lab .lobby-lamp-glows{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;transition:opacity .4s ease;background:radial-gradient(ellipse 32px 48px at 77.7% 36.7%,rgba(255,173,81,.65),rgba(255,167,70,.16) 39%,transparent 72%),radial-gradient(ellipse 18px 26px at 51.1% 41.2%,rgba(255,173,81,.60),transparent 76%)}
  .lobby-lab .controls{min-width:0;display:grid;gap:6px}
  .lobby-lab button,.lobby-lab select{min-height:34px;width:100%;border:1px solid #7a6552;border-radius:4px;color:#f5ebdc;background:#39302b;padding:3px 6px;font:inherit;font-size:13px;cursor:pointer}
@@ -28,7 +30,7 @@
  .lobby-lab .status{min-height:2.5em;font-variant-numeric:tabular-nums}
  @media(max-width:580px){.lobby-lab .layout{grid-template-columns:1fr}.lobby-lab .controls{grid-template-columns:repeat(2,minmax(0,1fr))}.lobby-lab .status{grid-column:span 2}.lobby-lab{max-height:92dvh}}
  @media(max-height:465px) and (min-width:581px){.lobby-lab{width:min(96vw,calc((100dvh - 83px)*1.78 + 172px));padding:7px}.lobby-lab .layout{grid-template-columns:minmax(0,1fr) 145px;gap:7px}.lobby-lab button,.lobby-lab select{min-height:29px}.lobby-lab .controls{gap:4px}}
- @media(prefers-reduced-motion:reduce){.lobby-lab .lobby-lamp-glows{transition:none}}
+ @media(prefers-reduced-motion:reduce){.lobby-lab .lobby-lamp-glows,.lobby-lab .lobby-sun-plane img{transition:none}}
  `;
  function corners(angle){
   if(!angle)return quad;
@@ -66,7 +68,7 @@
   <div class="layout"><div class="viewport" role="img" aria-label="出租屋大廳與街門"><div class="island"></div></div>
   <div class="controls">
    <div class="status" aria-live="polite"></div>
-   <label>光線預覽<select aria-label="光線預覽"><option value="">依遊戲時鐘</option><option value="420">清晨</option><option value="720">白天</option><option value="1040">黃昏</option><option value="1210">夜晚</option></select></label>
+   <label>光線預覽<select aria-label="光線預覽"><option value="">依遊戲時鐘</option><option value="420">清晨</option><option value="510">早上</option><option value="720">白天</option><option value="920">午後</option><option value="1040">黃昏</option><option value="1210">夜晚</option></select></label>
    <label>天氣預覽<select aria-label="天氣預覽"><option value="">依遊戲天氣</option><option value="clear">晴天</option><option value="rain">下雨</option><option value="cloudy">陰天</option><option value="fog">薄霧</option><option value="snow">下雪</option><option value="storm">雷雨</option></select></label>
    <button type="button" data-lobby="lamp" aria-pressed="false">點亮壁燈</button>
    <button type="button" data-lobby="door">打開街門</button>
@@ -81,6 +83,8 @@
   // The panorama is behind the cutout, and its weather is clipped to the glass/opening.
   const room=image('lobby.webp','indoor');
   const door=image('door.webp','indoor door-art'),hinges=image('hinges.webp','indoor');
+  const sunPlane=document.createElement('div');sunPlane.className='lobby-sun-plane';sunPlane.setAttribute('aria-hidden','true');island.append(sunPlane);
+  const sun=image('sun-branch.png','lobby-floor-sun');sunPlane.append(sun);
   const lampLight=document.createElement('div');lampLight.className='lobby-lamp-glows';lampLight.setAttribute('aria-hidden','true');island.append(lampLight);
   const street=exterior.mountPaneWeather(island,asset('street-test.webp'));street.hidden=true;
   let lamp=false,angle=0,busy=false,streetMode=false,raf=0,timer=0,lastKey='';
@@ -101,6 +105,18 @@
    exterior.paintPaneWeather(pane,light,visible,minute);
    exterior.paintPaneWeather(street,light,visible,minute);
    const t=(minute%1440+1440)%1440;
+   // Reuse the approved eight-pane floor pattern including the upper branch occlusion.
+   // Only the right window casts this pass. Weather particles stay behind the room.
+   const weatherRay=({clear:1,cloudy:.10,fog:0,drizzle:0,rain:0,snow:0,storm:0,blizzard:0})[visible.kind]??0;
+   const rise=clamp((t-430)/100),fall=clamp((1100-t)/150);
+   const progress=clamp((t-510)/520);
+   const sweep=(progress-.42)*58,depth=(progress-.42)*15;
+   const stretch=1+Math.abs(progress-.42)*.33;
+   const strength=streetMode?0:weatherRay*rise*fall*clamp(light.outsideBrightness*1.28);
+   sun.style.opacity=strength.toFixed(3);
+   sun.style.transform='translate('+sweep.toFixed(2)+'px,'+depth.toFixed(2)+'px) scale('+stretch.toFixed(3)+',1)';
+   sun.style.filter=visible.kind==='cloudy'?'blur(3px)':t>=975?'sepia(.52) saturate(1.25)':'none';
+   el.dataset.sun=strength>.002?'on':'off';
    lampLight.style.opacity=lamp?'1':'0';
    street.hidden=!streetMode;view.setAttribute('aria-label',streetMode?'街道試看':'出租屋大廳與街門');
    const clock=String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0');
