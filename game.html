@@ -8266,7 +8266,7 @@ function captureCityWashroomEnvironment(){
 function syncCityScene(){
  cityApplyArrivalView();
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=321-lobby-duty'+(lobbyTurnEnabled?'&lobby-turn=1':'')+(rightActionsTrialEnabled?'&window-twilight=1':'')+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=322-lobby-reverse-door'+(lobbyTurnEnabled?'&lobby-turn=1':'')+(rightActionsTrialEnabled?'&window-twilight=1':'')+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -8773,17 +8773,18 @@ function cityAction(id,key,entryConfirmed=false,lobbyDoorPlayed=false){
   const actor=s,renderer=cityFrame?.contentWindow?.DungeonCitySceneRendererV1;
   if(renderer?.animateLobbyDoor){
    if(lobbyTurnEnabled&&cityLobbyFacing==='counter'){
-    // There is no live leaf animation in this camera yet. Cover this view
-    // instead of flashing to the other camera just to play its door layer.
-    const passage=window.DungeonCityTransitionsV1?.passage;
-    if(passage){
-     cityLock(true);
-     let committed=false;
-     const arrive=()=>{if(committed||s!==actor||actor.scene!=='rental-lobby')return;committed=true;cityLock(false);cityAction(id,key,entryConfirmed,true);};
-     void passage($('sceneStage'),null,null,arrive).catch(error=>{console.warn('Lobby exit fade',error);arrive();}).finally(()=>{if(!committed)cityLock(false);});
-     return;
-    }
-    cityAction(id,key,entryConfirmed,true);return;
+    // Play the approved inward swing before fade, without changing camera.
+    cityLock(true);if(s.sound)cityUnlockAudio();
+    let committed=false;
+    const arrive=()=>{if(committed||s!==actor||actor.scene!=='rental-lobby')return;committed=true;cityLock(false);cityAction(id,key,entryConfirmed,true);};
+    void (async()=>{
+     try{await renderer.animateLobbyDoor(65);}catch(error){console.warn('Reverse lobby door',error);}
+     if(s!==actor||actor.scene!=='rental-lobby')return;
+     const passage=window.DungeonCityTransitionsV1?.passage;
+     if(passage)await passage($('sceneStage'),null,null,arrive);
+     else arrive();
+    })().catch(error=>{console.warn('Lobby exit fade',error);arrive();}).finally(()=>{if(!committed)cityLock(false);});
+    return;
    }
    cityLock(true);if(s.sound)cityUnlockAudio();
    void (async()=>{try{await renderer.animateLobbyDoor(65);}catch(error){console.warn('Lobby door',error);}finally{cityLock(false);}

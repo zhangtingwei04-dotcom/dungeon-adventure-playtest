@@ -7,6 +7,8 @@
  const keyPositions=[[722,399,12,31],[741,399,12,29],[757,399,11,33],[774,399,12,30],[791,399,11,31]];
  // The pail is part of each unlit base; the folded umbrella remains independent.
  const foldedBoxes={stairs:[243.7,304.3,28.7,53.2],counter:[775.6,314.7,26.3,50.2]};
+ // Approved 0–65° reverse-view pose sheet, cropped to its animation bounds.
+ const rearDoorFrames={columns:7,rows:5,last:33,box:[1022*W/1671,276*H/941,261*W/1671,429*H/941]};
  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  const asset=name=>new URL(name,ASSETS).href;
  const streetArt={front:asset('street-test.webp'),left:asset('street-left.webp'),back:new URL('../lobby-trial/street-test.webp',ASSETS).href};
@@ -75,6 +77,7 @@
   #residenceLobbyLive .lobby-reverse-oil-light::after{content:'';position:absolute;inset:0;pointer-events:none;clip-path:path("M416.12 195.10 L423.00 195.10 C422.70 197.29,421.50 200.77,423.30 201.97 C426.59 206.25,428.29 210.43,424.80 213.51 C423.40 214.51,417.91 215.10,415.02 213.31 C411.13 210.92,412.53 206.15,415.42 201.97 C417.61 199.38,416.62 197.19,416.12 195.10 Z");
    background:radial-gradient(ellipse 9px 13px at 42% 36.65%,#ffe2a392 0%,#ffb8577a 60%,#d9823439 100%)}
   @media(prefers-reduced-motion:reduce){#residenceLobbyLive .lobby-reverse-light{transition:none}}
+  #residenceLobbyLive .lobby-counter-door{position:absolute;pointer-events:none;background-repeat:no-repeat}
   #residenceLobbyLive .lobby-counter-key{position:absolute;pointer-events:none;object-fit:fill}
   /* Match the upstairs fixtures: the individual glass panes light up, with
      small warm pools on the wall and floor. The metal ribs stay in the base art. */
@@ -112,8 +115,25 @@
   const reversePane=reverseEnabled?exterior.mountPaneWeather(island,reverseExterior,{mask:asset('lobby-reverse-unlit-panes.png')}):null;
   const reverseExteriorThumb=reversePane?new Image():null;
   if(reversePane){reversePane.hidden=true;reversePane.dataset.reversePanes='true';reverseExteriorThumb.src=reverseExterior;}
+  const reverseOpenSky=asset('lobby-reverse-open-exterior.webp'),reverseOpenMask=asset('lobby-reverse-open-panes.png');
+  const reverseOpenPane=reverseEnabled?exterior.mountPaneWeather(island,reverseOpenSky,{mask:reverseOpenMask}):null;
+  if(reverseOpenPane){reverseOpenPane.hidden=true;reverseOpenPane.dataset.reverseOpenPanes='true';}
   const reverseArt=reverseEnabled?layer(asset('lobby-reverse-unlit.webp')):null;
   if(reverseArt){reverseArt.hidden=true;reverseArt.classList.add('lobby-room-light');}
+  const reverseOpenArt=reverseEnabled?layer(asset('lobby-reverse-open-base.webp')):null;
+  const reverseDoorSprite=reverseEnabled?doc.createElement('div'):null;
+  let reverseDoorLoaded=false,reverseDoorPreload=null;
+  if(reverseOpenArt&&reverseDoorSprite){
+   reverseOpenArt.hidden=true;reverseOpenArt.classList.add('lobby-room-light');
+   const atlas=asset('lobby-reverse-door-atlas.webp');
+   const [x,y,w,h]=rearDoorFrames.box;
+   reverseDoorSprite.hidden=true;reverseDoorSprite.className='lobby-counter-door lobby-room-light';reverseDoorSprite.dataset.reverseDoorFrame='0';
+   Object.assign(reverseDoorSprite.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px',
+    backgroundImage:'url("'+atlas+'")',backgroundSize:(w*rearDoorFrames.columns)+'px '+(h*rearDoorFrames.rows)+'px'});
+   island.append(reverseDoorSprite);
+   reverseDoorPreload=Promise.all([reverseOpenArt,...[atlas,reverseOpenSky,reverseOpenMask].map(src=>{const img=new Image();img.src=src;return img;})].map(img=>img.decode()))
+    .then(()=>{reverseDoorLoaded=true;return true;},()=>false);
+  }
   const folded=reverseArt?new Image():null;
   if(folded){folded.src=asset('lobby-folded-umbrella.webp');folded.alt='';folded.hidden=true;folded.className='lobby-folded-umbrella';folded.dataset.lobbyProp='folded-umbrella';island.append(folded);}
   function reverseLight(name){
@@ -134,14 +154,34 @@
   let activeScene='', facing='front', reverse=false, angleNow=0, animateId=0;
   const layout=()=>{if(!host.hidden)island.style.transform='scale('+host.clientWidth/W+','+host.clientHeight/H+')';};
   const ro=new ResizeObserver(layout);ro.observe(host);
-  function setDoor(n){angleNow=n;door.style.transform=matrix(n);host.dataset.doorAngle=String(Math.round(n*10)/10);}
-  function animateDoor(to){
-   const from=angleNow,serial=++animateId;
-   if(reduced()||document.hidden||from===to){setDoor(to);return Promise.resolve();}
+  function syncReverseDoor(){
+   if(!reverseArt)return;
+   const pose=Math.min(rearDoorFrames.last,Math.round(angleNow/2));
+   const open=reverse&&reverseDoorLoaded&&pose>0;
+   reverseArt.hidden=!reverse||open;reversePane.hidden=!reverse||open;
+   reverseOpenArt.hidden=!open;reverseOpenPane.hidden=!open;reverseDoorSprite.hidden=!open;
+   reverseDoorSprite.dataset.reverseDoorFrame=String(open?pose:0);
+   if(open){
+    const [, ,w,h]=rearDoorFrames.box,{columns}=rearDoorFrames;
+    reverseDoorSprite.style.backgroundPosition=(-(pose%columns)*w)+'px '+(-Math.floor(pose/columns)*h)+'px';
+   }
+  }
+  function setDoor(n){
+   angleNow=n;door.style.transform=reverse?'':matrix(n);
+   host.dataset.doorAngle=String(Math.round(n*10)/10);syncReverseDoor();
+  }
+  async function animateDoor(to){
+   const onReverse=reverse;
+   if(onReverse&&!reverseDoorLoaded){
+    let timer;const ready=await Promise.race([reverseDoorPreload,new Promise(resolve=>{timer=setTimeout(()=>resolve(false),650);})]);clearTimeout(timer);
+    if(!ready||!reverse||host.hidden)return false;
+   }
+   const from=angleNow,serial=++animateId,duration=onReverse?780:570;
+   if(reduced()||document.hidden||from===to){setDoor(to);return true;}
    return new Promise(resolve=>{
-    const at=performance.now();const finish=()=>{if(serial===animateId)setDoor(to);resolve();};
-    const fallback=setTimeout(finish,750);
-    const step=now=>{if(serial!==animateId||host.hidden){clearTimeout(fallback);resolve();return;}const x=clamp((now-at)/570);setDoor(from+(to-from)*x*x*(3-2*x));if(x<1)requestAnimationFrame(step);else{clearTimeout(fallback);finish();}};
+    const at=performance.now();const finish=()=>{if(serial===animateId)setDoor(to);resolve(serial===animateId);};
+    const fallback=setTimeout(finish,duration+180);
+    const step=now=>{if(serial!==animateId||host.hidden){clearTimeout(fallback);resolve(false);return;}const x=clamp((now-at)/duration);setDoor(from+(to-from)*x*x*(3-2*x));if(x<1)requestAnimationFrame(step);else{clearTimeout(fallback);finish();}};
     requestAnimationFrame(step);
    });
   }
@@ -156,7 +196,7 @@
    if(next!==facing){facing=next;street.firstElementChild.style.backgroundImage='url("'+streetArt[facing]+'")';}
    host.dataset.facing=facing;
    host.dataset.lobbyFacing=reverse?'counter':'stairs';
-   if(reverseArt)reverseArt.hidden=!reverse;
+   syncReverseDoor();
    if(folded){
     folded.hidden=streetMode||!umbrellaPlaced;
     const box=foldedBoxes[reverse?'counter':'stairs'];
@@ -166,12 +206,12 @@
     folded.style.transform=reverse?'none':'scaleX(-1)';
    }
    host.dataset.umbrella=!streetMode&&umbrellaPlaced?'in':'out';
-   if(reversePane)reversePane.hidden=!reverse;
    for(const {i} of counterKeys)i.hidden=!reverse||keys?.[i.dataset.lobbyKey]===false;
    pane.hidden=streetMode||reverse;room.hidden=door.hidden=hinges.hidden=sunPane.hidden=lampGlow.hidden=streetMode||reverse;street.hidden=!streetMode;
    if(sameScene&&wasReverse!==reverse&&!reduced()&&island.animate){for(const a of island.getAnimations())a.cancel();island.animate([{opacity:.28},{opacity:1}],{duration:260,easing:'ease-out'});}
    const paneMode=reverse?reversePane:streetMode?street:pane;
    exterior.paintPaneWeather(paneMode,light,visible,minute);
+   if(reverse)exterior.paintPaneWeather(reverseOpenPane,light,visible,minute);
    if(reverse)reverseExteriorThumb.style.filter='brightness('+reversePane.style.getPropertyValue('--pane-brightness')+') saturate('+reversePane.style.getPropertyValue('--pane-saturation')+')';
    const t=(minute%1440+1440)%1440;
    // Indoor surfaces receive ambient bounce; the pane layer is left independent.
@@ -190,7 +230,7 @@
    const bounce=level*.060+(counterLit?.026:0);
    const rearAmbient=Math.min(1.02,ambient+.015+bounce*(1-.67*daylight));
    const rearFilter='brightness('+rearAmbient.toFixed(3)+') saturate('+(.61+.39*daylight+warm*.10).toFixed(3)+') sepia('+(warm*.16).toFixed(3)+')';
-   if(reverseArt)reverseArt.style.filter=rearFilter;
+   if(reverseArt)for(const layer of [reverseArt,reverseOpenArt,reverseDoorSprite])layer.style.filter=rearFilter;
    for(const {i} of counterKeys)i.style.filter=rearFilter;
    if(folded)folded.style.filter=reverse?rearFilter:roomFilter;
    if(wallLight&&leftLight&&oilLight){
