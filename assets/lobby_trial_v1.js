@@ -1,7 +1,7 @@
 /* First-floor lobby opt-in. Samples the city's clock/weather without changing actor or saves. */
 (() => {
  'use strict';
- const W=1000,H=562,ASSETS=new URL('lobby-trial/',document.currentScript.src);
+ const W=1000,H=562,ASSETS=new URL('lobby-trial-v2/',document.currentScript.src);
  const sx=W/1672,sy=H/941,quad=[[144,164],[348,243],[348,784],[146,868]].map(([x,y])=>[x*sx,y*sy]);
  const MAX=65;
  const clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n));
@@ -19,8 +19,7 @@
  .lobby-lab .lobby-art{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;user-select:none}
  .lobby-lab .indoor{transition:filter .55s ease}
  .lobby-lab .door-art{transform-origin:0 0;will-change:transform}
- .lobby-lab .luminous{mix-blend-mode:screen;transition:opacity .4s ease}
- .lobby-lab .lobby-light-tint{position:absolute;inset:0;pointer-events:none;mix-blend-mode:soft-light;transition:background .55s ease}
+ .lobby-lab .lobby-lamp-glows{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;transition:opacity .4s ease;background:radial-gradient(ellipse 32px 48px at 77.7% 36.7%,rgba(255,173,81,.65),rgba(255,167,70,.16) 39%,transparent 72%),radial-gradient(ellipse 18px 26px at 51.1% 41.2%,rgba(255,173,81,.60),transparent 76%)}
  .lobby-lab .controls{min-width:0;display:grid;gap:6px}
  .lobby-lab button,.lobby-lab select{min-height:34px;width:100%;border:1px solid #7a6552;border-radius:4px;color:#f5ebdc;background:#39302b;padding:3px 6px;font:inherit;font-size:13px;cursor:pointer}
  .lobby-lab button:disabled{opacity:.52}
@@ -29,7 +28,7 @@
  .lobby-lab .status{min-height:2.5em;font-variant-numeric:tabular-nums}
  @media(max-width:580px){.lobby-lab .layout{grid-template-columns:1fr}.lobby-lab .controls{grid-template-columns:repeat(2,minmax(0,1fr))}.lobby-lab .status{grid-column:span 2}.lobby-lab{max-height:92dvh}}
  @media(max-height:465px) and (min-width:581px){.lobby-lab{width:min(96vw,calc((100dvh - 83px)*1.78 + 172px));padding:7px}.lobby-lab .layout{grid-template-columns:minmax(0,1fr) 145px;gap:7px}.lobby-lab button,.lobby-lab select{min-height:29px}.lobby-lab .controls{gap:4px}}
- @media(prefers-reduced-motion:reduce){.lobby-lab .indoor,.lobby-lab .luminous,.lobby-lab .lobby-light-tint{transition:none}}
+ @media(prefers-reduced-motion:reduce){.lobby-lab .lobby-lamp-glows{transition:none}}
  `;
  function corners(angle){
   if(!angle)return quad;
@@ -63,7 +62,7 @@
   const styles=document.createElement('style');styles.textContent=css;document.head.appendChild(styles);
   const el=document.createElement('dialog');el.className='lobby-lab';
   el.setAttribute('aria-labelledby','lobbyLabTitle');
-  el.innerHTML=`<header><div><h2 id="lobbyLabTitle">出租屋・一樓大廳</h2><p>場景試玩 · 不修改遊戲時間或存檔</p></div><button type="button" data-lobby="close">結束試玩</button></header>
+  el.innerHTML=`<header><div><h2 id="lobbyLabTitle">出租屋・一樓大廳</h2><p>新版大廳 · 天氣與日夜試玩 · 不修改時間或存檔</p></div><button type="button" data-lobby="close">結束試玩</button></header>
   <div class="layout"><div class="viewport" role="img" aria-label="出租屋大廳與街門"><div class="island"></div></div>
   <div class="controls">
    <div class="status" aria-live="polite"></div>
@@ -79,12 +78,11 @@
   const lampButton=find('[data-lobby="lamp"]'),doorButton=find('[data-lobby="door"]'),streetButton=find('[data-lobby="street"]');
   const image=(name,cls='')=>{const i=new Image();i.src=asset(name);i.className='lobby-art '+cls;i.alt='';i.draggable=false;island.append(i);return i;};
   const pane=exterior.mountPaneWeather(island,asset('outside.webp'),{mask:asset('apertures.png')});
-  const glow=image('exterior-glow.png','luminous');
-  const mask='url("'+asset('apertures.png')+'") center / 100% 100% no-repeat';
-  glow.style.setProperty('-webkit-mask',mask);glow.style.mask=mask;
-  const room=image('lobby.webp','indoor'),door=image('door.webp','indoor door-art'),hinges=image('hinges.webp','indoor');
-  const warm=document.createElement('div');warm.className='lobby-light-tint';island.append(warm);
-  const sun=image('sun.png','luminous'),lampLight=image('lamp.png','luminous'),street=image('street-test.webp','indoor');street.hidden=true;
+  // The panorama is behind the cutout, and its weather is clipped to the glass/opening.
+  const room=image('lobby.webp','indoor');
+  const door=image('door.webp','indoor door-art'),hinges=image('hinges.webp','indoor');
+  const lampLight=document.createElement('div');lampLight.className='lobby-lamp-glows';lampLight.setAttribute('aria-hidden','true');island.append(lampLight);
+  const street=exterior.mountPaneWeather(island,asset('street-test.webp'));street.hidden=true;
   let lamp=false,angle=0,busy=false,streetMode=false,raf=0,timer=0,lastKey='';
   const layout=()=>{island.style.transform='scale('+view.clientWidth/W+','+view.clientHeight/H+')';};
   const ro=new ResizeObserver(layout);ro.observe(view);
@@ -100,22 +98,14 @@
    const data=sample(settings),{visible,light,minute}=data;
    const key=[minute,visible.kind,visible.rain,visible.snow,Number(lamp),Number(streetMode)].join(',');
    if(!force&&key===lastKey)return;lastKey=key;
-   const day=clamp((light.outsideBrightness-.1)/.98),strength=.37+.66*Math.pow(day,.66);
-   const local='brightness('+strength.toFixed(3)+') saturate('+(0.56+.44*day).toFixed(3)+')';
-   for(const i of [room,door,hinges])i.style.filter=local;
-   const outside=exterior.paintPaneWeather(pane,light,visible,minute);
-   const twilight=exterior.paneTwilight(minute,visible.kind);
-   warm.style.background=twilight.color;
-   warm.style.opacity=String(Number(twilight.opacity)*.32);
-   street.style.filter='brightness('+(0.12+.88*outside.brightness).toFixed(3)+') saturate('+light.outsideSaturation+')';
+   exterior.paintPaneWeather(pane,light,visible,minute);
+   exterior.paintPaneWeather(street,light,visible,minute);
    const t=(minute%1440+1440)%1440;
-   const direct=visible.kind==='clear'?clamp((t-430)/105)*clamp((1090-t)/105)*clamp(day*1.34):0;
-   sun.style.opacity=String(direct);sun.style.transform='translate('+((t-720)*.026).toFixed(2)+'px,0px)';
-   lampLight.style.opacity=lamp?'1':'0';glow.style.opacity=String((1-clamp(day*1.4))*.8);
+   lampLight.style.opacity=lamp?'1':'0';
    street.hidden=!streetMode;view.setAttribute('aria-label',streetMode?'街道試看':'出租屋大廳與街門');
    const clock=String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0');
    status.textContent=(streetMode?'街道試看':'室外')+' · '+clock+' · '+visible.name;
-   el.dataset.weather=visible.kind;el.dataset.sun=direct>0?'on':'off';el.dataset.lamp=lamp?'on':'off';el.dataset.scene=streetMode?'street':'lobby';
+   el.dataset.weather=visible.kind;el.dataset.lamp=lamp?'on':'off';el.dataset.scene=streetMode?'street':'lobby';
    buttonState();
   }
   function move(to,done){
