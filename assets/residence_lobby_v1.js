@@ -214,7 +214,7 @@
    up.src=asset('nora-scene-'+look+'-eyes-up-v1.webp');
    island.append(i);return [look,record];
   })):null;
-  let noraPresent=null,noraSpeaking=false,noraWatched=null,noraAnimation=0;
+  let noraPresent=null,noraSpeaking=false,noraWatched=null,noraAnimation=0,noraGaze=0,noraTalkEnd=null;
   function paintNora(frame,t){
    const {ctx,down,up,loaded,raised}=frame;
    if(!loaded)return;
@@ -229,10 +229,38 @@
    ctx.globalCompositeOperation='lighter';ctx.globalAlpha=t;ctx.drawImage(up,0,0,288,join,0,0,288,join);
    ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
   }
+  function stopNoraFrames(){if(noraAnimation)cancelAnimationFrame(noraAnimation);noraAnimation=0;}
+  function noraPose(frame,gaze,phase){
+   noraGaze=gaze;paintNora(frame,gaze);host.dataset.noraPose=phase;
+  }
   function cancelNoraLook(){
-   if(noraAnimation)cancelAnimationFrame(noraAnimation);noraAnimation=0;
+   stopNoraFrames();
+   if(noraTalkEnd){const done=noraTalkEnd;noraTalkEnd=null;done('canceled');}
+   noraGaze=0;
    if(noraWatched&&noraSprites?.[noraWatched])paintNora(noraSprites[noraWatched],0);
    host.dataset.noraPose='ledger';
+  }
+  function noraLookForTalk(){
+   const look=noraWatched,frame=noraSprites?.[look];
+   if(!frame||noraSpeaking||reduced()||doc.hidden||!frame.loaded||!frame.raised)return Promise.resolve('skip');
+   // Keep her current angle if an ambient glance is already in progress.
+   // Once she is looking at the player, hold that pose until dialogue opens.
+   stopNoraFrames();
+   const initial=noraGaze;
+   if(initial>=.995){noraPose(frame,1,'looking-to-talk');return Promise.resolve('ready');}
+   const duration=Math.max(105,285*(1-initial)),start=performance.now();
+   return new Promise(resolve=>{
+    noraTalkEnd=resolve;
+    const draw=now=>{
+     noraAnimation=0;
+     if(noraWatched!==look||noraSpeaking||doc.hidden||reduced()){cancelNoraLook();return;}
+     const dt=now-start,p=clamp(dt/duration),gaze=initial+(1-initial)*p*p*(3-2*p);
+     noraPose(frame,gaze,p<1?'raising-to-talk':'looking-to-talk');
+     if(dt<duration+130)noraAnimation=requestAnimationFrame(draw);
+     else{noraTalkEnd=null;resolve('ready');}
+    };
+    noraAnimation=requestAnimationFrame(draw);
+   });
   }
   function lookUpOnce(look){
    if(reduced()||!look||doc.hidden)return;
@@ -244,8 +272,7 @@
     if(!frame.loaded||!frame.raised){if(now-requested<2500)noraAnimation=requestAnimationFrame(draw);return;}
     if(start===null)start=now;
     const dt=now-start,gaze=ease((dt-350)/320)*(1-ease((dt-1780)/350));
-    paintNora(frame,gaze);
-    host.dataset.noraPose=dt<350||dt>=2130?'ledger':dt<670?'raising':dt<1780?'attention':'lowering';
+    noraPose(frame,gaze,dt<350||dt>=2130?'ledger':dt<670?'raising':dt<1780?'attention':'lowering');
     if(dt<2130)noraAnimation=requestAnimationFrame(draw);
    };
    noraAnimation=requestAnimationFrame(draw);
@@ -256,7 +283,7 @@
    // A fresh view of the occupied counter cues one look. Weather, UI re-render,
    // and closing dialogue are not fresh arrivals and never restart it.
    if(watched!==noraWatched){cancelNoraLook();noraWatched=watched;if(!noraSpeaking)lookUpOnce(watched);}
-   if(noraSpeaking&&noraAnimation)cancelNoraLook();
+   if(noraSpeaking&&(noraAnimation||noraGaze>0))cancelNoraLook();
    const look=noraSpeaking?null:watched;
    for(const [id,{i}] of Object.entries(noraSprites))i.hidden=look!==id;
    host.dataset.noraSceneLook=look||'off';
@@ -443,7 +470,7 @@
    if(activeScene==='rental-street'&&facing==='back'&&nx>.63&&nx<.73&&ny>.60&&ny<.92)return 'return';
    return null;
   }
-  return {update,setNoraDialogue,thumbnail,hitTest,animateDoor,setDoor};
+  return {update,setNoraDialogue,noraLookForTalk,cancelNoraLook,thumbnail,hitTest,animateDoor,setDoor};
  }
  window.DungeonResidenceLobbyV1=Object.freeze({mount});
 })();
