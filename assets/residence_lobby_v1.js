@@ -52,9 +52,9 @@
   #residenceLobbyLive .lobby-folded-umbrella{position:absolute;pointer-events:none;object-fit:fill}
   #residenceLobbyLive .lobby-reverse-light{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;transition:opacity .5s ease}
   #residenceLobbyLive .lobby-reverse-wall-light{background:
-   radial-gradient(ellipse 2px 5px at 57.2% 43.6%,#fff0bc 6%,#ff9f44dc 45%,transparent 100%),
-   radial-gradient(ellipse 5px 10px at 57.2% 43.1%,#ffba5f88 0%,#ffa55038 67%,transparent 100%),
-   radial-gradient(ellipse 67px 83px at 57.2% 46%,#ff9b444a 0%,#f5831719 65%,transparent 100%),
+   radial-gradient(ellipse 2px 4.5px at 57.2% 41.2%,#fff0bc 6%,#ff9f44dc 45%,transparent 100%),
+   radial-gradient(ellipse 4.8px 8px at 57.2% 40.9%,#ffba5f88 0%,#ffa55038 67%,transparent 100%),
+   radial-gradient(ellipse 67px 83px at 57.2% 43.6%,#ff9b444a 0%,#f5831719 65%,transparent 100%),
    radial-gradient(ellipse 103px 56px at 63.5% 75%,#ffb26453 0%,#e18a2923 57%,transparent 100%),
    radial-gradient(ellipse 64px 17px at 62% 70%,#ffd29033 0%,transparent 100%)}
   #residenceLobbyLive .lobby-reverse-left-light{background:
