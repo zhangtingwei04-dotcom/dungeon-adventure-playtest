@@ -211,15 +211,30 @@
   g.restore();
   return lit;
  }
+ // Transmission across each pane, measured from the folds on the approved art.
+ // The left gap stays clear; the curtain side never becomes another solid light panel.
+ const lobbyCurtainTransmission=[
+  [[43,.15],[47,.20],[49,.36],[53,.66],[59,.58],[68,.48]],
+  [[76,.18],[80,.25],[84,.15],[88,.24],[92,.16],[97,.23],[101,.16]],
+  [[43,.15],[47,.18],[50,.32],[54,.67],[60,.56],[68,.47]],
+  [[76,.15],[80,.24],[84,.16],[88,.25],[92,.15],[97,.23],[101,.15]],
+  [[43,.16],[47,.20],[50,.34],[55,.58],[61,.52],[68,.40]],
+  [[76,.15],[81,.22],[85,.14],[89,.24],[94,.16],[98,.21],[101,.15]]
+ ];
  function lobbyWindowLight(g,level){
   if(level<.005)return;
   g.save();g.globalCompositeOperation='screen';
-  radial(g,70,276,40,93,.11*level,'255,182,103',.49);
+  radial(g,66,265,38,91,.075*level,'255,182,103',.49);
   lobbyGlass.forEach((pane,i)=>{
    g.save();trace(g,pane);g.clip();
-   g.fillStyle='rgba(255,177,94,'+((i%2?.43:.37)*level)+')';
+   const stops=lobbyCurtainTransmission[i];
+   const min=stops[0][0],span=stops[stops.length-1][0]-min;
+   const through=g.createLinearGradient(min,0,min+span,0);
+   for(const [x,transmit] of stops)through.addColorStop((x-min)/span,'rgba(255,188,115,'+(transmit*level)+')');
+   g.fillStyle=through;
    g.fillRect(41,170,62,178);
-   radial(g,i%2?88:57,208+Math.floor(i/2)*53,18,38,.46*level,'255,219,157',.45);
+   // A weak warm source behind the open gap, not in front of the curtain.
+   if(i%2===0)radial(g,58,206+Math.floor(i/2)*54,10,33,.20*level,'255,224,171',.44);
    g.restore();
   });
   g.restore();
