@@ -11787,6 +11787,58 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('lobby-trial')==='1'){
   finally{entry.disabled=false;}
  };
 }
+// Separate Nora opt-in preview uses the same dialogue surface as the protagonist.
+if(CITY_NATIVE&&new URLSearchParams(location.search).get('nora-portrait-test')==='1'){
+ const button=document.createElement('button');button.type='button';button.id='noraPortraitPreview';
+ button.className='choice';button.textContent='試看諾拉立繪';
+ $('menuVeil').querySelector('.choices').prepend(button);
+ let ready;
+ const lines={
+  neutral:'備用鑰匙在我這。需要的話，告訴我房號。',smile:'回來啦。門外那盞燈，我還留著。',think:'那串鑰匙……我記得放回右邊了。',
+  surprise:'咦？這個時間還有人敲門？',tired:'帳還差最後一頁……我算完就休息。',determined:'我先去看看。你在這裡等。',
+  sad:'以前他也總把傘忘在這裡。',laugh:'哈，你上次也是這麼說的。',alert:'等一下。剛才那聲不是風。',
+  puzzled:'這不是我們樓上的鑰匙。你在哪撿到的？',resigned:'好吧，我再去幫你開一次。',drowsy:'嗯？我沒睡……剛才說到哪了？',
+  shy:'毛巾在右手邊，不是特地替你留的。',angry:'借出去的鑰匙要登記，我說過了。',relieved:'原來你回來了。這下我可以關燈了。',
+  hurt:'沒事，紙邊劃了一下而已。',fear:'窗外剛剛……是不是有人？',disgust:'這把傘濕了多久？先別拿進來。'
+ };
+ function loadNora(){
+  if(!ready)ready=new Promise((resolve,reject)=>{
+   const script=document.createElement('script');script.src='./assets/nora_portrait_trial_v1.js?v=1';
+   script.onload=()=>resolve(window.DungeonNoraPortraitTrialV1);script.onerror=reject;document.head.appendChild(script);
+  }).then(async api=>({api,compose:await api.create()})).catch(e=>{ready=null;throw e;});
+  return ready;
+ }
+ button.onclick=async()=>{
+  if(cityBusy||activeDialogueSurface()||button.disabled)return;
+  button.disabled=true;button.textContent='載入諾拉立繪…';
+  try{
+   const {api,compose}=await loadNora();
+   if(cityBusy||activeDialogueSurface()||$('menuVeil').classList.contains('hidden'))return;
+   const box=$('sceneDialogue');let state={...api.initial};
+   const groups=[['outfit','服裝',api.outfits],['expression','表情',api.expressions],['hair','髮型',api.hair]];
+   function render(focus){
+    const image=compose(state);
+    $('menuVeil').classList.add('hidden');box.dataset.portraitTrial='expressions';
+    openSceneDialogue([{kind:'speech',speaker:'諾拉',portrait:'nora',text:lines[state.expression],image}],
+      'city-nora-portrait-preview',[
+      ...groups.map(([,label])=>({label,fn:()=>{}})),
+      {label:'結束測試',fn:()=>{delete box.dataset.portraitTrial;$('hudSettingsBtn').focus({preventScroll:true});}}
+    ]);
+    const choices=$('sceneDialogueChoices');
+    groups.forEach(([field,label,options],i)=>{
+     const select=document.createElement('select');select.className='portrait-expression-select';select.id='nora-'+field;
+     select.setAttribute('aria-label','諾拉'+label);
+     for(const [id,name] of Object.entries(options))select.add(new Option(label+'：'+(Array.isArray(name)?name[0]:name),id));
+     select.value=state[field];select.onchange=()=>{state=api.select(state,field,select.value);render(i);};
+     choices.children[i].replaceWith(select);
+    });
+    choices.children[focus??1]?.focus({preventScroll:true});
+   }
+   render();
+  }catch(e){console.warn(e);toast('諾拉立繪暫時無法載入，請再試一次。');}
+  finally{button.disabled=false;button.textContent='試看諾拉立繪';}
+ };
+}
 // Isolated use of the aligned portraits in the original city dialogue surface.
 if(CITY_NATIVE&&new URLSearchParams(location.search).get('portrait-aligned')==='1'){
  const params=new URLSearchParams(location.search);
@@ -12306,7 +12358,7 @@ function frame(ms){
   const fullHalf=params.get('portrait-full-half')==='1';
   const aligned=params.get('portrait-aligned')==='1';
   const resumePortrait=params.get('portrait-layers')==='1'&&(fullHalf||concept||params.get('portrait-system')==='1');
-  history.replaceState(null,'',location.pathname+'?campaign=city'+(params.get('lobby-trial')==='1'?'&lobby-trial=1':'')+(params.get('lobby-turn')==='1'?'&lobby-turn=1':'')+(['1','inbound','mixed','left-return','all'].includes(params.get('passerby-trial'))?'&passerby-trial='+params.get('passerby-trial'):'')+(params.get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:'')+(aligned?'&portrait-aligned=1'+(params.get('portrait-hair-test')==='1'?'&portrait-hair-test=1':'')+(params.get('portrait-pendant-test')==='1'?'&portrait-pendant-test=1':'')+(params.get('portrait-bureau-test')==='1'?'&portrait-bureau-test=1':'')+(params.get('portrait-outfit-test')==='1'?'&portrait-outfit-test=1'+(params.get('portrait-neck-fit')==='1'?'&portrait-neck-fit=1':''):''):'')+(resumePortrait?'&portrait-layers=1&'+(fullHalf?'portrait-full-half=1':concept?'portrait-concept=1':'portrait-system=1'):''));
+  history.replaceState(null,'',location.pathname+'?campaign=city'+(params.get('lobby-trial')==='1'?'&lobby-trial=1':'')+(params.get('lobby-turn')==='1'?'&lobby-turn=1':'')+(['1','inbound','mixed','left-return','all'].includes(params.get('passerby-trial'))?'&passerby-trial='+params.get('passerby-trial'):'')+(params.get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:'')+(params.get('nora-portrait-test')==='1'?'&nora-portrait-test=1':'')+(aligned?'&portrait-aligned=1'+(params.get('portrait-hair-test')==='1'?'&portrait-hair-test=1':'')+(params.get('portrait-pendant-test')==='1'?'&portrait-pendant-test=1':'')+(params.get('portrait-bureau-test')==='1'?'&portrait-bureau-test=1':'')+(params.get('portrait-outfit-test')==='1'?'&portrait-outfit-test=1'+(params.get('portrait-neck-fit')==='1'?'&portrait-neck-fit=1':''):''):'')+(resumePortrait?'&portrait-layers=1&'+(fullHalf?'portrait-full-half=1':concept?'portrait-concept=1':'portrait-system=1'):''));
  }catch{}
 }
 requestAnimationFrame(frame);render();
