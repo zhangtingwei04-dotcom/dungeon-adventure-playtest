@@ -6,11 +6,11 @@
  const clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n));
  const keyPositions=[[722,399,12,31],[741,399,12,29],[757,399,11,33],[774,399,12,30],[791,399,11,31]];
  // The pail is part of each unlit base; the folded umbrella remains independent.
- const foldedBoxes={stairs:[253.2,312.3,23.6,55.2],counter:[775.6,316.0,26.3,50.2]};
+ const foldedBoxes={stairs:[253.0,313.4,24.1,53.9],counter:[775.6,316.0,26.3,50.2]};
  // In each view use the inside edge of the near lip, not the back rim.
  // Coordinates follow the painted opening; lowering the sprite must not move this edge.
  const foldedLips={
-  stairs:[[0,0],[1,0],[1,(359.2-312.3)/55.2],[.72,(360.2-312.3)/55.2],[.43,(360.1-312.3)/55.2],[0,(358.4-312.3)/55.2]],
+  stairs:[[0,0],[1,0],[1,(359.2-313.4)/53.9],[.72,(360.2-313.4)/53.9],[.43,(360.1-313.4)/53.9],[0,(358.4-313.4)/53.9]],
   // Keep the fold silhouette and framing from the selected counter reference.
   counter:[[0,0],[1,0],[1,.872],[.72,.903],[.44,.918],[0,.881]]
  };
@@ -176,7 +176,7 @@
     .then(()=>{reverseDoorLoaded=true;return true;},()=>false);
   }
   const umbrellas=Object.fromEntries(Object.entries(foldedBoxes).map(([side,box])=>{
-   const i=new Image();i.src=asset(side==='counter'?'lobby-folded-umbrella.webp':'lobby-umbrella-stairs-generated-v1.webp');i.alt='';i.hidden=true;i.className='lobby-folded-umbrella';
+   const i=new Image();i.src=asset(side==='counter'?'lobby-folded-umbrella.webp':'lobby-umbrella-stairs-matched-v2.webp');i.alt='';i.hidden=true;i.className='lobby-folded-umbrella';
    i.dataset.lobbyProp='folded-umbrella';i.dataset.umbrellaView=side;
    for(const [index,prop] of ['left','top','width','height'].entries())i.style[prop]=box[index]+'px';
    i.style.clipPath=foldedClip(side);island.append(i);return [side,i];
