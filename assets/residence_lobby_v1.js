@@ -62,6 +62,12 @@
    radial-gradient(ellipse 8px 12px at 11.15% 24.4%,#ffb55d9c 0%,#ffab453e 64%,transparent 100%),
    radial-gradient(ellipse 78px 92px at 10.5% 25.3%,#ffc15848 0%,#d4862324 48%,transparent 100%),
    radial-gradient(ellipse 114px 53px at 33% 87%,#fdaa5540 0%,#d0812314 62%,transparent 100%)}
+  /* Like the upper corridor, brighten the glass while leaving metal bars dark. */
+  #residenceLobbyLive .lobby-reverse-wall-light::after,#residenceLobbyLive .lobby-reverse-left-light::after{content:'';position:absolute;inset:0;pointer-events:none}
+  #residenceLobbyLive .lobby-reverse-left-light::after{clip-path:path("M89.02 124.08 L101.89 120.49 L106.07 156.18 L98.74 157.37 Z M104.73 121.09 L122.38 121.39 L116.55 156.18 L107.27 156.18 Z M123.88 122.73 L133.75 126.32 L124.78 157.37 L118.19 156.33 Z");
+   background:radial-gradient(ellipse 19px 24px at 11.15% 24.7%,#ffe2a795 0%,#ffb95799 58%,#dd873553 100%)}
+  #residenceLobbyLive .lobby-reverse-wall-light::after{clip-path:path("M568.07 215.60 L576.75 215.60 C574.96 220.23,575.10 224.71,578.40 228.59 C581.39 234.42,577.65 238.15,575.10 238.60 L569.57 238.15 C564.93 237.10,563.14 233.22,565.83 228.14 C569.27 223.22,569.72 220.38,568.07 215.60 Z");
+   background:radial-gradient(ellipse 13px 20px at 57.2% 41%,#ffe1a29a 0%,#ffb8568f 57%,#de81383a 100%)}
   #residenceLobbyLive .lobby-reverse-oil-light{background:
    radial-gradient(ellipse 1.65px 4px at 42.05% 37.3%,#fff2bc 8%,#ffac4bcf 52%,transparent 100%),
    radial-gradient(ellipse 7px 10px at 42.05% 37.3%,#ffb6534f 0%,transparent 100%),
