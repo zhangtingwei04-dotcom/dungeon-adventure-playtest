@@ -44,6 +44,7 @@
  function stateAt({minute=0,weather={},actual=weather,light={},approach=0,mode='auto'},preview=null){
   const t=clock(minute),rain=clamp(weather.rain||0),snow=clamp(weather.snow||0);
   const skyLayer=skyLayers(weather.kind,weather.rain,approach);
+  const snowCloud=weather.kind==='snow'?1:0;
   const fog=clamp(weather.fog||0);
   const mist=weather.kind==='fog'?smooth(.035,.40,fog):0;
   const frontMist=mist*(mode==='fog'?1.17:.55);
@@ -60,7 +61,7 @@
   const lamp=lampAt(minute);
   const brightness=clamp(light.outsideBrightness??1);
   const night=1-smooth(.08,.65,brightness);
-  return {t,cloud:Math.max(cloud,clamp(approach)*.8),cover:skyLayer.cover,bank:skyLayer.bank,rain,snow,wet,water,overflow,lamp,brightness,night,castStrength,cast:[mix(from[0],to[0],q),mix(from[1],to[1],q)],snowCover:mode==='auto'?clamp(actual.snowCover||0):snow*.48,fog,mist,frontMist,washFog,wind:clamp(weather.wind||0),dir:clamp(weather.windDir??-1,-1,1)};
+  return {t,cloud:Math.max(cloud,clamp(approach)*.8),cover:skyLayer.cover,bank:skyLayer.bank,snowCloud,rain,snow,wet,water,overflow,lamp,brightness,night,castStrength,cast:[mix(from[0],to[0],q),mix(from[1],to[1],q)],snowCover:mode==='auto'?clamp(actual.snowCover||0):snow*(weather.kind==='snow'?.72:.48),fog,mist,frontMist,washFog,wind:clamp(weather.wind||0),dir:clamp(weather.windDir??-1,-1,1)};
  }
  function trace(g,p){g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();}
  function radial(g,x,y,rx,ry,a,color,edge=.42){
@@ -160,6 +161,8 @@
   }
   g.restore();
  }
+ function snowReviewCover(ms){return .10+.90*smooth(0,16000,Math.max(0,ms));}
+ function fullSnowGroundAlpha(depth){return smooth(.68,.98,depth);}
  function mount(parent){
   const doc=parent.ownerDocument,win=doc.defaultView;
   const canvas=doc.createElement('canvas');canvas.width=W;canvas.height=H;
@@ -167,7 +170,8 @@
   Object.assign(canvas.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none'});
   parent.appendChild(canvas);
   const g=canvas.getContext('2d');
-  const passerMode=new URLSearchParams(win.location.search).get('passerby-trial')||'';
+  const query=new URLSearchParams(win.location.search);
+  const passerMode=query.get('passerby-trial')||'',snowTrial=query.get('street-snow-trial')==='1';
   const walkerApi=win.DungeonStreetPasserbyTrialV1,passer=walkerApi?.mount(doc);
   const walkSprites=new Map();
   let passerStarts=null,passWake=0;
@@ -177,7 +181,7 @@
    }
   }
   const make=(w,h)=>{const o=doc.createElement('canvas');o.width=w;o.height=h;return o.getContext('2d');};
-  const sky=make(W,368),lowBank=make(W,368),pool=make(240,96);
+  const winterSky=make(W,368),sky=make(W,368),lowBank=make(W,368),pool=make(240,96);
   const bankExtension=190,bankWidth=580+bankExtension;
   const bankMask=make(bankWidth,440),bankPaint=make(bankWidth,440);
   // Overlapping densities are flattened into one mask before adding colour.
@@ -216,7 +220,7 @@
   function initialLoad(){
    if(load||!g||!ASSETS)return;
    const get=n=>new Promise((resolve,reject)=>{const i=new win.Image();imgs[n]=i;i.onload=resolve;i.onerror=reject;i.src=file(n);});
-   load=Promise.all(['street-day','street-soft','sky-cut','clouds','wet-road','street-plane','roof-reflection'].map(get))
+   load=Promise.all(['street-day','street-soft','sky-cut','clouds','wet-road','street-plane','roof-reflection','snow-ledge-trial','snow-ground-trial','snow-ledge-trial-thick','snow-ground-trial-thick','snow-full-street-trial','snow-full-roof-trial','snow-full-trees-trial'].map(get))
     .then(()=>{ready=true;if(shown)schedule();}).catch(()=>{load=null;canvas.hidden=true;});
   }
   function moisture(now,input){
@@ -237,7 +241,7 @@
   function rememberAtmosphere(now){
    const prior=stateAt(m);
    return {at:now,light:m.light,cloud:lastSky?.cloud??prior.cloud,
-    cover:lastSky?.cover??prior.cover,bank:lastSky?.bank??prior.bank,
+    cover:lastSky?.cover??prior.cover,bank:lastSky?.bank??prior.bank,snowCloud:lastSky?.snowCloud??prior.snowCloud,
     mist:lastSky?.mist??prior.mist,frontMist:lastSky?.frontMist??prior.frontMist,washFog:lastSky?.washFog??prior.washFog};
   }
   function update(active,input){
@@ -388,32 +392,60 @@
    if('filter' in g)g.filter='brightness('+(daylight*.89).toFixed(3)+') saturate(.78)';
    g.drawImage(lowBank.canvas,0,0);g.restore();
   }
-  function draw(now){
+  function paintSnowSky(s){
+  if(s.snowCloud<.001)return;
+  const w=winterSky;
+  w.clearRect(0,0,W,368);w.save();
+  const tint=w.createLinearGradient(0,0,0,368);
+  tint.addColorStop(0,'#aabacb');tint.addColorStop(.64,'#d3dce4');tint.addColorStop(1,'#e3e6e8');
+  w.fillStyle=tint;w.fillRect(0,0,W,368);
+  w.globalCompositeOperation='destination-in';w.drawImage(imgs['sky-cut'],0,0,W,H);w.restore();
+  g.save();g.globalAlpha=.69*s.snowCloud*(1-s.night*.91);g.drawImage(w.canvas,0,0);g.restore();
+ }
+ function paintAccumulation(s){
+  if(s.snowCover<=.004)return;
+  const depth=clamp(s.snowCover),light=.52+s.brightness*.48;
+  const packed=smooth(.30,.52,depth);
+  g.save();
+  if('filter' in g)g.filter='brightness('+light.toFixed(3)+')';
+  g.globalAlpha=smooth(.016,.32,depth);
+  g.drawImage(imgs['snow-ledge-trial'],0,0);
+  if(packed>.005){g.globalAlpha*=packed;g.drawImage(imgs['snow-ledge-trial-thick'],0,0);}
+  g.globalAlpha=smooth(.05,.48,depth);
+  g.drawImage(imgs['snow-ground-trial'],0,0);
+  if(packed>.005){g.globalAlpha*=packed;g.drawImage(imgs['snow-ground-trial-thick'],0,0);}
+  const full=fullSnowGroundAlpha(depth);
+  if(full>.001){g.globalAlpha=full;for(const k of ['snow-full-street-trial','snow-full-roof-trial','snow-full-trees-trial'])g.drawImage(imgs[k],0,0);}
+  g.restore();
+ }
+ function draw(now){
    raf=0;if(!shown||!m||doc.hidden)return;
    if(now-last<32&&!reduce.matches){schedule();return;}
    last=now;
    const mv=!reduce.matches, sec=mv?now/1000:0;
    const s=stateAt(m,moisture(now,m));
+   // Walkthrough only: compress the sample stages without changing the saved weather.
+   if(snowTrial&&m.mode==='snow'&&m.weather.kind==='snow')s.snowCover=snowReviewCover(now-preview.at);
    let settling=false;
    if(animFrom&&mv){
     const f=smooth(0,1150,now-animFrom.at),fSky=smooth(0,1900,now-animFrom.at);settling=fSky<.999;
     s.brightness=mix(animFrom.light?.outsideBrightness??s.brightness,s.brightness,f);
     s.night=1-smooth(.08,.65,s.brightness);
     s.cloud=mix(animFrom.cloud,s.cloud,f);
-    s.cover=mix(animFrom.cover,s.cover,fSky);s.bank=mix(animFrom.bank,s.bank,fSky);
+    s.cover=mix(animFrom.cover,s.cover,fSky);s.bank=mix(animFrom.bank,s.bank,fSky);s.snowCloud=mix(animFrom.snowCloud,s.snowCloud,fSky);
     const fMist=m.mode==='fog'&&m.weather.kind==='fog'?smooth(0,420,now-animFrom.at):fSky;
     s.mist=mix(animFrom.mist,s.mist,fMist);s.frontMist=mix(animFrom.frontMist,s.frontMist,fMist);
     s.washFog=mix(animFrom.washFog,s.washFog,fSky);
     if(!settling)animFrom=null;
    }
-   lastSky={cloud:s.cloud,cover:s.cover,bank:s.bank,mist:s.mist,frontMist:s.frontMist,washFog:s.washFog};
+   lastSky={cloud:s.cloud,cover:s.cover,bank:s.bank,snowCloud:s.snowCloud,mist:s.mist,frontMist:s.frontMist,washFog:s.washFog};
    g.clearRect(0,0,W,H);
    const shade=.40+s.brightness*.57;
    g.save();if('filter' in g)g.filter='brightness('+shade.toFixed(3)+') saturate('+(1-s.night*.29).toFixed(3)+')';
    g.drawImage(imgs['street-day'],0,0,W,H);
    g.globalAlpha=s.cloud*.93;g.drawImage(imgs['street-soft'],0,0,W,H);
    g.restore();
-   paintLayeredSky(s,sec,shade);
+   paintLayeredSky(s,sec,shade);paintSnowSky(s);
    if(!('filter' in g)){g.fillStyle='rgba(6,9,18,'+(1-shade)+')';g.fillRect(0,0,W,H);}
    const twilight=win.DungeonCityExteriorV1?.paneTwilight(m.minute,m.weather.kind);
    if(twilight&&Number(twilight.opacity)>.005){
@@ -421,10 +453,10 @@
    }
    if(s.night>.002){g.fillStyle='rgba(16,26,56,'+(.48*s.night)+')';g.fillRect(0,0,W,H);}
    if(s.washFog>.11){g.fillStyle='rgba(151,165,177,'+(s.washFog*.29)+')';g.fillRect(0,0,W,H);}
-   castShadow(g,s);
+   const deepSnow=fullSnowGroundAlpha(s.snowCover)>.01;
+   if(!deepSnow)castShadow(g,s);
    if(s.wet>.004){g.save();g.globalAlpha=s.wet;g.drawImage(imgs['wet-road'],0,340);g.restore();}
-   if(s.snowCover>.004){g.save();g.globalAlpha=s.snowCover*.43*(1-s.night*.71);g.drawImage(imgs['street-plane'],0,340);g.restore();}
-   drawPuddle(s,sec,mv);paintStreetMist(g,s,sec,mv);paintRightMistBank(s,(now-mistSince)/1000,mv);
+   drawPuddle(s,sec,mv);paintAccumulation(s);if(deepSnow)castShadow(g,s);paintStreetMist(g,s,sec,mv);paintRightMistBank(s,(now-mistSince)/1000,mv);
    if(mv&&passer&&passerStarts===null&&[...walkSprites.values()].every(img=>img.naturalWidth))passerStarts=now;
    const pass=mv&&passer&&passerStarts!==null?walkerApi.streetPassAt((now-passerStarts)/1000,passerMode):{};
    const p=pass.time===undefined?null:passer.paint(g,walkSprites.get(pass.direction),pass.time,s,pass.direction);
@@ -433,7 +465,7 @@
    if(pass.next>0&&!passWake)passWake=win.setTimeout(()=>{passWake=0;schedule();},Math.max(34,pass.next*1000));
    lights(g,s);drawPrecip(s,sec,mv);
    canvas.hidden=false;
-   canvas.dataset.weather=m.weather.kind;canvas.dataset.cloudCover=s.cover.toFixed(2);canvas.dataset.cloudBank=s.bank.toFixed(2);canvas.dataset.streetMist=s.mist.toFixed(2);canvas.dataset.streetMistNear=s.frontMist.toFixed(2);
+   canvas.dataset.weather=m.weather.kind;canvas.dataset.snowCover=s.snowCover.toFixed(3);canvas.dataset.cloudCover=s.cover.toFixed(2);canvas.dataset.cloudBank=s.bank.toFixed(2);canvas.dataset.streetMist=s.mist.toFixed(2);canvas.dataset.streetMistNear=s.frontMist.toFixed(2);
    canvas.dataset.sun=s.castStrength>.015?'on':'off';
    canvas.dataset.lamps=s.lamp>.1?'on':'off';
    canvas.dataset.curbGlow=rightCurbReflection(s).lamp.toFixed(2);
@@ -445,6 +477,6 @@
   reduce.addEventListener?.('change',schedule);
   return {update,thumbnail:g2=>!canvas.hidden&&g2(canvas)};
  }
- const api=Object.freeze({stateAt,frontLevels,mount,...(typeof module==='object'&&module.exports?{castShadow,rightCurbReflection,mistLamp,rightMistBank}:{})});
+ const api=Object.freeze({stateAt,frontLevels,mount,...(typeof module==='object'&&module.exports?{castShadow,rightCurbReflection,mistLamp,rightMistBank,fullSnowGroundAlpha,snowReviewCover}:{})});
  if(typeof module==='object'&&module.exports)module.exports=api;else root.DungeonResidenceStreetWeatherV1=api;
 })(typeof window==='object'?window:globalThis);
