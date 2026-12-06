@@ -11,7 +11,7 @@
  const lamps=[[273,501,270,173,393,13,19],[250,407,249,281,155,5.2,8],[891,463,886,215,302,10.4,15],[707,434,704,259,208,7.8,10],[561,406,560,293,132,5.5,8],[492,390,491,314,98,4.8,6]];
  const windows=[[974,154,21,27,1250],[960,345,20,25,1140],[773,189,14,18,1190],[619,249,8,10,1080]];
  const profile=[[0,.098],[.025,.098],[.07,.064],[.21,.045],[.26,.028],[.74,.028],[.78,.048],[.82,.087],[.91,.133],[.94,.136],[.97,.068],[1,.010]];
- const receivers=[[108,620],[151,584],[174,552],[185,510],[198,475],[205,451],[219,422],[235,404],[254,387],[278,372],[306,364],[348,359],[374,363],[438,374],[512,393],[574,406],[647,414],[705,432],[759,448],[823,459],[880,463],[1100,457],[1100,620]];
+ const receivers=[[96,620],[96,587],[116,560],[138,540],[153,514],[164,484],[174,453],[200,423],[222,403],[244,386],[278,372],[306,364],[348,359],[374,363],[438,374],[512,393],[574,406],[647,414],[705,432],[759,448],[823,459],[880,463],[1100,457],[1100,620]];
  function stateAt({minute=0,weather={},actual=weather,light={},approach=0,mode='auto'},preview=null){
   const t=clock(minute),rain=clamp(weather.rain||0),snow=clamp(weather.snow||0);
   const cloud=({clear:0,cloudy:.72,drizzle:.90,rain:1,storm:1,snow:.80,blizzard:1,fog:.26})[weather.kind]||0;
@@ -41,11 +41,30 @@
   if(s.castStrength<.004)return;
   const [dx,dz]=s.cast,scale=Math.hypot(dx,dz),nx=-dz/scale,nz=dx/scale;
   g.save();
-  trace(g,receivers);
-  // Subtract foreground barrels and lifted lamp feet from the receiving surface.
-  for(const [u,y,,,h] of lamps)g.rect(u-h*.036,y-h*.041,h*.072,h*.041);
-  g.rect(145,475,80,78);g.rect(749,392,69,53);
-  g.clip('evenodd');g.fillStyle='rgba(22,30,48,'+s.castStrength.toFixed(3)+')';
+  trace(g,receivers);g.clip();
+  // Use intersection of outdoor ground and the inverse of each foreground silhouette.
+  // Combining all holes with the ground in one even-odd path turns holes outside the
+  // ground back ON, while a wide rectangular hole clips the bare paving beside the pot.
+  const exclude=path=>{
+   g.beginPath();g.rect(0,0,W,H);
+   path.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();
+   g.clip('evenodd');
+  };
+  // Measured contours of the foreground planter. The actual rounded barrel rim,
+  // staves and base leave adjacent cobblestones available to receive the shadow.
+  exclude([[139,496],[145,490],[157,488],[191,488],[211,491],[214,500],[214,516],[211,532],[207,545],[200,551],[186,555],[168,556],[155,552],[151,546],[147,534],[144,521],[140,514]]);
+  exclude([[126,473],[134,456],[149,449],[167,443],[182,444],[194,454],[209,451],[220,461],[225,475],[219,487],[207,493],[182,494],[146,492],[134,487]]);
+  exclude([[748,431],[741,418],[748,403],[755,392],[773,385],[786,390],[800,386],[811,396],[825,405],[825,421],[817,439],[804,447],[782,445],[762,439]]);
+  for(const [u,y,,,h] of lamps){
+   const scale=h/393;
+   // Preserve the small contact shadow already painted at the toe; no extra margin.
+   exclude([[u-23*scale,y-.5*scale],[u-20*scale,y-7*scale],
+    [u-16*scale,y-12*scale],[u-11*scale,y-23*scale],
+    [u+13*scale,y-23*scale],[u+17*scale,y-11*scale],
+    [u+22*scale,y-6*scale],[u+24*scale,y-.5*scale],
+    [u+14*scale,y+2*scale],[u-13*scale,y+2*scale]]);
+  }
+  g.fillStyle='rgba(22,30,48,'+s.castStrength.toFixed(3)+')';
   for(const [u,y,,,h] of lamps){
    const z=852/(y-350),x=(u-360)*z/710,k=.86+h/393*.14;
    const p=(a,b)=>{const d=z+dz*a*k+nz*b;return [360+710*(x+dx*a*k+nx*b)/d,350+852/d];};
@@ -217,6 +236,6 @@
   reduce.addEventListener?.('change',schedule);
   return {update,thumbnail:g2=>!canvas.hidden&&g2(canvas)};
  }
- const api=Object.freeze({stateAt,mount});
+ const api=Object.freeze({stateAt,mount,...(typeof module==='object'&&module.exports?{castShadow}:{})});
  if(typeof module==='object'&&module.exports)module.exports=api;else root.DungeonResidenceStreetWeatherV1=api;
 })(typeof window==='object'?window:globalThis);
