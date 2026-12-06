@@ -534,7 +534,7 @@
         element.dataset.open = String(city.isOpen(game, item.id));
       }
       if(item.id==='desk'){
-        element.dataset.deskLamp=city.isOpen(game,'desk-lamp')?'on':'off';
+        element.dataset.deskLamp=city.lightState(game,'desk-lamp')?'on':'off';
         for(const node of element.querySelectorAll('[data-drawer]'))node.dataset.open=String(city.isOpen(game,node.dataset.drawer));
         element.setAttribute('aria-pressed',String(selected==='desk'||selected==='desk-lamp'));
       }
@@ -633,8 +633,7 @@
   // Ambient daylight uses the game clock, not the device clock.
   function corridorLighting(light,minute) {
     // Provisional public-hall schedule; the preview never changes world time.
-    const hour=((minute%1440+1440)%1440)/60;
-    const lampOn=corridorPreview.value==='on'||(corridorPreview.value==='auto'&&(hour>=18||hour<6));
+    const lampOn=city.lightState(game,'corridor-lamps',{minute,preview:corridorPreview.value});
     const naturalReach=.64;
     const daylight=lighting.windowDaylight(light,{reach:naturalReach,bounce:.46});
     const result=lighting.adjacent({exterior:light,naturalReach,lamps:[{on:lampOn,strength:.66,color:[244,185,112]}]});
@@ -713,7 +712,7 @@
     const doorPlacement=placements.find(p=>p.id==='door');
     const roomRect=get('room').getBoundingClientRect(),doorRect=furniture.get('door').getBoundingClientRect();
     const doorBounds=roomRect.width>0&&roomRect.height>0&&doorRect.width>0?{x:(doorRect.left-roomRect.left)/roomRect.width,y:(doorRect.top-roomRect.top)/roomRect.height,w:doorRect.width/roomRect.width,h:doorRect.height/roomRect.height}:null;
-    const state=lighting.sample({portal,doorBounds,doorOpen:city.isOpen(game,'door'),doorX:doorPlacement.x/100,doorY:doorPlacement.y/100-.22,exterior:light,curtain:city.curtainState(game),lamp:city.isOpen(game,'lamp'),deskLamp:city.isOpen(game,'desk-lamp'),windowX:windowPlacement.x/100,lampX:lampPlacement.x/100,lampY:lampPlacement.y/100,deskX,deskY});
+    const state=lighting.sample({portal,doorBounds,doorOpen:city.isOpen(game,'door'),doorX:doorPlacement.x/100,doorY:doorPlacement.y/100-.22,exterior:light,curtain:city.curtainState(game),lamp:city.lightState(game,'lamp'),deskLamp:city.lightState(game,'desk-lamp'),windowX:windowPlacement.x/100,lampX:lampPlacement.x/100,lampY:lampPlacement.y/100,deskX,deskY});
     const key=JSON.stringify(state);
     if(key===lightTarget)return;
     lightTarget=key;
@@ -769,7 +768,7 @@
     const {actual, visible,light} = outside;
     const isLobby=game.scene==='rental-lobby',isStreet=game.scene==='rental-street';
     if((isLobby||isStreet)&&!liveLobby&&window.DungeonResidenceLobbyV1)liveLobby=window.DungeonResidenceLobbyV1.mount(get('scene'));
-    liveLobby?.update(game.scene,parentPreview?.streetFacing,{light,visible,minute:previewMinute??game.worldMinutes,lamp:city.isOpen(game,'lobby-lamp'),lobbyFacing:parentPreview?.lobbyFacing,keys:parentPreview?.lobbyKeys,umbrellaPlaced:parentPreview?.lobbyUmbrella===true,oilLamp:typeof parentPreview?.lobbyOil==='boolean'?parentPreview.lobbyOil:null});
+    liveLobby?.update(game.scene,parentPreview?.streetFacing,{light,visible,minute:previewMinute??game.worldMinutes,lamp:city.lightState(game,'lobby-lamp'),lobbyFacing:parentPreview?.lobbyFacing,keys:parentPreview?.lobbyKeys,umbrellaPlaced:parentPreview?.lobbyUmbrella===true,oilLamp:city.lightState(game,'lobby-counter-oil'),serviceLight:city.serviceLampStrength(previewMinute??game.worldMinutes)});
     const portal=corridorLighting(light,previewMinute??game.worldMinutes);
     renderRoomLighting(light,portal);
     renderDoorAmbient(portal);
@@ -1089,7 +1088,7 @@
     const controls=get('otherDoorLightControls');
     if(controls)controls.hidden=!corridorTrial||game.scene!=='rental-corridor';
     if((!corridorTrial&&!sceneOnly)||!lighting.roomEmission)return;
-    hallRoomLight=lighting.roomEmission({exterior:exteriorLight,curtain:city.curtainState(game),lamp:city.isOpen(game,'lamp'),deskLamp:city.isOpen(game,'desk-lamp')});
+    hallRoomLight=lighting.roomEmission({exterior:exteriorLight,curtain:city.curtainState(game),lamp:city.lightState(game,'lamp'),deskLamp:city.lightState(game,'desk-lamp')});
     hallReceiverLight=receiver;
     // Preview-only source, not a saved tenant schedule or real room state.
     const mode=otherDoorLightPreview?.value||'on';
@@ -1222,9 +1221,8 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelNpcEntryDoor();cancelNpcHallDoor();entryPassagePrevious=null;}});
   let sharedWashroomOccupied=false,sharedWashroomLit=false,sharedWashroomTimer=null,sharedWashroomScene=null;
   function syncSharedWashroomLighting(entry,sceneId,entryNpcCount,washroomNpcCount){
-    const player=sceneId==='rental-washroom-entry'||sceneId==='rental-washroom';
     const npc=Number(entryNpcCount)>0||Number(washroomNpcCount)>0;
-    const occupied=player||npc,wasOccupied=sharedWashroomOccupied;
+    const occupied=city.lightState(game,'washroom-lamps',{scene:sceneId,occupants:Number(npc)}),wasOccupied=sharedWashroomOccupied;
     const sceneChanged=sharedWashroomScene!==sceneId;
     sharedWashroomOccupied=occupied;sharedWashroomScene=sceneId;
     const paint=(lit,instant=false)=>{

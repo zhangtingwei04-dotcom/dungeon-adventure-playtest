@@ -145,7 +145,7 @@
     requestAnimationFrame(step);
    });
   }
-  function update(scene,nextFacing,{light,visible,minute,lamp=false,lobbyFacing='stairs',keys=null,umbrellaPlaced=false,oilLamp=null}){
+  function update(scene,nextFacing,{light,visible,minute,lamp=false,lobbyFacing='stairs',keys=null,umbrellaPlaced=false,oilLamp=null,serviceLight=0}){
    const streetMode=scene==='rental-street',show=scene==='rental-lobby'||streetMode;
    const sameScene=scene===activeScene,wasReverse=reverse;
    if(!sameScene){animateId++;setDoor(0);activeScene=scene;}
@@ -182,7 +182,7 @@
    const saturation=.55+.45*daylight+warm*.10;
    const roomFilter='brightness('+lit.toFixed(3)+') saturate('+saturation.toFixed(3)+') sepia('+(warm*.23).toFixed(3)+')';
    for(const layer of indoorLayers)layer.style.filter=roomFilter;
-   const auto=Math.max(clamp((t-1065)/35),clamp((375-t)/40));
+   const auto=clamp(serviceLight);
    const counterLit=oilLamp===null?lamp:oilLamp===true;
    // Rear lamps contribute localized highlights, not a uniform lift over the image.
    const bounce=(lamp?.028:0)+(counterLit?.026:0)+auto*.032;

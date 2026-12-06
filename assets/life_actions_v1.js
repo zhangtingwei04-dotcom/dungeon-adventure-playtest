@@ -25,17 +25,19 @@
  function until(a,target){if(!Number.isSafeInteger(target)||target<0||target>=1440)return null;const diff=(target-a.worldMinutes%1440+1440)%1440||1440;return validSleepMinutes(diff)?diff:null;}
  const bedMade=a=>a.flags?.bedMadeV1!==false;
  function makeBed(a){a.flags.bedMadeV1=true;}
- function beforeSleep(a){if(preference(a,'autoSleepCurtains')){a.flags.curtainState='closed';(a.flags.furnitureOpen??={}).window=false;}if(preference(a,'autoSleepLights')){(a.flags.furnitureOpen??={}).lamp=false;a.flags.furnitureOpen['desk-lamp']=false;}}
+ // Keep the legacy save field; both routines and manual switching set the same fixture bit.
+ function setFixture(a,id,on){(a.flags.furnitureOpen??={})[id]=on===true;}
+ function beforeSleep(a){if(preference(a,'autoSleepCurtains')){a.flags.curtainState='closed';(a.flags.furnitureOpen??={}).window=false;}if(preference(a,'autoSleepLights')){setFixture(a,'lamp',false);setFixture(a,'desk-lamp',false);}}
  function afterWake(a,{make=preference(a,'autoMakeBed')}={}){a.flags.bedMadeV1=false;if(make)makeBed(a);const m=a.worldMinutes%1440;if(preference(a,'autoWakeCurtains')&&m>=360&&m<1080){a.flags.curtainState='open';(a.flags.furnitureOpen??={}).window=true;}}
  function beforeLeave(a){
   const furniture=a.flags.furnitureOpen??={};
   if(preference(a,'autoLeaveCurtains')){a.flags.curtainState='closed';furniture.window=false;}
-  if(preference(a,'autoLeaveLights')){furniture.lamp=false;furniture['desk-lamp']=false;}
+  if(preference(a,'autoLeaveLights')){setFixture(a,'lamp',false);setFixture(a,'desk-lamp',false);}
  }
  function afterReturn(a){
   const m=a.worldMinutes%1440,day=m>=360&&m<1080,furniture=a.flags.furnitureOpen??={};
   if(day&&preference(a,'autoReturnCurtains')){a.flags.curtainState='open';furniture.window=true;}
-  if(!day&&preference(a,'autoReturnLights'))furniture.lamp=true;
+  if(!day&&preference(a,'autoReturnLights'))setFixture(a,'lamp',true);
  }
  // Scene adapters own availability, clothing, bags, and furniture. The routine owns order and time.
  function createRoutine({clock,canAct=()=>true,prepare=()=>({ok:true}),wake=()=>{},pending=()=>false,restore=()=>({ok:true,count:0}),record=()=>{}}){
@@ -71,7 +73,7 @@
  function clean(a,amount=100){if(!Number.isFinite(amount)||amount<0)return false;const v=ensure(a);v.cleanliness=clamp(v.cleanliness+amount);return true;}
  const hygiene=Object.freeze({'wash-up':Object.freeze({minutes:8,amount:40,message:'洗了手和臉，也刷好牙，感覺清爽多了。'}),'wash-hands':Object.freeze({minutes:3,amount:10,message:'用清水洗了手。'}),'wash-face':Object.freeze({minutes:5,amount:20,message:'洗了臉，感覺清爽一些。'}),'wash-body':Object.freeze({minutes:20,amount:100,message:'在盥洗區清潔完畢。'})});
  function performHygiene(a,key,clock){const def=hygiene[key];if(!Object.hasOwn(hygiene,key)||!clock?.advance)return {ok:false,reason:'無法進行清潔。'};clock.advance(a,def.minutes,{reason:'life:hygiene:'+key,fromScene:a.scene,toScene:a.scene});clean(a,def.amount);return {ok:true,message:def.message,minutes:def.minutes};}
- root.DungeonLifeActionsV1=Object.freeze({hygiene,performHygiene,version:'1.7.0',defaults,settings,routines,createRoutine,valid,ensure,preference,snapshot,timeUpdate,validSleepMinutes,until,bedMade,makeBed,beforeSleep,afterWake,beforeLeave,afterReturn,clean});
+ root.DungeonLifeActionsV1=Object.freeze({setFixture,hygiene,performHygiene,version:'1.7.0',defaults,settings,routines,createRoutine,valid,ensure,preference,snapshot,timeUpdate,validSleepMinutes,until,bedMade,makeBed,beforeSleep,afterWake,beforeLeave,afterReturn,clean});
  root.DungeonEngineV1.register({id:'character.life-actions',version:'1.7.0',requires:['engine.time']});
  root.DungeonEngineV1.onTime('character.life-actions',timeUpdate);
 })(window);

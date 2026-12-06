@@ -320,3 +320,36 @@ ck(window.DungeonEngineV1.diagnostics().modules.filter(m=>['character.equipment'
  console.log('City residential regression: '+n+' assertions passed');
 })().catch(error=>{console.error(error);process.exitCode=1;});
 
+
+// Same interaction/state pipeline for private and shared fixtures, without touching the clock.
+const lightsActor=c.create(),lightsTime=lightsActor.worldMinutes;
+assert.deepEqual(c.inspect(lightsActor,'lamp').actions,[['switch-off','熄滅吊燈']]);
+assert(c.act(lightsActor,'lamp','switch-off').ok);
+assert(c.act(lightsActor,'desk-lamp','desk-lamp-off').ok);
+assert(c.act(lightsActor,'desk-lamp','desk-lamp-on').ok);
+assert(!c.lightState(lightsActor,'lamp')&&c.lightState(lightsActor,'desk-lamp'));
+assert.equal(c.inspect(lightsActor,'lobby-lamp'),null);
+assert(!c.act(lightsActor,'lobby-counter-oil','counter-oil-on').ok);
+lightsActor.scene='rental-lobby';
+assert(c.act(lightsActor,'lobby-lamp','lobby-lamp-on').ok);
+assert(c.lightState(lightsActor,'lobby-counter-oil')); // old save/default follows the hall
+assert(c.act(lightsActor,'lobby-counter-oil','counter-oil-off').ok);
+assert(c.lightState(lightsActor,'lobby-lamp')&&!c.lightState(lightsActor,'lobby-counter-oil'));
+assert(save.write(local,lightsActor));
+assert(!c.lightState(save.load(local).state,'lobby-counter-oil')); // saved false is an override
+assert(c.act(lightsActor,'lobby-counter-oil','counter-oil-on').ok);
+assert(c.act(lightsActor,'lobby-lamp','lobby-lamp-off').ok);
+assert(c.lightState(lightsActor,'lobby-counter-oil')&&!c.lightState(lightsActor,'lobby-lamp'));
+assert.equal(lightsActor.worldMinutes,lightsTime);
+assert(!c.lightState(lightsActor,'corridor-lamps',{minute:1079}));
+assert(c.lightState(lightsActor,'corridor-lamps',{minute:1080}));
+assert(c.lightState(lightsActor,'corridor-lamps',{minute:359}));
+assert(!c.lightState(lightsActor,'corridor-lamps',{minute:360}));
+assert(!c.lightState(lightsActor,'corridor-lamps',{minute:1080,preview:'off'}));
+assert(!c.lightState(lightsActor,'washroom-lamps'));
+assert(c.lightState(lightsActor,'washroom-lamps',{occupants:1}));
+assert(c.lightState(lightsActor,'washroom-lamps',{scene:'rental-washroom-entry'}));
+assert(c.lightState(lightsActor,'washroom-lamps',{scene:'rental-washroom'}));
+assert.equal(c.serviceLampStrength(720),0);assert.equal(c.serviceLampStrength(1260),1);
+assert(!save.valid({...lightsActor,flags:{...lightsActor.flags,furnitureOpen:{'lobby-counter-oil':'on'}}}));
+console.log('Shared lighting: manual isolation, saved oil-lamp override, scheduled and occupancy rules passed.');
