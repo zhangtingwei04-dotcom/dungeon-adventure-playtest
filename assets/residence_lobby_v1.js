@@ -1,0 +1,119 @@
+/* First-floor residence scene. The main game owns time, weather, routes and saves. */
+(() => {
+ 'use strict';
+ const W=1000,H=562,ASSETS=new URL('lobby-trial-v2/',document.currentScript.src);
+ const sx=W/1672,sy=H/941,quad=[[144,164],[348,243],[348,784],[146,868]].map(([x,y])=>[x*sx,y*sy]);
+ const clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n));
+ const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const asset=name=>new URL(name,ASSETS).href;
+ const streetArt={front:asset('street-test.webp'),left:asset('street-left.webp'),back:new URL('../lobby-trial/street-test.webp',ASSETS).href};
+ function corners(angle){
+  if(!angle)return quad;
+  const [h1,f1,f2,h2]=quad, cx=836*sx,cy=515*sy, F=820*sx;
+  const z=(h2[1]-h1[1])/(f2[1]-f1[1]), x=(h1[0]-cx)/F;
+  const d=(f1[0]-cx)/F*z-x, e=z-1, a=angle*Math.PI/180;
+  const z2=1+e*Math.cos(a)-d*Math.sin(a), ex=cx+F*(x+d*Math.cos(a)+e*Math.sin(a))/z2;
+  return [h1,[ex,cy+(f1[1]-cy)*z/z2],[ex,cy+(f2[1]-cy)*z/z2],h2];
+ }
+ // Projective transform from the original closed door quad to the animated one.
+ function matrix(angle) {
+  if(!angle)return '';
+  const m=[],dest=corners(angle);
+  for(let i=0;i<4;i++){
+   const [x,y]=quad[i], [u,v]=dest[i];
+   m.push([x,y,1,0,0,0,-u*x,-u*y,u],[0,0,0,x,y,1,-v*x,-v*y,v]);
+  }
+  for(let p=0;p<8;p++){
+   let best=p;for(let j=p+1;j<8;j++)if(Math.abs(m[j][p])>Math.abs(m[best][p]))best=j;
+   [m[p],m[best]]=[m[best],m[p]];
+   const v=m[p][p];if(Math.abs(v)<1e-9)return '';
+   for(let j=p;j<9;j++)m[p][j]/=v;
+   for(let r=0;r<8;r++)if(r!==p){const f=m[r][p];for(let j=p;j<9;j++)m[r][j]-=f*m[p][j];}
+  }
+  const [a,b,c,d,e,f,g,h]=m.map(row=>row[8]);
+  return 'matrix3d('+[a,d,0,g,b,e,0,h,0,0,1,0,c,f,0,1].join(',')+')';
+ }
+ function mount(stage){
+  const exterior=window.DungeonCityExteriorV1;
+  const doc=stage.ownerDocument, css=doc.createElement('style');
+  css.textContent=`
+  #residenceLobbyLive{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:3}
+  #residenceLobbyLive[hidden]{display:none}
+  #residenceLobbyLive .lobby-island{position:absolute;top:0;left:0;width:1000px;height:562px;isolation:isolate;transform-origin:top left;overflow:hidden}
+  #residenceLobbyLive .lobby-layer{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;transform-origin:0 0}
+  #residenceLobbyLive .lobby-sun-plane{position:absolute;inset:0;pointer-events:none;overflow:hidden;mix-blend-mode:screen;clip-path:polygon(48% 80%,70% 76%,79% 76%,89% 88%,89% 100%,48% 100%)}
+  #residenceLobbyLive .lobby-sun-plane img{transform-origin:74% 84%;transition:transform .8s ease,opacity .65s ease,filter .65s ease}
+  @media(prefers-reduced-motion:reduce){#residenceLobbyLive .lobby-sun-plane img{transition:none}}
+  `;
+  doc.head.append(css);
+  const host=doc.createElement('div');host.id='residenceLobbyLive';host.hidden=true;host.setAttribute('aria-hidden','true');
+  const island=doc.createElement('div');island.className='lobby-island';host.append(island);stage.append(host);
+  const layer=(url,where=island)=>{const i=new Image();i.className='lobby-layer';i.alt='';i.src=url;where.append(i);return i;};
+  const outside=asset('outside.webp'),pane=exterior.mountPaneWeather(island,outside,{mask:asset('apertures.png')});
+  const room=layer(asset('lobby.webp')),door=layer(asset('door.webp')),hinges=layer(asset('hinges.webp'));
+  const sunPane=doc.createElement('div');sunPane.className='lobby-sun-plane';island.append(sunPane);
+  const sun=layer(asset('sun-branch.png'),sunPane);
+  const street=exterior.mountPaneWeather(island,streetArt.front);street.hidden=true;
+  const overview=new Image();overview.src=outside;const streetImages=Object.fromEntries(Object.entries(streetArt).map(([k,v])=>{const i=new Image();i.src=v;return [k,i];}));
+  let activeScene='', facing='front', angleNow=0, animateId=0;
+  const layout=()=>{if(!host.hidden)island.style.transform='scale('+host.clientWidth/W+','+host.clientHeight/H+')';};
+  const ro=new ResizeObserver(layout);ro.observe(host);
+  function setDoor(n){angleNow=n;door.style.transform=matrix(n);host.dataset.doorAngle=String(Math.round(n*10)/10);}
+  function animateDoor(to){
+   const from=angleNow,serial=++animateId;
+   if(reduced()||document.hidden||from===to){setDoor(to);return Promise.resolve();}
+   return new Promise(resolve=>{
+    const at=performance.now();const finish=()=>{if(serial===animateId)setDoor(to);resolve();};
+    const fallback=setTimeout(finish,750);
+    const step=now=>{if(serial!==animateId||host.hidden){clearTimeout(fallback);resolve();return;}const x=clamp((now-at)/570);setDoor(from+(to-from)*x*x*(3-2*x));if(x<1)requestAnimationFrame(step);else{clearTimeout(fallback);finish();}};
+    requestAnimationFrame(step);
+   });
+  }
+  function update(scene,nextFacing,{light,visible,minute}){
+   const streetMode=scene==='rental-street',show=scene==='rental-lobby'||streetMode;
+   if(scene!==activeScene){animateId++;setDoor(0);activeScene=scene;}
+   host.hidden=!show;if(!show)return;
+   host.dataset.view=streetMode?'street':'lobby';layout();
+   const next=Object.hasOwn(streetArt,nextFacing)?nextFacing:'front';
+   if(next!==facing){facing=next;street.firstElementChild.style.backgroundImage='url("'+streetArt[facing]+'")';}
+   host.dataset.facing=facing;
+   pane.hidden=streetMode;room.hidden=door.hidden=hinges.hidden=sunPane.hidden=streetMode;street.hidden=!streetMode;
+   exterior.paintPaneWeather(streetMode?street:pane,light,visible,minute);
+   const t=(minute%1440+1440)%1440;
+   const weatherRay=({clear:1,cloudy:.10,fog:0,drizzle:0,rain:0,snow:0,storm:0,blizzard:0})[visible.kind]??0;
+   const rise=clamp((t-430)/100),fall=clamp((1100-t)/150);
+   const progress=clamp((t-510)/520);
+   const sweep=(progress-.42)*58,depth=(progress-.42)*15;
+   const stretch=1+Math.abs(progress-.42)*.33;
+   const strength=streetMode?0:weatherRay*rise*fall*clamp(light.outsideBrightness*1.28);
+   sun.style.opacity=strength.toFixed(3);
+   sun.style.transform='translate('+sweep.toFixed(2)+'px,'+depth.toFixed(2)+'px) scale('+stretch.toFixed(3)+',1)';
+   sun.style.filter=visible.kind==='cloudy'?'blur(3px)':t>=975?'sepia(.52) saturate(1.25)':'none';
+   host.dataset.sun=strength>.002?'on':'off';
+
+  }
+  function thumbnail(g,w,h){
+   if(host.hidden)return false;
+   const pieces=activeScene==='rental-street'?[streetImages[facing]]:[overview,room,door,hinges];
+   if(pieces.some(i=>!i.complete||!i.naturalWidth))return false;
+   g.clearRect(0,0,w,h);
+   pieces.forEach(i=>g.drawImage(i,0,0,w,h));
+   if(activeScene==='rental-lobby'&&sun.complete&&sun.naturalWidth&&Number(sun.style.opacity)>0){g.save();g.globalAlpha=Number(sun.style.opacity);g.globalCompositeOperation='screen';g.drawImage(sun,0,0,w,h);g.restore();}
+   return true;
+  }
+  function hitTest(x,y){
+   const b=host.getBoundingClientRect();if(!b.width||!b.height)return null;
+   const nx=(x-b.left)/b.width,ny=(y-b.top)/b.height;
+   if(activeScene==='rental-lobby'){
+    if(nx>.065&&nx<.22&&ny>.17&&ny<.92)return 'street-door';
+    if(nx>.31&&nx<.395&&ny>.30&&ny<.56)return 'lobby-window';
+    if(nx>.53&&nx<.595&&ny>.47&&ny<.58)return 'stairs';
+    if(nx>.74&&nx<.95&&ny>.55&&ny<.83)return 'lobby-sofa';
+   }
+   if(activeScene==='rental-street'&&facing==='back'&&nx>.63&&nx<.73&&ny>.60&&ny<.92)return 'return';
+   return null;
+  }
+  return {update,thumbnail,hitTest,animateDoor,setDoor};
+ }
+ window.DungeonResidenceLobbyV1=Object.freeze({mount});
+})();

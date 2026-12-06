@@ -42,8 +42,14 @@ ck(c.suppliesAt(b,'travel-bag')[0].id==='notebook'&&c.suppliesAt(b,second)[0].id
 b.flags.autoDressOnWake=true;act(b,'bed','sleep');ck(c.academyReady(b)&&c.carriedBags(b).length===1,'automatic wake restore');
 act(b,'door','leave');ck(b.scene==='rental-corridor'&&c.locked(b,'rental_room_door'),'auto close and lock');
 ck(!c.inspect(b,second),'no remote bedside access');
-act(b,'stairs','downstairs');ck(b.scene==='rental-street','street route');
-act(b,'return','return');act(b,'return','return');ck(b.scene==='rental-room','return route');
+const corridorSave=JSON.parse(JSON.stringify(b));ck(save.valid(corridorSave),'old corridor save remains valid');
+const onCorridor=b.worldMinutes;
+act(b,'stairs','downstairs');ck(b.scene==='rental-lobby'&&b.worldMinutes===onCorridor+3,'stairs lead to 1F lobby');
+ck(save.write(local,b)&&save.load(local).state.scene==='rental-lobby','lobby can be saved and resumed');
+act(b,'street-door','exit-lobby');ck(b.scene==='rental-street'&&b.worldMinutes===onCorridor+3,'street route retains elapsed time');
+ck(save.valid(JSON.parse(JSON.stringify(b))),'old street scene remains compatible');
+act(b,'return','return');ck(b.scene==='rental-lobby','street connects back via lobby');
+act(b,'stairs','upstairs');act(b,'return','return');ck(b.scene==='rental-room','return route');
 ck(save.valid(b),'round trip save valid');
 // Preparation runs before the first door exit, regardless of what the player does afterward.
 const starter=c.create(),plain=JSON.parse(JSON.stringify(starter));
@@ -60,7 +66,7 @@ ck(c.carriedBags(outing).length===1&&outing.reportV1.notice==='desk'&&c.locked(o
 ck(outing.worldMinutes-outingStart===outingPlan.minutes+3&&outingResult.minutes===outingPlan.minutes+3&&save.valid(outing),'door route charges all prep time and keeps valid save');
 act(outing,'washroom','enter-washroom');ck(c.carriedBags(outing).length===1&&c.ready(outing),'prepared before the washroom destination was chosen');
 act(outing,'return','return');ck(act(outing,'stairs','downstairs').minutes===3,'no automatic return trip at the stairs');
-act(outing,'return','return');act(outing,'return','return');ck(c.departurePrep(outing).minutes===0&&act(outing,'door','leave').minutes===3,'repeated departure does not take another bag or re-equip clothes');
+act(outing,'stairs','upstairs');act(outing,'return','return');ck(c.departurePrep(outing).minutes===0&&act(outing,'door','leave').minutes===3,'repeated departure does not take another bag or re-equip clothes');
 const manual=c.create();manual.flags.autoStreetPrep=false;act(manual,'door','leave');
 ck(!c.act(manual,'stairs','downstairs').ok&&manual.scene==='rental-corridor'&&!c.carriedBags(manual).length,'disabled automation preserves the manual exit and clothing gate');
 ck(save.write(local,manual,{replace:true})&&save.load(local).state.flags.autoStreetPrep===false,'existing opt-out persists');

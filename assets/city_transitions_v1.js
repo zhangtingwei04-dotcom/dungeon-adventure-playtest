@@ -37,7 +37,7 @@
  }
  function sceneFadeAllowed(before,after){
   if(!before||before===after)return false;
-  return [['rental-room','rental-corridor'],['rental-corridor','rental-street'],
+  return [['rental-room','rental-corridor'],['rental-corridor','rental-lobby'],['rental-lobby','rental-street'],
    ['rental-room','window-view'],['破損的馬車','林間小徑']]
    .some(([a,b])=>(before===a&&after===b)||(before===b&&after===a));
  }

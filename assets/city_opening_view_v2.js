@@ -760,12 +760,16 @@
     if(hallPrecipitation)paintHallPrecipitation(performance.now());
   }
 
+  let liveLobby=null;
   function renderWeather() {
     const room = game.scene === 'rental-room';
     const preview = parentPreview?.kind||weatherPicker.value;
     const previewMinute=parentPreview?.lightMinute??previewTimes[lightPreview.value];
     const outside = exterior.sample(weather, game.worldMinutes, preview,game,{lightMinute:previewMinute,wind:parentPreview?.wind,windDir:parentPreview?.windDir});
     const {actual, visible,light} = outside;
+    const isLobby=game.scene==='rental-lobby',isStreet=game.scene==='rental-street';
+    if((isLobby||isStreet)&&!liveLobby&&window.DungeonResidenceLobbyV1)liveLobby=window.DungeonResidenceLobbyV1.mount(get('scene'));
+    liveLobby?.update(game.scene,parentPreview?.streetFacing,{light,visible,minute:previewMinute??game.worldMinutes});
     const portal=corridorLighting(light,previewMinute??game.worldMinutes);
     renderRoomLighting(light,portal);
     renderDoorAmbient(portal);
@@ -799,13 +803,13 @@
     if (status.textContent !== label) status.textContent = label;
 
     const audioVisible = !portrait.matches && !document.hidden &&
-      (room || game.scene === 'rental-corridor' || game.scene === 'rental-street' || game.scene === 'rental-washroom' || game.scene === 'rental-washroom-entry');
+      (room || isLobby || game.scene === 'rental-corridor' || game.scene === 'rental-street' || game.scene === 'rental-washroom' || game.scene === 'rental-washroom-entry');
     const active = room && audioVisible && visible.kind !== 'clear';
     const stormActive=audioVisible&&visible.kind==='storm'&&!reduceMotion.matches;
     const hallWeatherActive=audioVisible&&!!hallPrecipitation&&!reduceMotion.matches;
     const audioActive = audioVisible && thunderSound && (visible.wind > 0 || visible.kind === 'storm');
     const audioShelter = room ? (city.curtainState(game) === 'closed' ? .42 : .66) :
-      (game.scene === 'rental-washroom'||game.scene==='rental-washroom-entry') ? .38 : game.scene === 'rental-corridor' ? .52 : 1;
+      (game.scene === 'rental-washroom'||game.scene==='rental-washroom-entry') ? .38 : isLobby||game.scene === 'rental-corridor' ? .52 : 1;
     weather.set(visible, !active, reduceMotion.matches, {
       scene: 'home', particleSize: 3.4, sound: thunderSound,
       audioWeather: visible, audioShelter, audioVisible, onStormFlash:paintStormFlash
@@ -1283,12 +1287,16 @@
     if(sceneOnly){if(room)renderFurniture();renderWeather();return;}
     editor.hidden = !room||observingWindow;
     get('clock').textContent = time.format(game.worldMinutes)+'・'+time.parts(game.worldMinutes).periodLabel;
-    const corridor=game.scene==='rental-corridor',washroom=game.scene==='rental-washroom',entryRoom=game.scene==='rental-washroom-entry';
-    get('place').textContent = room ? '城鎮出租屋' : corridor?'二樓公共走廊':entryRoom?'公共盥洗間前室':washroom?'公共盥洗間':'城鎮街道';
-    get('description').textContent = observingWindow?'住宅區・二樓窗前觀景':room ? '住宅區・二樓私人房間' : corridor?'住宅區・二樓住宿區':entryRoom?'住宅區・二樓置物區':washroom?'住宅區・二樓共用盥洗間':'住宅區・街道';
-    stairsButton.style.display=corridor&&!corridorTrial?'':'none';
+    const lobby=game.scene==='rental-lobby',corridor=game.scene==='rental-corridor',washroom=game.scene==='rental-washroom',entryRoom=game.scene==='rental-washroom-entry';
+    get('place').textContent = room ? '城鎮出租屋' : corridor?'二樓公共走廊':entryRoom?'公共盥洗間前室':washroom?'公共盥洗間':lobby?'一樓大廳':'城鎮街道';
+    get('description').textContent = observingWindow?'住宅區・二樓窗前觀景':room ? '住宅區・二樓私人房間' : corridor?'住宅區・二樓住宿區':entryRoom?'住宅區・二樓置物區':washroom?'住宅區・二樓共用盥洗間':lobby?'住宅區・一樓入口':'住宅區・街道';
+    stairsButton.style.display=lobby||corridor&&!corridorTrial?'':'none';
+    stairsButton.textContent=lobby?'玻璃木門':'下樓樓梯';
+    stairsButton.onclick=()=>select(lobby?'street-door':'stairs');
     returnButton.hidden=corridor&&corridorTrial;
-    returnButton.textContent=corridor?'返回房間':washroom?'返回前室':'返回住宅走廊';
+    returnButton.textContent=corridor?'返回房間':washroom?'返回前室':lobby?'上樓':'返回一樓大廳';
+    if(lobby)returnButton.onclick=()=>select('stairs');
+    else returnButton.onclick=()=>select('return');
     if (corridor && corridorTrial) get('description').textContent += corridorFacing==='stairs'?' · 面向樓梯':' · 面向採光窗';
     stairsButton.setAttribute('aria-pressed',String(selected==='stairs'));
     get('clothes').textContent = city.wornNames(game).join('、')||'室內衣著';
@@ -1388,8 +1396,8 @@
         if(key==='return'&&game.scene==='rental-corridor'){void returnThroughDoor();return;}
         const fromScene=game.scene;
         const result = actWithFurnitureAudio(selected==='desk-notice'?'desk':selected, key);
-        if(result.ok&&key==='downstairs'&&fromScene==='rental-corridor'&&game.scene==='rental-street')playMovement('downstairs');
-        if(result.ok&&key==='return'&&fromScene==='rental-street'&&game.scene==='rental-corridor')playMovement('upstairs');
+        if(result.ok&&key==='downstairs'&&fromScene==='rental-corridor'&&game.scene==='rental-lobby')playMovement('downstairs');
+        if(result.ok&&key==='upstairs'&&fromScene==='rental-lobby'&&game.scene==='rental-corridor')playMovement('upstairs');
         get('status').textContent = result.ok
           ? result.message + (result.minutes ? '（' + result.minutes + '分鐘）' : '')
           : result.reason;
@@ -1616,6 +1624,7 @@
           }finally{g.restore();}
         }
       };
+      if(['rental-lobby','rental-street'].includes(game.scene)&&liveLobby?.thumbnail(g,width,height))return mark();
       if(game.scene==='rental-corridor')return corridorThumbnail(g,width,height)&&mark();
       if(game.scene==='rental-washroom-entry'){const room=get('entryRoom'),base=room?.querySelector('.entry-base'),dark=room?.querySelector('.entry-dark');if(!base?.complete||!base.naturalWidth)return false;g.clearRect(0,0,width,height);draw(base);if(dark?.complete&&dark.naturalWidth)draw(dark);for(const prop of room.querySelectorAll('.entry-prop'))draw(prop);for(const node of entryTraceLayer?.layers()||[])draw(node);const opening=room.querySelector('.entry-opening'),live=opening?.querySelector('.entry-live-room');
         if(live){
@@ -1699,7 +1708,7 @@
       cv.getContext('2d').drawImage(objectPreviewSource,x,y,w,h,0,0,cv.width,cv.height);
       try{const src=cv.toDataURL('image/png');objectPreviewCache.set(id,src);return src;}catch{return null;}
     }
-    window.DungeonCitySceneRendererV1=Object.freeze({objectThumbnail,update(state,observe=false,options={}){
+    window.DungeonCitySceneRendererV1=Object.freeze({objectThumbnail,animateLobbyDoor(to){return liveLobby?.animateDoor(to);},setLobbyDoor(n){liveLobby?.setDoor(n);},update(state,observe=false,options={}){
       const next=window.DungeonCityTransitionsV1.visualState(state,observe,options),key=JSON.stringify(next);
       if(key===lastVisualKey)return false;
       const previous = lastRoomState;
@@ -1791,6 +1800,7 @@
           }
           return null;
         }
+        if(['rental-lobby','rental-street'].includes(game.scene)&&liveLobby)return liveLobby.hitTest(x,y);
         if(game.scene==='rental-street'){
           const r=get('street').getBoundingClientRect();if(!r.width||!r.height)return null;
           const px=(x-r.left)*960/r.width,py=(y-r.top)*540/r.height;
