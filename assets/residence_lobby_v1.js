@@ -200,21 +200,68 @@
   // Keep the portrait on its own render layer. The approved desk+ledger contour
   // remains a scene-space cutout so neither clothes nor dialogue changes move it.
   const noraSprites=reverseArt?Object.fromEntries(['braid-slate','bun-moss'].map(look=>{
-   const i=new Image();i.alt='';i.hidden=true;i.className='lobby-nora-sprite';i.dataset.noraLook=look;
+   const i=doc.createElement('canvas');i.width=288;i.height=360;i.hidden=true;i.className='lobby-nora-sprite';i.dataset.noraLook=look;
    const x=627,y=397,k=W/1671;
    const edge=[[627,495],[642,495],[649,491],[659,490],[672,489],[678,488],[684,489],[687,491],[692,489],[703,490],[712,490],[719,494]];
    const mask=['0 0','100% 0',...edge.reverse().map(([a,b])=>((a-x)*k).toFixed(2)+'px '+((b-y)*k).toFixed(2)+'px')].join(',');
    Object.assign(i.style,{position:'absolute',left:(x*k)+'px',top:(y*k)+'px',width:(92*k)+'px',
     height:'auto',clipPath:'polygon('+mask+')',pointerEvents:'none',zIndex:'2'});
-   i.src=asset('nora-scene-'+look+'-v1.webp');island.append(i);return [look,i];
+   const ctx=i.getContext('2d'),down=new Image(),up=new Image();
+   const record={i,ctx,down,up,loaded:false,raised:false};
+   down.onload=()=>{record.loaded=true;paintNora(record,0);};
+   up.onload=()=>{record.raised=true;};
+   down.src=asset('nora-scene-'+look+'-v1.webp');
+   up.src=asset('nora-scene-'+look+'-eyes-up-v1.webp');
+   island.append(i);return [look,record];
   })):null;
-  let noraPresent=null,noraSpeaking=false;
+  let noraPresent=null,noraSpeaking=false,noraWatched=null,noraAnimation=0;
+  function paintNora(frame,t){
+   const {ctx,down,up,loaded,raised}=frame;
+   if(!loaded)return;
+   if(!raised)t=0;
+   ctx.clearRect(0,0,288,360);
+   if(t<=.001){ctx.drawImage(down,0,0);return;}
+   // Paint the original torso at full opacity on every frame. Only the
+   // upper crop is blended; compression cannot change a single lower pixel.
+   const join=153;
+   ctx.drawImage(down,0,join,288,360-join,0,join,288,360-join);
+   ctx.globalAlpha=1-t;ctx.drawImage(down,0,0,288,join,0,0,288,join);
+   ctx.globalCompositeOperation='lighter';ctx.globalAlpha=t;ctx.drawImage(up,0,0,288,join,0,0,288,join);
+   ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
+  }
+  function cancelNoraLook(){
+   if(noraAnimation)cancelAnimationFrame(noraAnimation);noraAnimation=0;
+   if(noraWatched&&noraSprites?.[noraWatched])paintNora(noraSprites[noraWatched],0);
+   host.dataset.noraPose='ledger';
+  }
+  function lookUpOnce(look){
+   if(reduced()||!look||doc.hidden)return;
+   const frame=noraSprites[look],requested=performance.now();let start=null;
+   const ease=u=>{u=clamp(u);return u*u*(3-2*u);};
+   const draw=now=>{
+    noraAnimation=0;
+    if(noraWatched!==look||noraSpeaking||doc.hidden||reduced()){cancelNoraLook();return;}
+    if(!frame.loaded||!frame.raised){if(now-requested<2500)noraAnimation=requestAnimationFrame(draw);return;}
+    if(start===null)start=now;
+    const dt=now-start,gaze=ease((dt-350)/320)*(1-ease((dt-1780)/350));
+    paintNora(frame,gaze);
+    host.dataset.noraPose=dt<350||dt>=2130?'ledger':dt<670?'raising':dt<1780?'attention':'lowering';
+    if(dt<2130)noraAnimation=requestAnimationFrame(draw);
+   };
+   noraAnimation=requestAnimationFrame(draw);
+  }
   function syncNora(){
    if(!noraSprites)return;
-   const look=reverse&&!noraSpeaking?noraPresent:null;
-   for(const [id,i] of Object.entries(noraSprites))i.hidden=look!==id;
+   const watched=reverse?noraPresent:null;
+   // A fresh view of the occupied counter cues one look. Weather, UI re-render,
+   // and closing dialogue are not fresh arrivals and never restart it.
+   if(watched!==noraWatched){cancelNoraLook();noraWatched=watched;if(!noraSpeaking)lookUpOnce(watched);}
+   if(noraSpeaking&&noraAnimation)cancelNoraLook();
+   const look=noraSpeaking?null:watched;
+   for(const [id,{i}] of Object.entries(noraSprites))i.hidden=look!==id;
    host.dataset.noraSceneLook=look||'off';
   }
+  doc.addEventListener('visibilitychange',()=>{if(doc.hidden)cancelNoraLook();});
   function setNoraDialogue(open){noraSpeaking=!!open;syncNora();}
   const overview=new Image();overview.src=outside;const streetImages=Object.fromEntries(Object.entries(streetArt).map(([k,v])=>{const i=new Image();i.src=v;return [k,i];}));
   let activeScene='', facing='front', reverse=false, angleNow=0, animateId=0;
@@ -312,7 +359,7 @@
     // Slight fill keeps the small face readable without brightening the room.
     const noraBrightness=Math.min(1.02,.29+.88*rearAmbient);
     const noraFilter='brightness('+noraBrightness.toFixed(3)+') saturate('+(.73+.15*daylight).toFixed(3)+') sepia('+(warm*.10).toFixed(3)+')';
-    for(const i of Object.values(noraSprites))i.style.filter=noraFilter;
+    for(const {i} of Object.values(noraSprites))i.style.filter=noraFilter;
    }
    if(folded)folded.style.filter=reverse?rearFilter:roomFilter;
    if(wallLight&&leftLight&&oilLight){
