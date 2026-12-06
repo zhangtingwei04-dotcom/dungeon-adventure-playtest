@@ -214,6 +214,10 @@
    up.src=asset('nora-scene-'+look+'-eyes-up-v1.webp');
    island.append(i);return [look,record];
   })):null;
+  const shelf=reverseArt&&new URLSearchParams(doc.defaultView.location.search).get('nora-shelf-test')==='1'
+   ?window.DungeonNoraShelfTrialV1?.mount({island,host,base:reverseArt,k:W/1671,reduced,
+     idle:()=>!noraAnimation&&!noraTalkEnd&&noraGaze===0,refresh:()=>syncNora()})
+   :null;
   let noraPresent=null,noraSpeaking=false,noraWatched=null,noraAnimation=0,noraGaze=0,noraTalkEnd=null;
   function paintNora(frame,t){
    const {ctx,down,up,loaded,raised}=frame;
@@ -234,7 +238,7 @@
    noraGaze=gaze;paintNora(frame,gaze);host.dataset.noraPose=phase;
   }
   function cancelNoraLook(){
-   stopNoraFrames();
+   shelf?.cancel();stopNoraFrames();
    if(noraTalkEnd){const done=noraTalkEnd;noraTalkEnd=null;done('canceled');}
    noraGaze=0;
    if(noraWatched&&noraSprites?.[noraWatched])paintNora(noraSprites[noraWatched],0);
@@ -243,6 +247,8 @@
   function noraLookForTalk(){
    const look=noraWatched,frame=noraSprites?.[look];
    if(!frame||noraSpeaking||reduced()||doc.hidden||!frame.loaded||!frame.raised)return Promise.resolve('skip');
+   const finishing=shelf?.beforeTalk();
+   if(finishing)return finishing.then(status=>status==='ready'?noraLookForTalk():status);
    // Keep her current angle if an ambient glance is already in progress.
    // Once she is looking at the player, hold that pose until dialogue opens.
    stopNoraFrames();
@@ -284,8 +290,9 @@
    // and closing dialogue are not fresh arrivals and never restart it.
    if(watched!==noraWatched){cancelNoraLook();noraWatched=watched;if(!noraSpeaking)lookUpOnce(watched);}
    if(noraSpeaking&&(noraAnimation||noraGaze>0))cancelNoraLook();
+   shelf?.sync(reverse,watched,noraSpeaking);
    const look=noraSpeaking?null:watched;
-   for(const [id,{i}] of Object.entries(noraSprites))i.hidden=look!==id;
+   for(const [id,{i}] of Object.entries(noraSprites))i.hidden=look!==id||!!shelf?.active();
    host.dataset.noraSceneLook=look||'off';
   }
   doc.addEventListener('visibilitychange',()=>{if(doc.hidden)cancelNoraLook();});
@@ -387,6 +394,7 @@
     const noraBrightness=Math.min(1.02,.29+.88*rearAmbient);
     const noraFilter='brightness('+noraBrightness.toFixed(3)+') saturate('+(.73+.15*daylight).toFixed(3)+') sepia('+(warm*.10).toFixed(3)+')';
     for(const {i} of Object.values(noraSprites))i.style.filter=noraFilter;
+    shelf?.light(rearFilter,noraFilter);
    }
    if(folded)folded.style.filter=reverse?rearFilter:roomFilter;
    if(wallLight&&leftLight&&oilLight){
@@ -470,7 +478,7 @@
    if(activeScene==='rental-street'&&facing==='back'&&nx>.63&&nx<.73&&ny>.60&&ny<.92)return 'return';
    return null;
   }
-  return {update,setNoraDialogue,noraLookForTalk,cancelNoraLook,thumbnail,hitTest,animateDoor,setDoor};
+  return {update,setNoraDialogue,queueNoraShelfBook:()=>shelf?.queue(),noraLookForTalk,cancelNoraLook,thumbnail,hitTest,animateDoor,setDoor};
  }
  window.DungeonResidenceLobbyV1=Object.freeze({mount});
 })();
