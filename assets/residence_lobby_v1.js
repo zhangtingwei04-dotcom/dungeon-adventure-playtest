@@ -6,12 +6,14 @@
  const clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n));
  const keyPositions=[[722,399,12,31],[741,399,12,29],[757,399,11,33],[774,399,12,30],[791,399,11,31]];
  // The pail is part of each unlit base; the folded umbrella remains independent.
- const foldedBoxes={stairs:[252.2,322.8,28.7,53.2],counter:[771.1,326.3,26.3,50.2]};
+ const foldedBoxes={stairs:[253.2,312.3,23.6,55.2],counter:[775.6,316.0,26.3,50.2]};
  // In each view use the inside edge of the near lip, not the back rim.
  // Coordinates follow the painted opening; lowering the sprite must not move this edge.
- const foldedRimY={stairs:[358.4,360.1,360.2,359.2],counter:[361.5,363.1,363.0,361.1]};
- const foldedLips=Object.fromEntries(Object.entries(foldedBoxes).map(([side,[,top,,height]])=>
-  [side,[[0,0],[1,0],...[1,.72,.43,0].map((x,i)=>[x,(foldedRimY[side][i]-top)/height])]]));
+ const foldedLips={
+  stairs:[[0,0],[1,0],[1,(359.2-312.3)/55.2],[.72,(360.2-312.3)/55.2],[.43,(360.1-312.3)/55.2],[0,(358.4-312.3)/55.2]],
+  // Keep the fold silhouette and framing from the selected counter reference.
+  counter:[[0,0],[1,0],[1,.872],[.72,.903],[.44,.918],[0,.881]]
+ };
  const foldedClip=side=>'polygon('+foldedLips[side].map(([x,y])=>(x*100)+'% '+(y*100)+'%').join(',')+')';
  // Approved 0–65° reverse-view pose sheet, cropped to its animation bounds.
  const rearDoorFrames={columns:7,rows:5,last:33,box:[1022*W/1671,276*H/941,261*W/1671,429*H/941]};
@@ -173,8 +175,13 @@
    reverseDoorPreload=Promise.all([reverseOpenArt,...[atlas,reverseOpenSky,reverseOpenMask].map(src=>{const img=new Image();img.src=src;return img;})].map(img=>img.decode()))
     .then(()=>{reverseDoorLoaded=true;return true;},()=>false);
   }
-  const folded=new Image();
-  if(folded){folded.src=asset('lobby-folded-umbrella.webp');folded.alt='';folded.hidden=true;folded.className='lobby-folded-umbrella';folded.dataset.lobbyProp='folded-umbrella';island.append(folded);}
+  const umbrellas=Object.fromEntries(Object.entries(foldedBoxes).map(([side,box])=>{
+   const i=new Image();i.src=asset(side==='counter'?'lobby-folded-umbrella.webp':'lobby-umbrella-stairs-generated-v1.webp');i.alt='';i.hidden=true;i.className='lobby-folded-umbrella';
+   i.dataset.lobbyProp='folded-umbrella';i.dataset.umbrellaView=side;
+   for(const [index,prop] of ['left','top','width','height'].entries())i.style[prop]=box[index]+'px';
+   i.style.clipPath=foldedClip(side);island.append(i);return [side,i];
+  }));
+  let folded=umbrellas.stairs;
   function reverseLight(name){
    if(!reverseArt)return null;
    const n=doc.createElement('div');n.className='lobby-reverse-light '+name;
@@ -238,15 +245,10 @@
    host.dataset.facing=facing;
    host.dataset.lobbyFacing=reverse?'counter':'stairs';
    syncReverseDoor();
-   if(folded){
-    folded.hidden=streetMode||!umbrellaPlaced;
-    const box=foldedBoxes[reverse?'counter':'stairs'];
-    for(const [index,prop] of ['left','top','width','height'].entries())folded.style[prop]=box[index]+'px';
-    const anchor=reverse?wallLight:door;
-    if(folded.nextSibling!==anchor)island.insertBefore(folded,anchor);
-    folded.style.clipPath=foldedClip(reverse?'counter':'stairs');
-    folded.style.transform=reverse?'none':'scaleX(-1)';
-   }
+   folded=umbrellas[reverse?'counter':'stairs'];
+   for(const i of Object.values(umbrellas))i.hidden=streetMode||!umbrellaPlaced||i!==folded;
+   const anchor=reverse?wallLight:door;
+   if(folded.nextSibling!==anchor)island.insertBefore(folded,anchor);
    host.dataset.umbrella=!streetMode&&umbrellaPlaced?'in':'out';
    for(const {i} of counterKeys)i.hidden=!reverse||keys?.[i.dataset.lobbyKey]===false;
    pane.hidden=streetMode||reverse;room.hidden=door.hidden=hinges.hidden=sunPane.hidden=lampGlow.hidden=streetMode||reverse;street.hidden=!streetMode;
@@ -324,7 +326,7 @@
     const [x,y,uw,uh]=foldedBoxes[reverse?'counter':'stairs'];
     g.save();try{
      g.filter=folded.style.filter||'none';
-     g.translate((reverse?x:x+uw)/W*w,y/H*h);if(!reverse)g.scale(-1,1);
+     g.translate(x/W*w,y/H*h);
      const ww=uw/W*w,hh=uh/H*h;
      g.beginPath();foldedLips[reverse?'counter':'stairs'].forEach(([x,y],i)=>i?g.lineTo(x*ww,y*hh):g.moveTo(x*ww,y*hh));
      g.closePath();g.clip();
