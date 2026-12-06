@@ -163,6 +163,14 @@
   g.restore();
  }
  function snowReviewCover(ms){return .10+.90*smooth(0,16000,Math.max(0,ms));}
+ function previewSnowCover(base,mode,kind,elapsed,snowTrial,motion){
+  if(mode==='blizzard'&&kind==='blizzard'){
+   const from=Math.max(.60,base);
+   return motion?mix(from,1,smooth(0,10000,Math.max(0,elapsed))):1;
+  }
+  if(snowTrial&&mode==='snow'&&kind==='snow')return motion?snowReviewCover(elapsed):1;
+  return base;
+ }
  function fullSnowGroundAlpha(depth){return smooth(.68,.98,depth);}
  function mount(parent){
   const doc=parent.ownerDocument,win=doc.defaultView;
@@ -456,7 +464,7 @@
    const mv=!reduce.matches, sec=mv?now/1000:0;
    const s=stateAt(m,moisture(now,m));
    // Walkthrough only: compress the sample stages without changing the saved weather.
-   if(snowTrial&&m.mode==='snow'&&m.weather.kind==='snow')s.snowCover=snowReviewCover(now-preview.at);
+   s.snowCover=previewSnowCover(s.snowCover,m.mode,m.weather.kind,now-preview.at,snowTrial,mv);
    let settling=false;
    if(animFrom&&mv){
     const f=smooth(0,1150,now-animFrom.at),fSky=smooth(0,1900,now-animFrom.at);settling=fSky<.999;
@@ -508,6 +516,6 @@
   reduce.addEventListener?.('change',schedule);
   return {update,thumbnail:g2=>!canvas.hidden&&g2(canvas)};
  }
- const api=Object.freeze({stateAt,frontLevels,mount,...(typeof module==='object'&&module.exports?{castShadow,rightCurbReflection,mistLamp,rightMistBank,fullSnowGroundAlpha,snowReviewCover}:{})});
+ const api=Object.freeze({stateAt,frontLevels,mount,...(typeof module==='object'&&module.exports?{castShadow,rightCurbReflection,mistLamp,rightMistBank,fullSnowGroundAlpha,snowReviewCover,previewSnowCover}:{})});
  if(typeof module==='object'&&module.exports)module.exports=api;else root.DungeonResidenceStreetWeatherV1=api;
 })(typeof window==='object'?window:globalThis);
