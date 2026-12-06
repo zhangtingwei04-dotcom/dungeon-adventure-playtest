@@ -58,7 +58,7 @@
    radial-gradient(ellipse 103px 56px at 63.5% 75%,#ffb26453 0%,#e18a2923 57%,transparent 100%),
    radial-gradient(ellipse 64px 17px at 62% 70%,#ffd29033 0%,transparent 100%)}
   #residenceLobbyLive .lobby-reverse-left-light{background:
-   radial-gradient(ellipse 2.75px 5px at 11.15% 24.4%,#fff0b4 6%,#ffa246cc 57%,transparent 100%),
+   radial-gradient(ellipse 4.4px 8.7px at 11.15% 24.4%,#fff0b4 13%,#ffa246d9 58%,transparent 100%),
    radial-gradient(ellipse 8px 12px at 11.15% 24.4%,#ffb55d9c 0%,#ffab453e 64%,transparent 100%),
    radial-gradient(ellipse 78px 92px at 10.5% 25.3%,#ffc15848 0%,#d4862324 48%,transparent 100%),
    radial-gradient(ellipse 114px 53px at 33% 87%,#fdaa5540 0%,#d0812314 62%,transparent 100%)}
