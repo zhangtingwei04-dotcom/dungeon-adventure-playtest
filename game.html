@@ -5597,7 +5597,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <script src="./assets/battle_scene_layers_v1.js?v=ground-depth-v124"></script>
 <script src="./assets/encounter_motion_v1.js?v=rest-front-v125"></script>
 <script src="./assets/battle_playtest_v1.js?v=single-wreck-v122"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=12-outing-prep"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/npc_core_v1.js?v=9-personal-items"></script><script src="./assets/npc_catalog_v1.js?v=2-unknown"></script><script src="./assets/washroom_npc_props_v1.js?v=3-shared-resident"></script><script src="./assets/life_traces_v2.js?v=13-drying"></script><script src="./assets/city_opening_v1.js?v=83-lobby-light"></script><script src="./assets/interior_furniture_v1.js?v=24-washroom"></script><script src="./assets/city_campaign_save_v1.js?v=20-lobby-light"></script><script src="./assets/journal_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=13-lobby-light"></script><script src="./assets/city_transitions_v1.js?v=12-lobby"></script><script src="./assets/minimap_atlas_v1.js?v=11-align-entry"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=12-outing-prep"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/npc_core_v1.js?v=9-personal-items"></script><script src="./assets/npc_catalog_v1.js?v=2-unknown"></script><script src="./assets/washroom_npc_props_v1.js?v=3-shared-resident"></script><script src="./assets/life_traces_v2.js?v=13-drying"></script><script src="./assets/city_opening_v1.js?v=84-entry-points"></script><script src="./assets/interior_furniture_v1.js?v=24-washroom"></script><script src="./assets/city_campaign_save_v1.js?v=20-lobby-light"></script><script src="./assets/journal_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=13-lobby-light"></script><script src="./assets/city_transitions_v1.js?v=12-lobby"></script><script src="./assets/minimap_atlas_v1.js?v=11-align-entry"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -8235,6 +8235,8 @@ function runSceneAction(fn){
   notice.classList.remove('active');
   fn();
   if(activeDialogueSurface()||sceneDialogueState.open)return;
+  // These routes already show their new standing point and view; no second arrival prompt.
+  if(CITY_NATIVE&&lobbyTurnEnabled&&s.scene!==before&&cityCore.residentialEntry?.(s))return;
   const text=s.scene!==before?'你來到'+names[s.scene][0]+'。':notice.classList.contains('active')?notice.textContent:'';
   if(text)inspectInScene(text,[{label:'繼續',fn:()=>{}}]);
  });
@@ -8243,6 +8245,18 @@ const lobbyTurnEnabled=new URLSearchParams(location.search).get('lobby-turn')===
 let cityLobbyOilOverride=null,cityLobbyUmbrella=false,cityLobbyFacing='stairs',cityCorridorFacing='stairs',cityStreetFacing='front',lifeTracePreview='natural';
  function syncLifeTraceTestControls(){const buttons=document.querySelectorAll('[data-trace-test]');for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.traceTest===lifeTracePreview));const active=[...buttons].find(b=>b.dataset.traceTest===lifeTracePreview);$('lifeTraceTestStatus').textContent='目前：'+(lifeTracePreview==='natural'?'自然運作':active?.textContent||lifeTracePreview);}
 function cityTurnCorridor(){if(cityBusy||s.scene!=='rental-corridor')return;cityCorridorFacing=cityCorridorFacing==='stairs'?'window':'stairs';render();}
+let cityEntryActor=null,cityEntrySignature='';
+function cityApplyArrivalView(){
+ if(!CITY_NATIVE||!lobbyTurnEnabled)return;
+ const entry=cityCore.residentialEntry?.(s);
+ const signature=s.scene+'|'+(entry?.id||'');
+ if(s===cityEntryActor&&signature===cityEntrySignature)return;
+ cityEntryActor=s;cityEntrySignature=signature;
+ if(s.scene==='rental-lobby')cityLobbyFacing=entry?.facing||'stairs';
+ if(s.scene==='rental-corridor')cityCorridorFacing=entry?.facing||'stairs';
+ if(s.scene==='rental-street')cityStreetFacing=entry?.facing||'front';
+ $('app').dataset.residentialEntry=entry?.id||'';
+}
 function cityEnvironmentPreview(){return {lifeTraces:lifeTracePreview,corridorFacing:cityCorridorFacing,streetFacing:cityStreetFacing,lobbyFacing:lobbyTurnEnabled?cityLobbyFacing:'stairs',lobbyUmbrella:lobbyTurnEnabled&&cityLobbyUmbrella,lobbyOil:lobbyTurnEnabled?cityLobbyOilOverride:null,kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:previewLightMinute()};}
 let citySleepVisualOverride=null,cityEnvironmentTest=false;
 function captureCityWashroomEnvironment(){
@@ -8250,8 +8264,9 @@ function captureCityWashroomEnvironment(){
  try{const record=cityFrame?.contentWindow?.DungeonWashroomEffectsV1?.environmentSnapshot?.();if(!citySlot.validEnvironment(record,s.worldMinutes)||record.minute!==s.worldMinutes||record.inside!==(s.scene==='rental-washroom'))return false;s.flags.washroomEnvironmentV1=record;return true;}catch{return false;}
 }
 function syncCityScene(){
+ cityApplyArrivalView();
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=316-lobby-oil-glass'+(lobbyTurnEnabled?'&lobby-turn=1':'')+(rightActionsTrialEnabled?'&window-twilight=1':'')+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=317-lobby-entry-points'+(lobbyTurnEnabled?'&lobby-turn=1':'')+(rightActionsTrialEnabled?'&window-twilight=1':'')+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -8757,7 +8772,19 @@ function cityAction(id,key,entryConfirmed=false,lobbyDoorPlayed=false){
  if(s.scene==='rental-lobby'&&id==='street-door'&&key==='exit-lobby'&&!lobbyDoorPlayed&&cityCore.locationGraph.resolve(s,id,key)?.allowed){
   const actor=s,renderer=cityFrame?.contentWindow?.DungeonCitySceneRendererV1;
   if(renderer?.animateLobbyDoor){
-   if(cityLobbyFacing==='counter'){cityLobbyFacing='stairs';syncCityScene();}
+   if(lobbyTurnEnabled&&cityLobbyFacing==='counter'){
+    // There is no live leaf animation in this camera yet. Cover this view
+    // instead of flashing to the other camera just to play its door layer.
+    const passage=window.DungeonCityTransitionsV1?.passage;
+    if(passage){
+     cityLock(true);
+     let committed=false;
+     const arrive=()=>{if(committed||s!==actor||actor.scene!=='rental-lobby')return;committed=true;cityLock(false);cityAction(id,key,entryConfirmed,true);};
+     void passage($('sceneStage'),null,null,arrive).catch(error=>{console.warn('Lobby exit fade',error);arrive();}).finally(()=>{if(!committed)cityLock(false);});
+     return;
+    }
+    cityAction(id,key,entryConfirmed,true);return;
+   }
    cityLock(true);if(s.sound)cityUnlockAudio();
    void (async()=>{try{await renderer.animateLobbyDoor(65);}catch(error){console.warn('Lobby door',error);}finally{cityLock(false);}
     if(s===actor&&actor.scene==='rental-lobby')cityAction(id,key,entryConfirmed,true);
@@ -9391,6 +9418,11 @@ function renderPlaceDrawer(){
   const row=document.createElement('span');row.className='location-meta';
   const symbol=document.createElement('b');symbol.textContent=icon;
   row.append(symbol,document.createTextNode(label+'：'+value));intro.appendChild(row);
+ }
+ const arrival=CITY_NATIVE&&lobbyTurnEnabled?cityCore.residentialEntry?.(s):null;
+ if(arrival){
+  const row=document.createElement('span');row.className='location-meta';row.dataset.arrivalAnchor=arrival.id;
+  row.textContent='站位：'+arrival.label;intro.appendChild(row);
  }
  hero.appendChild(intro);summary.appendChild(hero);
  const description=document.createElement('p');description.className='location-summary-description';
@@ -10713,7 +10745,7 @@ function renderSceneInfoBar(){
  [observation,companions,clues].forEach((node,i)=>{node.scrollTop=previousScene===s.scene?lastScrolls[i]:0;});
 }
 
-function render(){window.DungeonUIAudioV1?.setEnabled(!!s.sound);if(!names[s.scene])s.scene='wreck';normalizeGameTime();tickBeetleCare();$('place').textContent=names[s.scene][0];$('hudPlace').textContent=names[s.scene][0];$('hudChapter').textContent=s.flags.morning?'CHAPTER 02':'CHAPTER 01';syncTimeAtmosphere();$('partyChip').textContent=s.flags.rescued?'與冒險者相遇':'獨自探索';$('hpChip').textContent=`體力 ${s.hp}/${s.maxHp}`;renderPlayerStatus();$('chapterChip').textContent=s.flags.morning?'第二章 · 清晨':s.flags.chapterDone?'第一章片段完成':'第一章';const texts={
+function render(){cityApplyArrivalView();window.DungeonUIAudioV1?.setEnabled(!!s.sound);if(!names[s.scene])s.scene='wreck';normalizeGameTime();tickBeetleCare();$('place').textContent=names[s.scene][0];$('hudPlace').textContent=names[s.scene][0];$('hudChapter').textContent=s.flags.morning?'CHAPTER 02':'CHAPTER 01';syncTimeAtmosphere();$('partyChip').textContent=s.flags.rescued?'與冒險者相遇':'獨自探索';$('hpChip').textContent=`體力 ${s.hp}/${s.maxHp}`;renderPlayerStatus();$('chapterChip').textContent=s.flags.morning?'第二章 · 清晨':s.flags.chapterDone?'第一章片段完成':'第一章';const texts={
  wreck:openingView().exhausted?'天色漸暗。循著車輪旁的車轍找到道路，或許能找到其他人。':'你從毀壞的車篷下爬出來，泥土的涼意讓你逐漸清醒。',
  trail:s.flags.rescued?'你沿著車轍走到林道，遠方的城鎮逐漸清晰。可以回望事故現場，也可以繼續前進。':'樹影遮住前方道路。你可以搜索林邊的舊物與生物痕跡，或花一點時間辨認道路，將發現的岔路逐一記入地圖。',
  clearing:'陌生的風聲、樹根間的微光。你可以接近，也可以完全不理會。',

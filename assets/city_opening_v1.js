@@ -136,6 +136,24 @@
   if(plan.bag)return act(a,'bed','bag-pick:'+plan.bag.id);
   return {ok:true};
  }
+ // Arrival is a saved physical anchor. Looking around never writes to it.
+ const residentialEntries=Object.freeze(Object.fromEntries([
+  ['lobby-stair-foot','rental-corridor','rental-lobby','downstairs','一樓樓梯口','counter'],
+  ['lobby-door-inside','rental-street','rental-lobby','return','大門內側','stairs'],
+  ['street-door-outside','rental-lobby','rental-street','exit-lobby','出租屋大門外','front'],
+  ['corridor-stair-top','rental-lobby','rental-corridor','upstairs','二樓樓梯口','window']
+ ].map(([id,from,scene,action,label,facing])=>[id,Object.freeze({id,from,scene,action,label,facing})])));
+ function residentialEntry(a){
+  const id=a?.flags?.residentialEntryV1;
+  if(typeof id!=='string'||!Object.hasOwn(residentialEntries,id))return null;
+  const entry=residentialEntries[id];return entry.scene===a.scene?entry:null;
+ }
+ function recordResidentialArrival(a,from,to,action){
+  if(from===to)return;
+  const entry=Object.values(residentialEntries).find(v=>v.from===from&&v.scene===to&&v.action===action);
+  if(entry)a.flags.residentialEntryV1=entry.id;
+  else delete a.flags.residentialEntryV1;
+ }
  const locationGraph=root.DungeonLocationCoreV1.create({
   scenes:Object.freeze({'rental-room':['城鎮出租屋','住宅區・二樓私人房間'],'rental-corridor':['二樓公共走廊','住宅區・二樓住宿區'],'rental-lobby':['一樓大廳','住宅區・一樓入口'],'rental-street':['城鎮街道','住宅區・街道'],'rental-washroom':['公共盥洗間','住宅區・二樓共用盥洗間'],'rental-washroom-entry':['公共盥洗間前室','住宅區・二樓置物區']}),
   routes:[{from:'rental-room',to:'rental-corridor',id:'door',action:'leave',minutes:3},{from:'rental-corridor',to:'rental-room',id:'return',action:'return',minutes:3},{from:'rental-corridor',to:'rental-lobby',id:'stairs',action:'downstairs',minutes:3},{from:'rental-lobby',to:'rental-corridor',id:'stairs',action:'upstairs',minutes:3},{from:'rental-lobby',to:'rental-street',id:'street-door',action:'exit-lobby',minutes:0},{from:'rental-street',to:'rental-lobby',id:'return',action:'return',minutes:0},{from:'rental-corridor',to:'rental-washroom-entry',id:'washroom',action:'enter-washroom',minutes:1},{from:'rental-washroom-entry',to:'rental-washroom',id:'entry-slide-door',action:'enter-washroom',minutes:0},{from:'rental-washroom',to:'rental-washroom-entry',id:'return',action:'return',minutes:0},{from:'rental-washroom-entry',to:'rental-corridor',id:'return',action:'return',minutes:1}],
@@ -458,8 +476,8 @@
   else if(key==="enter-washroom"){minutes=route.minutes;to=route.to;message=to==="rental-lobby"?"推開街門，回到一樓大廳。":to==="rental-washroom-entry"?"走進公共盥洗間前室。":"拉開雙門，走進公共盥洗間。";}
   else if(key==="downstairs"){minutes=route.minutes;to=route.to;message="沿著樓梯下到一樓大廳。";}
   else if(key==="upstairs"||key==="exit-lobby"){minutes=route.minutes;to=route.to;message=key==="upstairs"?"沿著樓梯回到二樓走廊。":"打開玻璃木門，來到城鎮街道。";}
-  else if(key==="return"){(a.flags.furnitureOpen??={}).door=false;minutes=route.minutes;to=route.to;const wasLocked=locked(a,rentalLock);if(to==="rental-room"&&wasLocked)setLock(a,rentalLock,false);message=to==="rental-washroom-entry"?"回到盥洗間前室。":to==="rental-corridor"?"回到二樓公共走廊。":wasLocked?"用鑰匙解鎖房門，回到私人房間。":"回到私人房間。"}
-  const before=a.scene;clock.advance(a,minutes,{reason:"city-opening:"+key,fromScene:before,toScene:to});a.scene=to;if(key==="return"&&to==="rental-room")life.afterReturn(a);events.appendTravel(a,"daily",message,thought);return {ok:true,message:thought||message,minutes:key==="leave"?a.worldMinutes-departureStarted:minutes}
+  else if(key==="return"){(a.flags.furnitureOpen??={}).door=false;minutes=route.minutes;to=route.to;const wasLocked=locked(a,rentalLock);if(to==="rental-room"&&wasLocked)setLock(a,rentalLock,false);message=to==="rental-lobby"?"推開街門，回到一樓大廳。":to==="rental-washroom-entry"?"回到盥洗間前室。":to==="rental-corridor"?"回到二樓公共走廊。":wasLocked?"用鑰匙解鎖房門，回到私人房間。":"回到私人房間。"}
+  const before=a.scene;clock.advance(a,minutes,{reason:"city-opening:"+key,fromScene:before,toScene:to});a.scene=to;recordResidentialArrival(a,before,to,key);if(key==="return"&&to==="rental-room")life.afterReturn(a);events.appendTravel(a,"daily",message,thought);return {ok:true,message:thought||message,minutes:key==="leave"?a.worldMinutes-departureStarted:minutes}
  }
  // Read-only inventory projection, retaining legacy storage and save structures.
  function inventoryEntries(a){
@@ -480,5 +498,5 @@
    events.appendTravel(a,'daily',(storing?'將物品存入':'從'+target+'取出')+(storing?target+'：':'：')+moved.join('、')+'。','');
   }});
  }
- return Object.freeze({version:"1.27.0",departurePrep,prepareDeparture,facilitySlots,objectOccupancy,washroomHours,washroomAccess,washroomStock,validWashroomStock,washroomCycle,scheduledAccess,itemCatalog,locationGraph,sleepVisualPreparation,sleepVisualSteps,lightVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,entryBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,seatedAtDesk,deskContext,leaveDesk,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
+ return Object.freeze({version:"1.27.0",departurePrep,prepareDeparture,facilitySlots,objectOccupancy,washroomHours,washroomAccess,washroomStock,validWashroomStock,washroomCycle,scheduledAccess,itemCatalog,locationGraph,residentialEntry,sleepVisualPreparation,sleepVisualSteps,lightVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,entryBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,seatedAtDesk,deskContext,leaveDesk,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
 })(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.16.0',requires:['items.catalog','engine.time','engine.events','character.life-actions','items.containers','scene.object-interaction','scene.action-flow','character.equipment','world.access','world.locations'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);

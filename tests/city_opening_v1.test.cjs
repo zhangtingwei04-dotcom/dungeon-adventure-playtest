@@ -46,6 +46,8 @@ const corridorSave=JSON.parse(JSON.stringify(b));ck(save.valid(corridorSave),'ol
 const onCorridor=b.worldMinutes;
 act(b,'stairs','downstairs');ck(b.scene==='rental-lobby'&&b.worldMinutes===onCorridor+3,'stairs lead to 1F lobby');
 ck(save.write(local,b)&&save.load(local).state.scene==='rental-lobby','lobby can be saved and resumed');
+ck(c.residentialEntry(b)?.id==='lobby-stair-foot'&&c.residentialEntry(b)?.facing==='counter','downstairs has fixed foot-of-stairs entrance view');
+ck(c.residentialEntry(save.load(local).state)?.id==='lobby-stair-foot','arrival survives reloading a save');
 ck(!c.isOpen(b,'lobby-lamp'),'older lobby saves default to lamps off');
 const beforeLamp=b.worldMinutes;
 ck(act(b,'lobby-lamp','lobby-lamp-on').minutes===0&&b.worldMinutes===beforeLamp&&c.isOpen(b,'lobby-lamp'),'wall lamps are independent and instantaneous');
@@ -53,7 +55,15 @@ ck(save.write(local,b)&&c.isOpen(save.load(local).state,'lobby-lamp'),'lobby lam
 ck(act(b,'lobby-lamp','lobby-lamp-off').ok&&!c.isOpen(b,'lobby-lamp'),'can switch wall lamps off');
 act(b,'street-door','exit-lobby');ck(b.scene==='rental-street'&&b.worldMinutes===onCorridor+3,'street route retains elapsed time');
 ck(save.valid(JSON.parse(JSON.stringify(b))),'old street scene remains compatible');
+ck(c.residentialEntry(b)?.id==='street-door-outside'&&c.residentialEntry(b)?.facing==='front','outdoor anchor faces across the street');
 act(b,'return','return');ck(b.scene==='rental-lobby','street connects back via lobby');
+ck(c.residentialEntry(b)?.id==='lobby-door-inside'&&c.residentialEntry(b)?.facing==='stairs','return uses doorway instead of stair anchor');
+const upstairsCopy=JSON.parse(JSON.stringify(b));
+act(upstairsCopy,'stairs','upstairs');
+ck(c.residentialEntry(upstairsCopy)?.id==='corridor-stair-top'&&c.residentialEntry(upstairsCopy)?.facing==='window','upstairs faces hall from the stair landing');
+upstairsCopy.flags.residentialEntryV1='lobby-door-inside';
+ck(c.residentialEntry(upstairsCopy)===null,'entry from another scene cannot set current view');
+
 act(b,'stairs','upstairs');act(b,'return','return');ck(b.scene==='rental-room','return route');
 ck(save.valid(b),'round trip save valid');
 // Preparation runs before the first door exit, regardless of what the player does afterward.
