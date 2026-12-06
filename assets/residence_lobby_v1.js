@@ -226,16 +226,17 @@
    pageCtx.setTransform(4,0,0,4,-638*4,-461*4);
    island.append(pageFx);
   }
+  const pageTiming={lift:230,land:1170,finish:1360,repeatMin:22060,repeatJitter:8000};
   const easePage=n=>{n=clamp(n);return n*n*(3-2*n);};
   function paintPage(dt){
    const g=pageCtx;
    g.clearRect(638,461,94,46);
-   const turn=easePage((dt-230)/570),uplift=Math.sin(Math.PI*turn);
+   const turn=easePage((dt-pageTiming.lift)/(pageTiming.land-pageTiming.lift)),uplift=Math.sin(Math.PI*turn);
    const sweep=Math.cos(Math.PI*turn);
    // Slide one loose corner across the gutter. The rear edge and the gutter
    // stay low while the rounded near corner rolls across the open book.
    const tipX=683+32*sweep,tipY=495-6.8*uplift;
-   if(dt>=175&&dt<800){
+   if(dt>=175&&dt<pageTiming.land){
     const spread=tipX-683;
     const rear=683+spread*.76-4+3*uplift;
     const near=tipX+2*sweep;
@@ -245,7 +246,7 @@
     g.fillStyle=shade;g.beginPath();g.ellipse(tipX,495,15,2.25,0,0,Math.PI*2);g.fill();
     const paper=g.createLinearGradient(683,499,tipX+.01,tipY);
     paper.addColorStop(0,'#aa784d');paper.addColorStop(.65,'#c0986e');paper.addColorStop(1,'#b78d64');
-    g.globalAlpha=easePage((dt-175)/80)*(1-easePage((dt-745)/55));
+    g.globalAlpha=easePage((dt-175)/80)*(1-easePage((dt-pageTiming.land+85)/85));
     g.beginPath();g.moveTo(683,490);
     g.bezierCurveTo(683+spread*.26,491,683+spread*.62,rearY+.8,rear,rearY);
     g.bezierCurveTo(rear+3,rearY-.3,near-2,tipY-1.7,near,tipY);
@@ -298,14 +299,14 @@
      pageFrame=0;
      if(noraWatched!==look||noraSpeaking||doc.hidden||reduced()){clearPage();return;}
      const dt=now-start;
-     if(dt<1060){
-      pageFx.hidden=false;host.dataset.noraPage=dt<230?'reach':dt<800?'turn':'settle';
+     if(dt<pageTiming.finish){
+      pageFx.hidden=false;host.dataset.noraPage=dt<pageTiming.lift?'reach':dt<pageTiming.land?'turn':'settle';
       paintPage(dt);pageFrame=requestAnimationFrame(draw);return;
      }
      pageFx.hidden=true;host.dataset.noraPage='idle';
      const waiting=pageTalk;pageTalk=null;
      if(waiting)noraLookForTalk().then(waiting);
-     else schedulePage(21000+Math.random()*8000);
+     else schedulePage(pageTiming.repeatMin-pageTiming.finish+Math.random()*pageTiming.repeatJitter);
     };
     pageFrame=requestAnimationFrame(draw);
    },delay);
