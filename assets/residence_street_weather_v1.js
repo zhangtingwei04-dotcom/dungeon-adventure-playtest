@@ -31,8 +31,19 @@
   const weather=({clear:1,cloudy:.90,fog:.86,drizzle:.87,rain:.80,storm:.73,snow:.94,blizzard:.85})[kind]??1;
   return {dark,weather,lamp:lampAt(minute)};
  }
+ // Shape and depth of the sky only. The existing road light and wet layers
+ // keep their own inputs, so extra storm clouds do not repaint the scene.
+ function skyLayers(kind,rain,approach=0){
+  const base={clear:0,cloudy:.64,fog:.23,snow:.80,blizzard:1}[kind];
+  const rainy=kind==='drizzle'||kind==='rain'||kind==='storm';
+  const amount=Number.isFinite(rain)?rain:({drizzle:.32,rain:.82,storm:1}[kind]||0);
+  const cover=rainy?.48+.52*smooth(.26,.93,amount):base||0;
+  const bank=rainy?smooth(.47,.98,amount):kind==='blizzard'?.35:0;
+  return {cover:Math.max(cover,clamp(approach)*.74),bank:Math.max(bank,clamp(approach)*.19)};
+ }
  function stateAt({minute=0,weather={},actual=weather,light={},approach=0,mode='auto'},preview=null){
   const t=clock(minute),rain=clamp(weather.rain||0),snow=clamp(weather.snow||0);
+  const skyLayer=skyLayers(weather.kind,weather.rain,approach);
   const cloud=({clear:0,cloudy:.72,drizzle:.90,rain:1,storm:1,snow:.80,blizzard:1,fog:.26})[weather.kind]||0;
   // Puddles use the authoritative accumulated rain history, not the instantaneous rain particle count.
   const wet=mode==='auto'?clamp((actual.wet||0)*2.4):clamp(preview?.wet||0);
@@ -45,7 +56,7 @@
   const lamp=lampAt(minute);
   const brightness=clamp(light.outsideBrightness??1);
   const night=1-smooth(.08,.65,brightness);
-  return {t,cloud:Math.max(cloud,clamp(approach)*.8),rain,snow,wet,water,overflow,lamp,brightness,night,castStrength,cast:[mix(from[0],to[0],q),mix(from[1],to[1],q)],snowCover:mode==='auto'?clamp(actual.snowCover||0):snow*.48,fog:clamp(weather.fog||0),wind:clamp(weather.wind||0),dir:clamp(weather.windDir??-1,-1,1)};
+  return {t,cloud:Math.max(cloud,clamp(approach)*.8),cover:skyLayer.cover,bank:skyLayer.bank,rain,snow,wet,water,overflow,lamp,brightness,night,castStrength,cast:[mix(from[0],to[0],q),mix(from[1],to[1],q)],snowCover:mode==='auto'?clamp(actual.snowCover||0):snow*.48,fog:clamp(weather.fog||0),wind:clamp(weather.wind||0),dir:clamp(weather.windDir??-1,-1,1)};
  }
  function trace(g,p){g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();}
  function radial(g,x,y,rx,ry,a,color,edge=.42){
@@ -125,9 +136,9 @@
   parent.appendChild(canvas);
   const g=canvas.getContext('2d');
   const make=(w,h)=>{const o=doc.createElement('canvas');o.width=w;o.height=h;return o.getContext('2d');};
-  const sky=make(W,368),pool=make(240,96);
+  const sky=make(W,368),lowBank=make(W,368),pool=make(240,96);
   const file=n=>new URL(n+'.webp',ASSETS).href;
-  const imgs={};let load=null,ready=false,shown=false,raf=0,last=-Infinity,m=null,preview={mode:'auto',at:0,wet:0,water:0,overflow:0},animFrom=null;
+  const imgs={};let load=null,ready=false,shown=false,raf=0,last=-Infinity,m=null,preview={mode:'auto',at:0,wet:0,water:0,overflow:0},animFrom=null,lastSky=null;
   const reduce=win.matchMedia('(prefers-reduced-motion: reduce)');
   const particle=Array.from({length:132},(_,i)=>[fract(i*.6423+.31),fract(i*.5227+.18),fract(i*.3319+.42),fract(i*.97144+.1)]);
   function fract(v){return v-Math.floor(v);}
@@ -159,7 +170,7 @@
      const now=win.performance.now(),prev=m?moisture(now,m):null;
      preview={mode:input.mode,at:now,wet:input.mode==='auto'?0:prev?.wet||0,water:input.mode==='auto'?0:prev?.water||0,overflow:input.mode==='auto'?0:prev?.overflow||0};
      if(m&&m.weather.kind!==input.weather.kind){
-      animFrom={at:now,light:m.light,weather:m.weather,cloud:stateAt(m).cloud};
+      animFrom={at:now,light:m.light,weather:m.weather,cloud:stateAt(m).cloud,cover:lastSky?.cover??stateAt(m).cover,bank:lastSky?.bank??stateAt(m).bank};
      }
     }else if(m&&(m.weather.kind!==input.weather.kind||m.minute!==input.minute||m.light?.outsideBrightness!==input.light?.outsideBrightness)){
      animFrom={at:win.performance.now(),light:m.light,weather:m.weather,cloud:stateAt(m).cloud};
@@ -273,6 +284,32 @@
    }
    g.restore();
   }
+  function paintLayeredSky(s,sec,shade){
+   if(s.cover<.004)return;
+   const drift=Math.sin(sec*.095)*35;
+   sky.clearRect(0,0,W,368);
+   // The brighter opening of the cloud art stays in the field of view during
+   // drizzle. As cover builds, its dense portion moves into view.
+   sky.drawImage(imgs.clouds,mix(-446,-104,s.cover)+drift,mix(-53,-22,s.cover),1560,402);
+   sky.save();sky.globalCompositeOperation='destination-in';sky.drawImage(imgs['sky-cut'],0,0,W,H);sky.restore();
+   const daylight=shade*(1-s.night*.14);
+   g.save();g.globalAlpha=s.cover;if('filter' in g)g.filter='brightness('+daylight.toFixed(3)+')';g.drawImage(sky.canvas,0,0);g.restore();
+   if(s.bank<.007)return;
+   lowBank.clearRect(0,0,W,368);
+   const baseY=mix(36,86,s.bank);
+   lowBank.save();
+   // A second cloud deck uses a denser part of the same artwork; it sits lower
+   // than the first and drifts at a slightly different rate.
+   lowBank.drawImage(imgs.clouds,151,103,1025,257,-92+Math.cos(sec*.057)*22,baseY,1240,253);
+   lowBank.globalCompositeOperation='destination-in';
+   const fade=lowBank.createLinearGradient(0,0,0,368);
+   for(const [at,a] of [[0,0],[.23,0],[.44,.62],[.61,.94],[.76,.59],[.91,0],[1,0]])fade.addColorStop(at,'rgba(255,255,255,'+a+')');
+   lowBank.fillStyle=fade;lowBank.fillRect(0,0,W,368);
+   lowBank.drawImage(imgs['sky-cut'],0,0,W,H);lowBank.restore();
+   g.save();g.globalAlpha=s.bank*.86;
+   if('filter' in g)g.filter='brightness('+(daylight*.89).toFixed(3)+') saturate(.78)';
+   g.drawImage(lowBank.canvas,0,0);g.restore();
+  }
   function draw(now){
    raf=0;if(!shown||!m||doc.hidden)return;
    if(now-last<32&&!reduce.matches){schedule();return;}
@@ -281,24 +318,21 @@
    const s=stateAt(m,moisture(now,m));
    let settling=false;
    if(animFrom&&mv){
-    const f=smooth(0,1150,now-animFrom.at);settling=f<.999;
+    const f=smooth(0,1150,now-animFrom.at),fSky=smooth(0,1900,now-animFrom.at);settling=fSky<.999;
     s.brightness=mix(animFrom.light?.outsideBrightness??s.brightness,s.brightness,f);
     s.night=1-smooth(.08,.65,s.brightness);
     s.cloud=mix(animFrom.cloud,s.cloud,f);
+    s.cover=mix(animFrom.cover,s.cover,fSky);s.bank=mix(animFrom.bank,s.bank,fSky);
     if(!settling)animFrom=null;
    }
+   lastSky={cover:s.cover,bank:s.bank};
    g.clearRect(0,0,W,H);
    const shade=.40+s.brightness*.57;
    g.save();if('filter' in g)g.filter='brightness('+shade.toFixed(3)+') saturate('+(1-s.night*.29).toFixed(3)+')';
    g.drawImage(imgs['street-day'],0,0,W,H);
    g.globalAlpha=s.cloud*.93;g.drawImage(imgs['street-soft'],0,0,W,H);
    g.restore();
-   if(s.cloud>.004){
-    sky.clearRect(0,0,W,368);
-    sky.drawImage(imgs.clouds,-55+Math.sin(sec*.095)*46,0,1225,368);
-    sky.globalCompositeOperation='destination-in';sky.drawImage(imgs['sky-cut'],0,0,W,H);sky.globalCompositeOperation='source-over';
-    g.save();g.globalAlpha=s.cloud;if('filter' in g)g.filter='brightness('+(shade*(1-s.night*.14)).toFixed(3)+')';g.drawImage(sky.canvas,0,0);g.restore();
-   }
+   paintLayeredSky(s,sec,shade);
    if(!('filter' in g)){g.fillStyle='rgba(6,9,18,'+(1-shade)+')';g.fillRect(0,0,W,H);}
    const twilight=win.DungeonCityExteriorV1?.paneTwilight(m.minute,m.weather.kind);
    if(twilight&&Number(twilight.opacity)>.005){
@@ -311,7 +345,7 @@
    if(s.snowCover>.004){g.save();g.globalAlpha=s.snowCover*.43*(1-s.night*.71);g.drawImage(imgs['street-plane'],0,340);g.restore();}
    drawPuddle(s,sec,mv);lights(g,s);drawPrecip(s,sec,mv);
    canvas.hidden=false;
-   canvas.dataset.weather=m.weather.kind;
+   canvas.dataset.weather=m.weather.kind;canvas.dataset.cloudCover=s.cover.toFixed(2);canvas.dataset.cloudBank=s.bank.toFixed(2);
    canvas.dataset.sun=s.castStrength>.015?'on':'off';
    canvas.dataset.lamps=s.lamp>.1?'on':'off';
    canvas.dataset.curbGlow=rightCurbReflection(s).lamp.toFixed(2);

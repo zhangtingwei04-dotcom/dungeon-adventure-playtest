@@ -56,3 +56,14 @@ test('the right curb takes warm reflections only while wet and lamps are on',()=
  assert.deepEqual(rightCurbReflection({water:1,lamp:1,t:1200}),{lamp:1,window:1});
  assert.deepEqual(rightCurbReflection({water:1,lamp:1,t:1300}),{lamp:1,window:0});
 });
+
+test('same light and water show progressively thicker sky decks with rain intensity',()=>{
+ const d=s(720,'drizzle',{weather:{kind:'drizzle',rain:.32},actual:{puddles:.3}});
+ const r=s(720,'rain',{weather:{kind:'rain',rain:.82},actual:{puddles:.3}});
+ const t=s(720,'storm',{weather:{kind:'storm',rain:1},actual:{puddles:.3}});
+ assert(d.cover<r.cover&&r.cover<t.cover);
+ assert(d.bank<r.bank&&r.bank<t.bank);
+ assert.equal(d.water,t.water);
+ assert.equal(r.cloud,t.cloud);
+ assert(s(720,'clear',{approach:.8}).cover>.5);
+});
