@@ -6,9 +6,12 @@
  const clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n));
  const keyPositions=[[722,399,12,31],[741,399,12,29],[757,399,11,33],[774,399,12,30],[791,399,11,31]];
  // The pail is part of each unlit base; the folded umbrella remains independent.
- const foldedBoxes={stairs:[249.2,311.3,28.7,53.2],counter:[775.6,316.0,26.3,50.2]};
- const foldedLips={stairs:[[0,0],[1,0],[1,.795],[.72,.835],[.43,.843],[0,.816]],
-  counter:[[0,0],[1,0],[1,.872],[.72,.903],[.44,.918],[0,.881]]};
+ const foldedBoxes={stairs:[252.2,322.8,28.7,53.2],counter:[771.1,326.3,26.3,50.2]};
+ // In each view use the inside edge of the near lip, not the back rim.
+ // Coordinates follow the painted opening; lowering the sprite must not move this edge.
+ const foldedRimY={stairs:[358.4,360.1,360.2,359.2],counter:[361.5,363.1,363.0,361.1]};
+ const foldedLips=Object.fromEntries(Object.entries(foldedBoxes).map(([side,[,top,,height]])=>
+  [side,[[0,0],[1,0],...[1,.72,.43,0].map((x,i)=>[x,(foldedRimY[side][i]-top)/height])]]));
  const foldedClip=side=>'polygon('+foldedLips[side].map(([x,y])=>(x*100)+'% '+(y*100)+'%').join(',')+')';
  // Approved 0–65° reverse-view pose sheet, cropped to its animation bounds.
  const rearDoorFrames={columns:7,rows:5,last:33,box:[1022*W/1671,276*H/941,261*W/1671,429*H/941]};
