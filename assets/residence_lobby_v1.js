@@ -11,7 +11,7 @@
  const rearDoorFrames={columns:7,rows:5,last:33,box:[1022*W/1671,276*H/941,261*W/1671,429*H/941]};
  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  const asset=name=>new URL(name,ASSETS).href;
- const streetArt={front:asset('street-test.webp'),left:asset('street-weather/street-day.webp'),back:new URL('../lobby-trial/street-test.webp',ASSETS).href};
+ const streetArt={front:asset('street-weather/across-day.webp'),left:asset('street-weather/street-day.webp'),back:new URL('../lobby-trial/street-test.webp',ASSETS).href};
  function corners(angle){
   if(!angle)return quad;
   const [h1,f1,f2,h2]=quad, cx=836*sx,cy=515*sy, F=820*sx;
@@ -91,6 +91,16 @@
   #residenceLobbyLive .lobby-reverse-oil-light::after{content:'';position:absolute;inset:0;pointer-events:none;clip-path:path("M416.12 195.10 L423.00 195.10 C422.70 197.29,421.50 200.77,423.30 201.97 C426.59 206.25,428.29 210.43,424.80 213.51 C423.40 214.51,417.91 215.10,415.02 213.31 C411.13 210.92,412.53 206.15,415.42 201.97 C417.61 199.38,416.62 197.19,416.12 195.10 Z");
    background:radial-gradient(ellipse 9px 13px at 42% 36.65%,#ffe2a392 0%,#ffb8577a 60%,#d9823439 100%)}
   @media(prefers-reduced-motion:reduce){#residenceLobbyLive .lobby-reverse-light{transition:none}}
+  /* Keep the native pane-weather precipitation above the unlit night and the local light. */
+  #residenceLobbyLive .street-front-night,#residenceLobbyLive .street-front-glow{
+   position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transition:opacity .8s ease,filter .8s ease;
+  }
+  #residenceLobbyLive .street-front-glow{mix-blend-mode:screen;transition:opacity .6s ease}
+  #residenceLobbyLive .street-front-mode>.world-window-pane-art{
+   filter:brightness(var(--street-front-weather,1));
+  }
+  @media(prefers-reduced-motion:reduce){#residenceLobbyLive .street-front-night,#residenceLobbyLive .street-front-glow{transition:none}}
+
   #residenceLobbyLive .lobby-counter-door{position:absolute;pointer-events:none;background-repeat:no-repeat}
   #residenceLobbyLive .lobby-counter-key{position:absolute;pointer-events:none;object-fit:fill}
   /* Match the upstairs fixtures: the individual glass panes light up, with
@@ -124,6 +134,14 @@
   const lampMask='url("'+frontBase+'") center / 100% 100% no-repeat';
   lampGlow.style.setProperty('-webkit-mask',lampMask);lampGlow.style.mask=lampMask;
   const street=exterior.mountPaneWeather(island,streetArt.front);street.hidden=true;
+  const streetNight=layer(asset('street-weather/across-night.webp'),street);
+  const streetGlow=layer(asset('street-weather/across-lamp.webp'),street);
+  streetNight.classList.add('street-front-night');streetGlow.classList.add('street-front-glow');
+  streetNight.hidden=streetGlow.hidden=true;
+  street.firstElementChild.after(streetNight);
+  const streetLevels=window.DungeonResidenceStreetWeatherV1?.frontLevels;
+  let frontLook=null;
+
   const leftWeather=window.DungeonResidenceStreetWeatherV1?.mount(island);
   const reverseEnabled=new URLSearchParams(doc.defaultView.location.search).get('lobby-turn')==='1';
   const reverseExterior=asset('lobby-reverse-unlit-exterior.webp');
@@ -228,6 +246,18 @@
    if(sameScene&&wasReverse!==reverse&&!reduced()&&island.animate){for(const a of island.getAnimations())a.cancel();island.animate([{opacity:.28},{opacity:1}],{duration:260,easing:'ease-out'});}
    const paneMode=reverse?reversePane:streetMode?street:pane;
    exterior.paintPaneWeather(paneMode,light,visible,minute);
+   const frontActive=streetMode&&facing==='front'&&!!streetLevels;
+   street.classList.toggle('street-front-mode',frontActive);
+   streetNight.hidden=streetGlow.hidden=!frontActive;
+   frontLook=frontActive?streetLevels(minute,visible.kind):null;
+   if(frontLook){
+    street.style.setProperty('--street-front-weather',frontLook.weather.toFixed(3));
+    streetNight.style.opacity=frontLook.dark.toFixed(3);
+    streetNight.style.filter='brightness('+frontLook.weather.toFixed(3)+')';
+    streetGlow.style.opacity=frontLook.lamp.toFixed(3);
+   }
+   street.dataset.frontLamp=frontLook?.lamp>.005?'on':'off';
+
    if(reverse)exterior.paintPaneWeather(reverseOpenPane,light,visible,minute);
    if(reverse)reverseExteriorThumb.style.filter='brightness('+reversePane.style.getPropertyValue('--pane-brightness')+') saturate('+reversePane.style.getPropertyValue('--pane-saturation')+')';
    const t=(minute%1440+1440)%1440;
@@ -291,7 +321,18 @@
      g.drawImage(folded,0,0,uw/W*w,uh/H*h);
     }finally{g.restore();}
    }
-   pieces.forEach(i=>{if(i===door)paintFolded();g.save();try{g.filter=i.style.filter||'none';g.drawImage(i,0,0,w,h);}finally{g.restore();}});
+   pieces.forEach(i=>{if(i===door)paintFolded();g.save();try{
+    g.filter=i===streetImages.front&&frontLook?'brightness('+frontLook.weather.toFixed(3)+')':i.style.filter||'none';
+    g.drawImage(i,0,0,w,h);
+   }finally{g.restore();}});
+   if(activeScene==='rental-street'&&facing==='front'&&frontLook){
+    if(streetNight.complete&&streetNight.naturalWidth&&frontLook.dark>0){
+     g.save();g.globalAlpha=frontLook.dark;g.filter=streetNight.style.filter;g.drawImage(streetNight,0,0,w,h);g.restore();
+    }
+    if(streetGlow.complete&&streetGlow.naturalWidth&&frontLook.lamp>0){
+     g.save();g.globalAlpha=frontLook.lamp;g.globalCompositeOperation='screen';g.drawImage(streetGlow,0,0,w,h);g.restore();
+    }
+   }
    if(reverse)paintFolded();
    if(reverse)for(const {i,box} of counterKeys){if(i.hidden||!i.complete||!i.naturalWidth)continue;g.save();try{g.filter=i.style.filter||'none';g.drawImage(i,box[0]*w,box[1]*h,box[2]*w,box[3]*h);}finally{g.restore();}}
    if(activeScene==='rental-lobby'&&sun.complete&&sun.naturalWidth&&Number(sun.style.opacity)>0){g.save();g.globalAlpha=Number(sun.style.opacity);g.globalCompositeOperation='screen';g.drawImage(sun,0,0,w,h);g.restore();}

@@ -1,5 +1,5 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {stateAt}=require('../assets/residence_street_weather_v1.js');
+const {stateAt,frontLevels}=require('../assets/residence_street_weather_v1.js');
 const s=(minute,kind='clear',extras={})=>stateAt({minute,weather:{kind},light:{outsideBrightness:.8},...extras});
 test('one solar direction turns through noon, shadow vanishes in rain and darkness',()=>{
  const am=s(510),noon=s(720),pm=s(1015);
@@ -21,4 +21,12 @@ test('cloud buildup precedes rain, puddles follow weather history rather than pa
  assert.equal(newRain.water,0);assert(formerRain.water>.2&&formerRain.rain===0);
  assert.equal(s(720,'clear',{actual:{wet:0,puddles:0}}).water,0);
  assert.equal(stateAt({minute:720,weather:{kind:'rain',rain:.9},actual:{puddles:1},mode:'rain'},{water:.48,wet:.6}).water,.48);
+});
+
+test('front and left views share a lamp clock regardless of preview weather',()=>{
+ for(const t of [0,347,355,360,720,1079,1080,1087,1093,1200,1450])
+  for(const kind of ['clear','rain','snow','storm']) assert.equal(frontLevels(t,kind).lamp,s(t,kind).lamp);
+ assert.equal(frontLevels(720,'clear').dark,0);
+ assert.equal(frontLevels(1200,'rain').dark,1);
+ assert(frontLevels(720,'rain').weather<frontLevels(720,'clear').weather);
 });

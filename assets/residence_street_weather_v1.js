@@ -12,6 +12,17 @@
  const windows=[[974,154,21,27,1250],[960,345,20,25,1140],[773,189,14,18,1190],[619,249,8,10,1080]];
  const profile=[[0,.098],[.025,.098],[.07,.064],[.21,.045],[.26,.028],[.74,.028],[.78,.048],[.82,.087],[.91,.133],[.94,.136],[.97,.068],[1,.010]];
  const receivers=[[96,620],[96,587],[116,560],[138,540],[153,514],[164,484],[174,453],[200,423],[222,403],[244,386],[278,372],[306,364],[348,359],[374,363],[438,374],[512,393],[574,406],[647,414],[705,432],[759,448],[823,459],[880,463],[1100,457],[1100,620]];
+ function lampAt(minute){
+  const t=clock(minute);
+  return Math.max(smooth(1080,1093,t),1-smooth(347,360,t));
+ }
+ // The across-street still uses the same world clock as the left view. Weather may
+ // lower the ambient level, but never makes a lamp turn on earlier.
+ function frontLevels(minute,kind){
+  const t=clock(minute),dark=t<600?1-smooth(326,501,t):smooth(1000,1168,t);
+  const weather=({clear:1,cloudy:.90,fog:.86,drizzle:.87,rain:.80,storm:.73,snow:.94,blizzard:.85})[kind]??1;
+  return {dark,weather,lamp:lampAt(minute)};
+ }
  function stateAt({minute=0,weather={},actual=weather,light={},approach=0,mode='auto'},preview=null){
   const t=clock(minute),rain=clamp(weather.rain||0),snow=clamp(weather.snow||0);
   const cloud=({clear:0,cloudy:.72,drizzle:.90,rain:1,storm:1,snow:.80,blizzard:1,fog:.26})[weather.kind]||0;
@@ -22,7 +33,7 @@
   const castStrength=(weather.kind==='clear'?.53:weather.kind==='cloudy'?.12:0)*solar*(1-.65*approach);
   const q=t<720?smooth(480,720,t):smooth(720,1060,t);
   const from=t<720?[1.71,-1.47]:[.28,-.58],to=t<720?[.28,-.58]:[-1.98,-1.44];
-  const lamp=smooth(1080,1093,t)+(1-smooth(347,360,t));
+  const lamp=lampAt(minute);
   const brightness=clamp(light.outsideBrightness??1);
   const night=1-smooth(.08,.65,brightness);
   return {t,cloud:Math.max(cloud,clamp(approach)*.8),rain,snow,wet,water,lamp,brightness,night,castStrength,cast:[mix(from[0],to[0],q),mix(from[1],to[1],q)],snowCover:mode==='auto'?clamp(actual.snowCover||0):snow*.48,fog:clamp(weather.fog||0),wind:clamp(weather.wind||0),dir:clamp(weather.windDir??-1,-1,1)};
@@ -236,6 +247,6 @@
   reduce.addEventListener?.('change',schedule);
   return {update,thumbnail:g2=>!canvas.hidden&&g2(canvas)};
  }
- const api=Object.freeze({stateAt,mount,...(typeof module==='object'&&module.exports?{castShadow}:{})});
+ const api=Object.freeze({stateAt,frontLevels,mount,...(typeof module==='object'&&module.exports?{castShadow}:{})});
  if(typeof module==='object'&&module.exports)module.exports=api;else root.DungeonResidenceStreetWeatherV1=api;
 })(typeof window==='object'?window:globalThis);
