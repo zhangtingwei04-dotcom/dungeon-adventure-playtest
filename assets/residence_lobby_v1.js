@@ -46,9 +46,9 @@
   #residenceLobbyLive .lobby-room-light{transition:filter .75s ease}
   #residenceLobbyLive .lobby-lamp-glow{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;opacity:0;transition:opacity .52s ease;
    background:radial-gradient(ellipse 4px 7px at 77.7% 36.8%,#ffe5a7 7%,#ffa64ea0 68%,transparent 100%),
-    radial-gradient(ellipse 2px 4px at 51.1% 41.3%,#ffe5a7 9%,#ffa34eb0 60%,transparent 100%),
+    radial-gradient(ellipse 1.65px 3.1px at 513.5px 237px,#ffe5a7 9%,#ffa34eb0 60%,transparent 100%),
     radial-gradient(ellipse 120px 112px at 77.8% 40.7%,#ff971d63 0%,#e67c2224 51%,transparent 100%),
-    radial-gradient(ellipse 82px 80px at 51.2% 44%,#ffab443f 0%,#d46d1819 56%,transparent 100%),
+    radial-gradient(ellipse 82px 80px at 513.5px 244px,#ffab443f 0%,#d46d1819 56%,transparent 100%),
     radial-gradient(ellipse 162px 49px at 78% 83%,#ffad4626 0%,transparent 100%)}
   @media(prefers-reduced-motion:reduce){#residenceLobbyLive .lobby-sun-plane img,#residenceLobbyLive .lobby-room-light,#residenceLobbyLive .lobby-lamp-glow{transition:none}}
 
