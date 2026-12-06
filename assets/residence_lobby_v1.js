@@ -5,6 +5,8 @@
  const sx=W/1672,sy=H/941,quad=[[144,164],[348,243],[348,784],[146,868]].map(([x,y])=>[x*sx,y*sy]);
  const clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n));
  const keyPositions=[[722,399,12,31],[741,399,12,29],[757,399,11,33],[774,399,12,30],[791,399,11,31]];
+ // One stationary prop, reprojected beneath the same mailbox in each view.
+ const umbrellaBoxes={stairs:[243,399,31,55],counter:[787,388,29,51]};
  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  const asset=name=>new URL(name,ASSETS).href;
  const streetArt={front:asset('street-test.webp'),left:asset('street-left.webp'),back:new URL('../lobby-trial/street-test.webp',ASSETS).href};
@@ -45,6 +47,9 @@
   #residenceLobbyLive .lobby-sun-plane{position:absolute;inset:0;pointer-events:none;overflow:hidden;mix-blend-mode:screen;clip-path:polygon(48% 80%,70% 76%,79% 76%,89% 88%,89% 100%,48% 100%)}
   #residenceLobbyLive .lobby-sun-plane img{transform-origin:74% 84%;transition:transform .8s ease,opacity .65s ease,filter .65s ease}
   #residenceLobbyLive .lobby-room-light{transition:filter .75s ease}
+  #residenceLobbyLive .lobby-umbrella{position:absolute;pointer-events:none}
+  #residenceLobbyLive .lobby-umbrella img{display:block;position:relative;width:100%;height:100%;object-fit:fill}
+  #residenceLobbyLive .lobby-umbrella::before{content:'';position:absolute;left:-13%;right:-17%;bottom:-4%;height:19%;background:radial-gradient(ellipse,#2b160da0,transparent 70%)}
   #residenceLobbyLive .lobby-counter-key{position:absolute;pointer-events:none;object-fit:fill}
   #residenceLobbyLive .lobby-lamp-glow{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;opacity:0;transition:opacity .52s ease;
    background:radial-gradient(ellipse 4px 7px at 77.7% 36.8%,#ffe5a7 7%,#ffa64ea0 68%,transparent 100%),
@@ -61,7 +66,10 @@
   const layer=(url,where=island)=>{const i=new Image();i.className='lobby-layer';i.alt='';i.src=url;where.append(i);return i;};
   const outside=asset('outside.webp'),pane=exterior.mountPaneWeather(island,outside,{mask:asset('apertures-refined.png')});
   const room=layer(asset('lobby-refined.webp')),door=layer(asset('door.webp')),hinges=layer(asset('hinges.webp'));
-  const indoorLayers=[room,door,hinges];for(const layer of indoorLayers)layer.classList.add('lobby-room-light');
+  const umbrella=doc.createElement('div');umbrella.className='lobby-umbrella';umbrella.dataset.lobbyProp='umbrella-stand';umbrella.hidden=true;
+  const umbrellaArt=new Image();umbrellaArt.src=asset('lobby-umbrella-stand.webp');umbrellaArt.alt='';umbrella.append(umbrellaArt);
+  island.insertBefore(umbrella,door);
+  const indoorLayers=[room,door,hinges,umbrella];for(const layer of indoorLayers)layer.classList.add('lobby-room-light');
   const sunPane=doc.createElement('div');sunPane.className='lobby-sun-plane';island.append(sunPane);
   const sun=layer(asset('sun-branch.png'),sunPane);
   const lampGlow=doc.createElement('div');lampGlow.className='lobby-lamp-glow';island.append(lampGlow);
@@ -108,6 +116,11 @@
    host.dataset.facing=facing;
    host.dataset.lobbyFacing=reverse?'counter':'stairs';
    if(reverseArt)reverseArt.hidden=!reverse;
+   umbrella.hidden=streetMode;
+   const umbrellaBox=umbrellaBoxes[reverse?'counter':'stairs'];
+   for(const [index,property] of ['left','top','width','height'].entries())umbrella.style[property]=umbrellaBox[index]+'px';
+   if(reverse&&umbrella.previousSibling!==reverseArt)island.insertBefore(umbrella,reverseArt.nextSibling);
+   if(!reverse&&umbrella.nextSibling!==door)island.insertBefore(umbrella,door);
    if(reversePane)reversePane.hidden=!reverse;
    for(const {i} of counterKeys)i.hidden=!reverse||keys?.[i.dataset.lobbyKey]===false;
    pane.hidden=streetMode||reverse;room.hidden=door.hidden=hinges.hidden=sunPane.hidden=lampGlow.hidden=streetMode||reverse;street.hidden=!streetMode;
@@ -145,7 +158,13 @@
    const pieces=activeScene==='rental-street'?[streetImages[facing]]:reverse?[reverseExteriorThumb,reverseArt]:[overview,room,door,hinges];
    if(pieces.some(i=>!i.complete||!i.naturalWidth))return false;
    g.clearRect(0,0,w,h);
-   pieces.forEach(i=>{g.save();try{g.filter=i.style.filter||'none';g.drawImage(i,0,0,w,h);}finally{g.restore();}});
+   function paintUmbrella(){
+    if(umbrella.hidden||!umbrellaArt.complete||!umbrellaArt.naturalWidth)return;
+    const [x,y,uw,uh]=umbrellaBoxes[reverse?'counter':'stairs'];
+    g.save();try{g.filter=umbrella.style.filter||'none';g.drawImage(umbrellaArt,x/W*w,y/H*h,uw/W*w,uh/H*h);}finally{g.restore();}
+   }
+   pieces.forEach(i=>{if(i===door)paintUmbrella();g.save();try{g.filter=i.style.filter||'none';g.drawImage(i,0,0,w,h);}finally{g.restore();}});
+   if(reverse)paintUmbrella();
    if(reverse)for(const {i,box} of counterKeys){if(i.hidden||!i.complete||!i.naturalWidth)continue;g.save();try{g.filter=i.style.filter||'none';g.drawImage(i,box[0]*w,box[1]*h,box[2]*w,box[3]*h);}finally{g.restore();}}
    if(activeScene==='rental-lobby'&&sun.complete&&sun.naturalWidth&&Number(sun.style.opacity)>0){g.save();g.globalAlpha=Number(sun.style.opacity);g.globalCompositeOperation='screen';g.drawImage(sun,0,0,w,h);g.restore();}
    return true;
