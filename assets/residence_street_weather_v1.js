@@ -167,6 +167,15 @@
   Object.assign(canvas.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none'});
   parent.appendChild(canvas);
   const g=canvas.getContext('2d');
+  const passerMode=new URLSearchParams(win.location.search).get('passerby-trial')||'';
+  const walkerApi=win.DungeonStreetPasserbyTrialV1,passer=walkerApi?.mount(doc);
+  const walkSprites=new Map();
+  let passerStarts=null,passWake=0;
+  if(passer){
+   for(const [direction,name] of [[false,'walk-trial-v1.webp'],[true,'walk-inbound-v1.webp'],['left','walk-left-woman-v1.webp'],['left-return','walk-left-woman-return-v1.webp']]){
+    const sprite=new win.Image();sprite.onload=schedule;sprite.src=new URL(name,ASSETS).href;walkSprites.set(direction,sprite);
+   }
+  }
   const make=(w,h)=>{const o=doc.createElement('canvas');o.width=w;o.height=h;return o.getContext('2d');};
   const sky=make(W,368),lowBank=make(W,368),pool=make(240,96);
   const bankExtension=190,bankWidth=580+bankExtension;
@@ -246,7 +255,7 @@
     }
     m=input;
    }
-   if(!active){canvas.hidden=true;if(raf)win.cancelAnimationFrame(raf);raf=0;return;}
+   if(!active){canvas.hidden=true;if(raf)win.cancelAnimationFrame(raf);raf=0;if(passWake)win.clearTimeout(passWake);passWake=0;return;}
    initialLoad();schedule();
   }
   // Hand-placed hollows on the road surface, kept away from pavements and props.
@@ -415,7 +424,14 @@
    castShadow(g,s);
    if(s.wet>.004){g.save();g.globalAlpha=s.wet;g.drawImage(imgs['wet-road'],0,340);g.restore();}
    if(s.snowCover>.004){g.save();g.globalAlpha=s.snowCover*.43*(1-s.night*.71);g.drawImage(imgs['street-plane'],0,340);g.restore();}
-   drawPuddle(s,sec,mv);paintStreetMist(g,s,sec,mv);paintRightMistBank(s,(now-mistSince)/1000,mv);lights(g,s);drawPrecip(s,sec,mv);
+   drawPuddle(s,sec,mv);paintStreetMist(g,s,sec,mv);paintRightMistBank(s,(now-mistSince)/1000,mv);
+   if(mv&&passer&&passerStarts===null&&[...walkSprites.values()].every(img=>img.naturalWidth))passerStarts=now;
+   const pass=mv&&passer&&passerStarts!==null?walkerApi.streetPassAt((now-passerStarts)/1000,passerMode):{};
+   const p=pass.time===undefined?null:passer.paint(g,walkSprites.get(pass.direction),pass.time,s,pass.direction);
+   canvas.dataset.trialWalker=p?String(p.x.toFixed(1)):'';
+   canvas.dataset.walkDirection=p?String(pass.direction):'';
+   if(pass.next>0&&!passWake)passWake=win.setTimeout(()=>{passWake=0;schedule();},Math.max(34,pass.next*1000));
+   lights(g,s);drawPrecip(s,sec,mv);
    canvas.hidden=false;
    canvas.dataset.weather=m.weather.kind;canvas.dataset.cloudCover=s.cover.toFixed(2);canvas.dataset.cloudBank=s.bank.toFixed(2);canvas.dataset.streetMist=s.mist.toFixed(2);canvas.dataset.streetMistNear=s.frontMist.toFixed(2);
    canvas.dataset.sun=s.castStrength>.015?'on':'off';
@@ -423,7 +439,7 @@
    canvas.dataset.curbGlow=rightCurbReflection(s).lamp.toFixed(2);
    canvas.dataset.water=s.water.toFixed(2);canvas.dataset.overflow=s.overflow.toFixed(2);canvas.dataset.wet=s.wet.toFixed(2);
    const evolving=m.mode!=='auto'&&now-preview.at<19000&&(m.weather.rain||preview.water||preview.wet||preview.overflow);
-   if(mv&&(s.mist>.01||s.cloud>.01||s.rain>.01||s.snow>.01||settling||evolving))schedule();
+   if(mv&&(s.mist>.01||s.cloud>.01||s.rain>.01||s.snow>.01||settling||evolving||p||pass.time!==undefined))schedule();
   }
   doc.addEventListener('visibilitychange',()=>{if(doc.hidden&&raf){win.cancelAnimationFrame(raf);raf=0;}else schedule();});
   reduce.addEventListener?.('change',schedule);
