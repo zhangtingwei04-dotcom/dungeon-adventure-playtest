@@ -68,6 +68,20 @@
    background:radial-gradient(ellipse 19px 24px at 11.15% 24.7%,#ffe2a795 0%,#ffb95799 58%,#dd873553 100%)}
   #residenceLobbyLive .lobby-reverse-wall-light::after{clip-path:path("M568.07 215.60 L576.75 215.60 C574.96 220.23,575.10 224.71,578.40 228.59 C581.39 234.42,577.65 238.15,575.10 238.60 L569.57 238.15 C564.93 237.10,563.14 233.22,565.83 228.14 C569.27 223.22,569.72 220.38,568.07 215.60 Z");
    background:radial-gradient(ellipse 13px 20px at 57.2% 41%,#ffe1a29a 0%,#ffb8568f 57%,#de81383a 100%)}
+  /* The open doorway is behind the desk: keep the bright surface inside the
+     aperture, with only a small soft bounce onto the jamb and counter top. */
+  #residenceLobbyLive .lobby-backroom-light{
+   transition:opacity .65s ease;
+   background:radial-gradient(ellipse 37px 45px at 321px 270px,#ed9f4229 0%,#f1a3460e 55%,transparent 100%),
+    radial-gradient(ellipse 42px 11px at 328px 298px,#eeb97927 0%,#e1a45712 52%,transparent 100%);
+   clip-path:polygon(27.4% 37.9%,35.3% 37.9%,36.2% 49.1%,38.1% 51.8%,35.4% 53.5%,28% 53.6%,27.4% 51.2%)}
+  #residenceLobbyLive .lobby-backroom-light::before,#residenceLobbyLive .lobby-backroom-light::after{content:'';position:absolute;inset:0;pointer-events:none}
+  #residenceLobbyLive .lobby-backroom-light::before{
+   clip-path:path("M316.4 228.5 L326.5 232.1 L326.4 291.1 L315.9 293.6 Z");
+   background:radial-gradient(ellipse 15px 57px at 323px 267px,#ffcf88d9 0%,#f7b460b1 44%,#db8d4540 76%,#9f592916 100%)}
+  #residenceLobbyLive .lobby-backroom-light::after{
+   clip-path:path("M326.5 232.1 L329.4 230.4 L328.8 290.4 L326.4 291.1 Z");
+   background:radial-gradient(ellipse 6px 42px at 327px 266px,#ffcc8462 4%,#e7a55327 62%,transparent 100%)}
   #residenceLobbyLive .lobby-reverse-oil-light{background:
    radial-gradient(ellipse 1.75px 4.1px at 42.0% 36.75%,#fff2bc 8%,#ffac4bcf 52%,transparent 100%),
    radial-gradient(ellipse 7px 10px at 42.0% 36.8%,#ffb6534f 0%,transparent 100%),
@@ -144,6 +158,7 @@
    island.append(n);return n;
   }
   const wallLight=reverseLight('lobby-reverse-wall-light'),leftLight=reverseLight('lobby-reverse-left-light'),oilLight=reverseLight('lobby-reverse-oil-light');
+  const backRoomLight=reverseLight('lobby-backroom-light');
   const counterKeys=reverseArt?keyPositions.map(([cx,y,w,h],index)=>{
    const i=new Image();i.src=asset('lobby-cabinet-key.svg');i.className='lobby-counter-key';i.dataset.lobbyKey='lobby-counter-key-'+(index+1);i.alt='';i.hidden=true;
    const box=[(cx-w/2)/1671,y/941,w/1671,h/941];
@@ -238,6 +253,12 @@
     wallLight.style.opacity=leftLight.style.opacity=level.toFixed(3);
     oilLight.style.opacity=counterLit?'1':'0';
    }
+   const backRoomLit=reverse&&lampPlan?.backRoomOn;
+   if(backRoomLight){
+    backRoomLight.hidden=!reverse;
+    backRoomLight.style.opacity=backRoomLit?(.67+.33*(1-daylight)).toFixed(3):'0';
+   }
+   host.dataset.backroomLight=backRoomLit?'on':'off';
    host.dataset.oilLamp=reverse&&counterLit?'on':'off';
    lampGlow.style.opacity=!streetMode?(level*(.80+.20*(1-daylight))).toFixed(3):'0';
    host.dataset.ambient=lit.toFixed(3);host.dataset.lamp=lamp?'on':'off';

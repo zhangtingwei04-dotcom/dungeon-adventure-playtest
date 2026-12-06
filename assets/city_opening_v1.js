@@ -98,6 +98,8 @@
   return day+(t<360?360:t<1080?1080:1800);
  }
  const lobbyCounterShift=Object.freeze({start:14*60,end:22*60});
+ // Provisional back-room errands until the attendant gets a full movement schedule.
+ const backRoomVisits=Object.freeze([[840,852],[1080,1100],[1300,1320]].map(Object.freeze));
  function lobbyLighting(a,{minute,brightness}={}){
   // Visual previews sample a clock face, never a new saved time or a new override.
   const preview=Number.isFinite(minute),t=lightMinute(preview?minute:a.worldMinutes);
@@ -109,7 +111,8 @@
   const clerkOnDuty=t>=lobbyCounterShift.start&&t<lobbyCounterShift.end;
   // The prototype attendant owns this lamp; do not inherit the public wall switch.
   const counterOil=clerkOnDuty&&(t>=1080||(Number.isFinite(brightness)&&brightness<.62));
-  return {wallOn,wallStrength,wallManual:!!wallManual,clerkOnDuty,counterOil};
+  const backRoomOn=clerkOnDuty&&backRoomVisits.some(([start,end])=>t>=start&&t<end);
+  return {wallOn,wallStrength,wallManual:!!wallManual,clerkOnDuty,counterOil,backRoomOn};
  }
  function lightState(a,id,{minute,brightness,preview='auto',occupants=0,scene=a.scene}={}){
   const t=lightMinute(minute??a.worldMinutes);
