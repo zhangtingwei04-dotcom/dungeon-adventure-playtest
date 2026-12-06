@@ -52,12 +52,22 @@
   #residenceLobbyLive .lobby-folded-umbrella{position:absolute;pointer-events:none;object-fit:fill}
   #residenceLobbyLive .lobby-reverse-light{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;transition:opacity .5s ease}
   #residenceLobbyLive .lobby-reverse-wall-light{background:
-   radial-gradient(ellipse 3px 7px at 57.2% 42.8%,#fff0ad 8%,#ffa147cf 49%,transparent 100%),
-   radial-gradient(ellipse 77px 88px at 57.2% 45%,#ff9b4449 0%,#f583171e 54%,transparent 100%),
-   radial-gradient(ellipse 107px 45px at 63% 69%,#ffae5421 0%,transparent 100%)}
+   radial-gradient(ellipse 2px 5px at 57.2% 43.6%,#fff0bc 6%,#ff9f44dc 45%,transparent 100%),
+   radial-gradient(ellipse 5px 10px at 57.2% 43.1%,#ffba5f88 0%,#ffa55038 67%,transparent 100%),
+   radial-gradient(ellipse 67px 83px at 57.2% 46%,#ff9b444a 0%,#f5831719 65%,transparent 100%),
+   radial-gradient(ellipse 103px 56px at 63.5% 75%,#ffb26453 0%,#e18a2923 57%,transparent 100%),
+   radial-gradient(ellipse 64px 17px at 62% 70%,#ffd29033 0%,transparent 100%)}
   #residenceLobbyLive .lobby-reverse-left-light{background:
-   radial-gradient(ellipse 4px 7px at 11.15% 24.6%,#fff0b4 6%,#ffa246b0 57%,transparent 100%),
-   radial-gradient(ellipse 79px 82px at 11.15% 25%,#ffc15836 0%,transparent 100%)}
+   radial-gradient(ellipse 2.75px 5px at 11.15% 24.4%,#fff0b4 6%,#ffa246cc 57%,transparent 100%),
+   radial-gradient(ellipse 8px 12px at 11.15% 24.4%,#ffb55d9c 0%,#ffab453e 64%,transparent 100%),
+   radial-gradient(ellipse 78px 92px at 10.5% 25.3%,#ffc15848 0%,#d4862324 48%,transparent 100%),
+   radial-gradient(ellipse 114px 53px at 33% 87%,#fdaa5540 0%,#d0812314 62%,transparent 100%)}
+  #residenceLobbyLive .lobby-reverse-oil-light{background:
+   radial-gradient(ellipse 1.65px 4px at 42.05% 37.3%,#fff2bc 8%,#ffac4bcf 52%,transparent 100%),
+   radial-gradient(ellipse 7px 10px at 42.05% 37.3%,#ffb6534f 0%,transparent 100%),
+   radial-gradient(ellipse 61px 70px at 42.05% 38.8%,#ffa54e4d 0%,#ed8c2520 60%,transparent 100%),
+   radial-gradient(ellipse 72px 23px at 40.75% 49.5%,#ffc06b3a 0%,transparent 100%),
+   radial-gradient(ellipse 78px 38px at 43% 72%,#f8a95724 0%,transparent 100%)}
   @media(prefers-reduced-motion:reduce){#residenceLobbyLive .lobby-reverse-light{transition:none}}
   #residenceLobbyLive .lobby-umbrella img{display:block;position:relative;width:100%;height:100%;object-fit:fill}
   #residenceLobbyLive .lobby-umbrella::before{content:'';position:absolute;left:-13%;right:-17%;bottom:-4%;height:19%;background:radial-gradient(ellipse,#2b160da0,transparent 70%)}
@@ -104,7 +114,7 @@
    n.style.mask='url("'+asset('lobby-reverse-unlit.webp')+'") center / 100% 100% no-repeat';
    island.append(n);return n;
   }
-  const wallLight=reverseLight('lobby-reverse-wall-light'),leftLight=reverseLight('lobby-reverse-left-light');
+  const wallLight=reverseLight('lobby-reverse-wall-light'),leftLight=reverseLight('lobby-reverse-left-light'),oilLight=reverseLight('lobby-reverse-oil-light');
   const counterKeys=reverseArt?keyPositions.map(([cx,y,w,h],index)=>{
    const i=new Image();i.src=asset('lobby-cabinet-key.svg');i.className='lobby-counter-key';i.dataset.lobbyKey='lobby-counter-key-'+(index+1);i.alt='';i.hidden=true;
    const box=[(cx-w/2)/1671,y/941,w/1671,h/941];
@@ -126,7 +136,7 @@
     requestAnimationFrame(step);
    });
   }
-  function update(scene,nextFacing,{light,visible,minute,lamp=false,lobbyFacing='stairs',keys=null,umbrellaPlaced=false}){
+  function update(scene,nextFacing,{light,visible,minute,lamp=false,lobbyFacing='stairs',keys=null,umbrellaPlaced=false,oilLamp=null}){
    const streetMode=scene==='rental-street',show=scene==='rental-lobby'||streetMode;
    const sameScene=scene===activeScene,wasReverse=reverse;
    if(!sameScene){animateId++;setDoor(0);activeScene=scene;}
@@ -164,17 +174,22 @@
    const saturation=.55+.45*daylight+warm*.10;
    const roomFilter='brightness('+lit.toFixed(3)+') saturate('+saturation.toFixed(3)+') sepia('+(warm*.23).toFixed(3)+')';
    for(const layer of indoorLayers)layer.style.filter=roomFilter;
-   if(reverseArt)reverseArt.style.filter=roomFilter;
-   for(const {i} of counterKeys)i.style.filter=roomFilter;
-   if(folded)folded.style.filter=roomFilter;
-   if(wallLight&&leftLight){
-    wallLight.hidden=leftLight.hidden=!reverse;
-    // Move gently through dawn and dusk, independent of the manual left lamp.
-    const auto=Math.max(clamp((t-1065)/35),clamp((375-t)/40));
+   const auto=Math.max(clamp((t-1065)/35),clamp((375-t)/40));
+   const counterLit=oilLamp===null?lamp:oilLamp===true;
+   // Rear lamps contribute localized highlights, not a uniform lift over the image.
+   const bounce=(lamp?.028:0)+(counterLit?.026:0)+auto*.032;
+   const rearAmbient=Math.min(1.02,ambient+.015+bounce*(1-.67*daylight));
+   const rearFilter='brightness('+rearAmbient.toFixed(3)+') saturate('+(.61+.39*daylight+warm*.10).toFixed(3)+') sepia('+(warm*.16).toFixed(3)+')';
+   if(reverseArt)reverseArt.style.filter=rearFilter;
+   for(const {i} of counterKeys)i.style.filter=rearFilter;
+   if(folded)folded.style.filter=reverse?rearFilter:roomFilter;
+   if(wallLight&&leftLight&&oilLight){
+    wallLight.hidden=leftLight.hidden=oilLight.hidden=!reverse;
     wallLight.style.opacity=auto.toFixed(3);
     leftLight.style.opacity=lamp?'1':'0';
+    oilLight.style.opacity=counterLit?'1':'0';
    }
-
+   host.dataset.oilLamp=reverse&&counterLit?'on':'off';
    lampGlow.style.opacity=!streetMode&&lamp?(.50+.50*(1-daylight)).toFixed(3):'0';
    host.dataset.ambient=lit.toFixed(3);host.dataset.lamp=lamp?'on':'off';
    const weatherRay=({clear:1,cloudy:.10,fog:0,drizzle:0,rain:0,snow:0,storm:0,blizzard:0})[visible.kind]??0;
