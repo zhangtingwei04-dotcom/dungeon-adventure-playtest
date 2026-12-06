@@ -67,3 +67,16 @@ test('same light and water show progressively thicker sky decks with rain intens
  assert.equal(r.cloud,t.cloud);
  assert(s(720,'clear',{approach:.8}).cover>.5);
 });
+
+test('thin street mist preserves puddles and softens far lamps more than near lamps',()=>{
+ const {mistLamp}=require('../assets/residence_street_weather_v1.js');
+ const fog=s(720,'fog',{weather:{kind:'fog',fog:.31},actual:{puddles:.2}});
+ const dry=s(720,'fog',{weather:{kind:'fog',fog:.31},actual:{puddles:0}});
+ assert(fog.mist>.65);assert.equal(fog.washFog,0);
+ assert.equal(fog.water,s(720,'clear',{actual:{puddles:.2}}).water);
+ assert.equal(dry.water,0);assert.equal(dry.rain,0);
+ assert.equal(s(720,'storm',{weather:{kind:'storm',fog:.12}}).mist,0);
+ assert.equal(mistLamp(393,fog.mist).core,1);
+ assert(mistLamp(98,fog.mist).core<.8);
+ assert(mistLamp(98,fog.mist).halo>mistLamp(302,fog.mist).halo);
+});
