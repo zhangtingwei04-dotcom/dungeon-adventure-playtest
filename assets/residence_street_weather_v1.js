@@ -113,17 +113,11 @@
   const veil=clamp(mist||0)*(1-smooth(100,320,height));
   return {core:1-.30*veil,halo:1+.38*veil,veil};
  }
- // The lane-facing wall is open on the screen-right side. Individual strands
- // enter locally rather than pushing the existing distant veil sideways.
- function rightMistFlow(sec,index,motion){
-  const p=motion?((Math.max(0,sec)*.064+index/3)%1):[.22,.48,.72][index];
-  return {
-   x:mix(1162,680,p),
-   y:mix(240+index*76,281+index*81,p)+Math.sin(p*Math.PI*2+index)*8,
-   width:mix(177,253,p),
-   height:mix(57+index*8,72+index*10,p),
-   opacity:smooth(0,.24,p)*(1-smooth(.54,1,p))
-  };
+ // One connected mist bank. Its edges feather out as it enters from the right.
+ function rightMistBank(sec,motion){
+  const p=motion?(Math.max(0,sec)*.062+.22)%1:.40;
+  return {x:mix(830,664,p),y:mix(49,69,p),
+   alpha:smooth(0,.19,p)*(1-smooth(.63,1,p))};
  }
  function paintStreetMist(g,s,sec,motion){
   if(s.mist<.004)return;
@@ -139,14 +133,7 @@
   radial(g,823-shift*.8,505,312,90,.30*s.frontMist,grey,.48);
   radial(g,437+shift*1.6,559,307,63,.30*s.frontMist,grey,.45);
   radial(g,713-shift*.75,574,343,59,.25*s.frontMist,grey,.44);
-  // Soft stationary edge makes the source readable between the passing strands.
-  const inflow=Math.min(1,s.frontMist);
-  radial(g,1040,323,180,126,.15*inflow,grey,.48);
-  radial(g,1018,434,213,91,.13*inflow,grey,.48);
-  for(let i=0;i<3;i++){
-   const w=rightMistFlow(sec,i,motion);
-   radial(g,w.x,w.y,w.width,w.height,(.19+i*.031)*w.opacity*inflow,grey,.52);
-  }
+
  }
  function lights(g,s){
   if(s.lamp<.002)return;
@@ -182,6 +169,31 @@
   const g=canvas.getContext('2d');
   const make=(w,h)=>{const o=doc.createElement('canvas');o.width=w;o.height=h;return o.getContext('2d');};
   const sky=make(W,368),lowBank=make(W,368),pool=make(240,96);
+  const bankMask=make(580,440),bankPaint=make(580,440);
+  // Overlapping densities are flattened into one mask before adding colour.
+  radial(bankMask,335,221,284,196,.92,'255,255,255',.59);
+  radial(bankMask,439,204,138,147,.75,'255,255,255',.61);
+  radial(bankMask,337,302,254,115,.62,'255,255,255',.57);
+  radial(bankMask,241,262,185,107,.48,'255,255,255',.55);
+  let bankTint='',mistSince=0;
+  function paintRightMistBank(s,seconds,motion){
+   const intensity=Math.min(1,s.frontMist);
+   if(intensity<.007)return;
+   const color=[mix(183,125,s.night),mix(194,143,s.night),mix(201,159,s.night)].map(Math.round).join(',');
+   if(color!==bankTint){
+    bankTint=color;bankPaint.clearRect(0,0,580,440);bankPaint.save();
+    bankPaint.fillStyle='rgb('+color+')';bankPaint.fillRect(0,0,580,440);
+    bankPaint.globalCompositeOperation='destination-in';bankPaint.drawImage(bankMask.canvas,0,0);
+    bankPaint.restore();
+   }
+   const b=rightMistBank(seconds,motion);
+   g.save();
+   // The anchored body and moving leading edge use the same shape and overlap,
+   // so the eye reads one bank rather than several streaks.
+   g.globalAlpha=intensity*.41;g.drawImage(bankPaint.canvas,782,69);
+   g.globalAlpha=intensity*.61*b.alpha;g.drawImage(bankPaint.canvas,b.x,b.y);
+   g.restore();
+  }
   const file=n=>new URL(n+'.webp',ASSETS).href;
   const imgs={};let load=null,ready=false,shown=false,raf=0,last=-Infinity,m=null,preview={mode:'auto',at:0,wet:0,water:0,overflow:0},animFrom=null,lastSky=null;
   const reduce=win.matchMedia('(prefers-reduced-motion: reduce)');
@@ -217,6 +229,7 @@
   function update(active,input){
    shown=active;
    if(input){
+    if(input.weather?.kind==='fog'&&m?.weather?.kind!=='fog')mistSince=win.performance.now();
     if(input.mode!==preview.mode){
      const now=win.performance.now(),prev=m?moisture(now,m):null;
      preview={mode:input.mode,at:now,wet:input.mode==='auto'?0:prev?.wet||0,water:input.mode==='auto'?0:prev?.water||0,overflow:input.mode==='auto'?0:prev?.overflow||0};
@@ -397,7 +410,7 @@
    castShadow(g,s);
    if(s.wet>.004){g.save();g.globalAlpha=s.wet;g.drawImage(imgs['wet-road'],0,340);g.restore();}
    if(s.snowCover>.004){g.save();g.globalAlpha=s.snowCover*.43*(1-s.night*.71);g.drawImage(imgs['street-plane'],0,340);g.restore();}
-   drawPuddle(s,sec,mv);paintStreetMist(g,s,sec,mv);lights(g,s);drawPrecip(s,sec,mv);
+   drawPuddle(s,sec,mv);paintStreetMist(g,s,sec,mv);paintRightMistBank(s,(now-mistSince)/1000,mv);lights(g,s);drawPrecip(s,sec,mv);
    canvas.hidden=false;
    canvas.dataset.weather=m.weather.kind;canvas.dataset.cloudCover=s.cover.toFixed(2);canvas.dataset.cloudBank=s.bank.toFixed(2);canvas.dataset.streetMist=s.mist.toFixed(2);canvas.dataset.streetMistNear=s.frontMist.toFixed(2);
    canvas.dataset.sun=s.castStrength>.015?'on':'off';
@@ -411,6 +424,6 @@
   reduce.addEventListener?.('change',schedule);
   return {update,thumbnail:g2=>!canvas.hidden&&g2(canvas)};
  }
- const api=Object.freeze({stateAt,frontLevels,mount,...(typeof module==='object'&&module.exports?{castShadow,rightCurbReflection,mistLamp,rightMistFlow}:{})});
+ const api=Object.freeze({stateAt,frontLevels,mount,...(typeof module==='object'&&module.exports?{castShadow,rightCurbReflection,mistLamp,rightMistBank}:{})});
  if(typeof module==='object'&&module.exports)module.exports=api;else root.DungeonResidenceStreetWeatherV1=api;
 })(typeof window==='object'?window:globalThis);
