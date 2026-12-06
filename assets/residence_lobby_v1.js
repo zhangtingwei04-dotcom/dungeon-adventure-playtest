@@ -69,11 +69,13 @@
   #residenceLobbyLive .lobby-reverse-wall-light::after{clip-path:path("M568.07 215.60 L576.75 215.60 C574.96 220.23,575.10 224.71,578.40 228.59 C581.39 234.42,577.65 238.15,575.10 238.60 L569.57 238.15 C564.93 237.10,563.14 233.22,565.83 228.14 C569.27 223.22,569.72 220.38,568.07 215.60 Z");
    background:radial-gradient(ellipse 13px 20px at 57.2% 41%,#ffe1a29a 0%,#ffb8568f 57%,#de81383a 100%)}
   #residenceLobbyLive .lobby-reverse-oil-light{background:
-   radial-gradient(ellipse 1.65px 4px at 42.05% 37.3%,#fff2bc 8%,#ffac4bcf 52%,transparent 100%),
-   radial-gradient(ellipse 7px 10px at 42.05% 37.3%,#ffb6534f 0%,transparent 100%),
+   radial-gradient(ellipse 1.75px 4.1px at 42.0% 36.75%,#fff2bc 8%,#ffac4bcf 52%,transparent 100%),
+   radial-gradient(ellipse 7px 10px at 42.0% 36.8%,#ffb6534f 0%,transparent 100%),
    radial-gradient(ellipse 61px 70px at 42.05% 38.8%,#ffa54e4d 0%,#ed8c2520 60%,transparent 100%),
    radial-gradient(ellipse 72px 23px at 40.75% 49.5%,#ffc06b3a 0%,transparent 100%),
    radial-gradient(ellipse 78px 38px at 43% 72%,#f8a95724 0%,transparent 100%)}
+  #residenceLobbyLive .lobby-reverse-oil-light::after{content:'';position:absolute;inset:0;pointer-events:none;clip-path:path("M416.12 195.10 L423.00 195.10 C422.70 197.29,421.50 200.77,423.30 201.97 C426.59 206.25,428.29 210.43,424.80 213.51 C423.40 214.51,417.91 215.10,415.02 213.31 C411.13 210.92,412.53 206.15,415.42 201.97 C417.61 199.38,416.62 197.19,416.12 195.10 Z");
+   background:radial-gradient(ellipse 9px 13px at 42% 36.65%,#ffe2a392 0%,#ffb8577a 60%,#d9823439 100%)}
   @media(prefers-reduced-motion:reduce){#residenceLobbyLive .lobby-reverse-light{transition:none}}
   #residenceLobbyLive .lobby-umbrella img{display:block;position:relative;width:100%;height:100%;object-fit:fill}
   #residenceLobbyLive .lobby-umbrella::before{content:'';position:absolute;left:-13%;right:-17%;bottom:-4%;height:19%;background:radial-gradient(ellipse,#2b160da0,transparent 70%)}
