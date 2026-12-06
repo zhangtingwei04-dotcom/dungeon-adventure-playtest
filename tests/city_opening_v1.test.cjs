@@ -412,3 +412,18 @@ try{
  act(person,'umbrella-stand','umbrella-store');
  ck(c.umbrellaStatus(person).inStand,'manual return restores stand');
 }finally{window.DungeonWeatherV1=umbrellaWeather;}
+
+// Nora's short introductory chat never gates the exit or moves the game clock.
+{
+ const actor=c.create();ck(!c.noraCounter(actor).available&&!c.introduceNora(actor),'no remote Nora interaction');
+ act(actor,'door','leave');act(actor,'stairs','downstairs');
+ ck(c.noraCounter(actor).available&&c.lobbyLighting(actor).clerkOnDuty,'opening morning clerk is present');
+ const before=actor.worldMinutes,items=JSON.stringify(actor.items),report=JSON.stringify(actor.reportV1);
+ ck(c.introduceNora(actor)&&c.noraCounter(actor).introduced&&!c.introduceNora(actor),'introduction recorded once');
+ ck(save.valid(actor)&&actor.worldMinutes===before&&JSON.stringify(actor.items)===items&&JSON.stringify(actor.reportV1)===report,'conversation does not modify time, inventory or reporting');
+ ck(c.locationGraph.resolve(actor,'street-door','exit-lobby').allowed,'conversation leaves exit available');
+ actor.worldMinutes=1085;ck(c.noraCounter(actor).backRoom&&!c.noraCounter(actor).available,'back room absence');
+ actor.worldMinutes=1140;ck(c.noraCounter(actor).available&&c.lobbyLighting(actor).counterOil,'regular shift still owns the oil lamp');
+ actor.worldMinutes=1395;ck(!c.noraCounter(actor).available,'no overnight clerk');
+ actor.worldMinutes=1440+480;ck(!c.noraCounter(actor).available,'opening morning is not a regular morning shift');
+}

@@ -5597,7 +5597,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <script src="./assets/battle_scene_layers_v1.js?v=ground-depth-v124"></script>
 <script src="./assets/encounter_motion_v1.js?v=rest-front-v125"></script>
 <script src="./assets/battle_playtest_v1.js?v=single-wreck-v122"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=13-shared-light-controls"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/npc_core_v1.js?v=9-personal-items"></script><script src="./assets/npc_catalog_v1.js?v=2-unknown"></script><script src="./assets/washroom_npc_props_v1.js?v=3-shared-resident"></script><script src="./assets/life_traces_v2.js?v=13-drying"></script><script src="./assets/city_opening_v1.js?v=88-lobby-umbrella"></script><script src="./assets/interior_furniture_v1.js?v=24-washroom"></script><script src="./assets/city_campaign_save_v1.js?v=22-lobby-duty"></script><script src="./assets/journal_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=14-umbrella-stand"></script><script src="./assets/city_transitions_v1.js?v=14-lobby-umbrella"></script><script src="./assets/minimap_atlas_v1.js?v=11-align-entry"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=13-shared-light-controls"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/npc_core_v1.js?v=9-personal-items"></script><script src="./assets/npc_catalog_v1.js?v=2-unknown"></script><script src="./assets/washroom_npc_props_v1.js?v=3-shared-resident"></script><script src="./assets/life_traces_v2.js?v=13-drying"></script><script src="./assets/city_opening_v1.js?v=130-nora-counter"></script><script src="./assets/interior_furniture_v1.js?v=24-washroom"></script><script src="./assets/city_campaign_save_v1.js?v=22-lobby-duty"></script><script src="./assets/journal_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=14-umbrella-stand"></script><script src="./assets/city_transitions_v1.js?v=14-lobby-umbrella"></script><script src="./assets/minimap_atlas_v1.js?v=11-align-entry"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -8266,7 +8266,7 @@ function captureCityWashroomEnvironment(){
 function syncCityScene(){
  cityApplyArrivalView();
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=349-lobby-curtain-transmission'+(lobbyTurnEnabled?'&lobby-turn=1':'')+(['1','inbound','mixed','left-return','all'].includes(new URLSearchParams(location.search).get('passerby-trial'))?'&passerby-trial='+new URLSearchParams(location.search).get('passerby-trial'):'')+(new URLSearchParams(location.search).get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(rightActionsTrialEnabled?'&window-twilight=1':'')+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=350-nora-counter-story'+(lobbyTurnEnabled?'&lobby-turn=1':'')+(['1','inbound','mixed','left-return','all'].includes(new URLSearchParams(location.search).get('passerby-trial'))?'&passerby-trial='+new URLSearchParams(location.search).get('passerby-trial'):'')+(new URLSearchParams(location.search).get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(rightActionsTrialEnabled?'&window-twilight=1':'')+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -8277,6 +8277,48 @@ $('sceneStage').addEventListener('click',event=>{
  const id=renderer.hitTest((event.clientX-bounds.left)*cityFrame.clientWidth/bounds.width,(event.clientY-bounds.top)*cityFrame.clientHeight/bounds.height);
  guardedAction(()=>{if(id){if(s.sound)void window.DungeonUIAudioV1?.play('select');cityObject(id);}else cityClearSelection();});
 });
+// Dialogue portrait only. The separate counter scene sprite will be optional later.
+let noraPortraitReady;
+function loadNoraPortrait(){
+ if(!noraPortraitReady)noraPortraitReady=new Promise((resolve,reject)=>{
+  if(window.DungeonNoraPortraitTrialV1){resolve(window.DungeonNoraPortraitTrialV1);return;}
+  const script=document.createElement('script');script.src='./assets/nora_portrait_trial_v1.js?v=1';
+  script.onload=()=>resolve(window.DungeonNoraPortraitTrialV1);script.onerror=reject;document.head.appendChild(script);
+ }).then(async api=>({api,compose:await api.create()})).catch(e=>{noraPortraitReady=null;throw e;});
+ return noraPortraitReady;
+}
+let noraTalkPending=false;
+async function cityTalkNora(){
+ if(noraTalkPending||cityBusy||activeDialogueSurface()||!cityCore.noraCounter(s).available)return;
+ const actor=s;
+ noraTalkPending=true;
+ let renderer=null;
+ try{renderer=await loadNoraPortrait();}catch(e){console.warn('Nora portrait',e);}
+ finally{noraTalkPending=false;}
+ if(actor!==s||cityBusy||activeDialogueSurface()||!cityCore.noraCounter(actor).available)return;
+ const line=(text,expression='neutral')=>{
+  let image='./assets/nora-portrait/braid.webp';
+  try{if(renderer)image=renderer.compose({...renderer.api.initial,expression});}catch(e){console.warn('Nora expression',e);}
+  return {kind:'speech',speaker:'諾拉',text,image};
+ };
+ const first=!cityCore.noraCounter(actor).introduced;
+ const completed=!!actor.reportV1?.completed;
+ function remember(){if(s===actor&&cityCore.introduceNora(actor))save();}
+ function topic(kind){
+  if(s!==actor||!cityCore.noraCounter(actor).available)return;
+  remember();
+  const reply=kind==='house'
+   ?line('備用鑰匙不能帶走。忘了帶自己的，就來找我。對了，濕傘先放桶裡，別一路滴上樓。','smile')
+   :line(completed?'報到辦好了？那就不急了。桌邊有乾布，出門回來記得把鞋底擦一擦。':'通知帶著，衣服也照上面寫的準備。九點才開始受理，太早去了也只能等。','think');
+  openSceneDialogue([reply],'city-nora-counter-topic',[{label:'知道了',fn:()=>{}}]);
+ }
+ const choices=[{label:completed?'聊聊報到':'問報到的事',fn:()=>topic('report')},
+  {label:'問住處的規矩',fn:()=>topic('house')},{label:'先離開',fn:remember}];
+ const lines=first?[line('欸，等等。你是二樓新搬來的？我是諾拉，這裡的鑰匙歸我管。','alert'),
+  line(completed?'早上走得急吧？沒關係，現在知道忘了帶鑰匙該找誰就好。':'要出門報到的話，通知和房門鑰匙再摸一下。這兩樣最容易落在桌上。','smile')]
+  :[line('回來啦。是來找鑰匙，還是有事要問？','neutral')];
+ openSceneDialogue(lines,'city-nora-counter',choices);
+}
 function cityDiscover(){
  const found=cityInvest.discover(s,cityCore,window.DungeonGameTimeV1,window.DungeonEventsV1);
  sceneActionView={actor:s,scene:s.scene};render();
@@ -8927,6 +8969,9 @@ function renderSceneActionDock(host){
  },'investigation');
  if(usesCityActionBlocks()&&(objectReturn||investigationReturn))investigationButton.dataset.washroomTrialBack=objectReturn?'object':'location';
 
+ if(CITY_NATIVE&&s.scene==='rental-lobby'&&(!lobbyTurnEnabled||cityLobbyFacing==='counter')&&cityCore.noraCounter(s).available){
+  const talk=add('與櫃檯的諾拉交談',cityTalkNora,'primary');talk.dataset.cityNpc='nora';
+ }
  if(CITY_NATIVE&&lobbyTurnEnabled&&s.scene==='rental-lobby')add(cityLobbyFacing==='counter'?'轉回樓梯口':'從樓梯口回望大廳',()=>{cityLobbyFacing=cityLobbyFacing==='counter'?'stairs':'counter';render();},'turn');
  if(CITY_NATIVE&&s.scene==='rental-corridor')add(cityCorridorFacing==='stairs'?'轉向採光窗':'轉向樓梯',cityTurnCorridor,'turn');
  if(CITY_NATIVE&&s.scene==='rental-street'){
@@ -11792,7 +11837,6 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('nora-portrait-test')==
  const button=document.createElement('button');button.type='button';button.id='noraPortraitPreview';
  button.className='choice';button.textContent='試看諾拉立繪';
  $('menuVeil').querySelector('.choices').prepend(button);
- let ready;
  const lines={
   neutral:'備用鑰匙在我這。需要的話，告訴我房號。',smile:'回來啦。門外那盞燈，我還留著。',think:'那串鑰匙……我記得放回右邊了。',
   surprise:'咦？這個時間還有人敲門？',tired:'帳還差最後一頁……我算完就休息。',determined:'我先去看看。你在這裡等。',
@@ -11801,18 +11845,11 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('nora-portrait-test')==
   shy:'毛巾在右手邊，不是特地替你留的。',angry:'借出去的鑰匙要登記，我說過了。',relieved:'原來你回來了。這下我可以關燈了。',
   hurt:'沒事，紙邊劃了一下而已。',fear:'窗外剛剛……是不是有人？',disgust:'這把傘濕了多久？先別拿進來。'
  };
- function loadNora(){
-  if(!ready)ready=new Promise((resolve,reject)=>{
-   const script=document.createElement('script');script.src='./assets/nora_portrait_trial_v1.js?v=1';
-   script.onload=()=>resolve(window.DungeonNoraPortraitTrialV1);script.onerror=reject;document.head.appendChild(script);
-  }).then(async api=>({api,compose:await api.create()})).catch(e=>{ready=null;throw e;});
-  return ready;
- }
  button.onclick=async()=>{
   if(cityBusy||activeDialogueSurface()||button.disabled)return;
   button.disabled=true;button.textContent='載入諾拉立繪…';
   try{
-   const {api,compose}=await loadNora();
+   const {api,compose}=await loadNoraPortrait();
    if(cityBusy||activeDialogueSurface()||$('menuVeil').classList.contains('hidden'))return;
    const box=$('sceneDialogue');let state={...api.initial};
    const groups=[['outfit','服裝',api.outfits],['expression','表情',api.expressions],['hair','髮型',api.hair]];

@@ -100,6 +100,20 @@
  const lobbyCounterShift=Object.freeze({start:14*60,end:22*60});
  // Provisional back-room errands until the attendant gets a full movement schedule.
  const backRoomVisits=Object.freeze([[840,852],[1080,1100],[1300,1320]].map(Object.freeze));
+ // Nora is there for opening-day arrivals, then keeps the existing afternoon shift.
+ // Only actual world state can enable an interaction; light previews are visual.
+ function noraCounter(a,minute=a.worldMinutes){
+  const t=lightMinute(minute),regular=t>=lobbyCounterShift.start&&t<lobbyCounterShift.end;
+  const openingMorning=minute>=420&&minute<660;
+  const backRoom=regular&&backRoomVisits.some(([start,end])=>t>=start&&t<end);
+  return {onDuty:regular||openingMorning,backRoom,available:a.scene==='rental-lobby'&&(regular||openingMorning)&&!backRoom,
+   introduced:a.flags?.noraIntroducedV1===true};
+ }
+ function introduceNora(a){
+  const status=noraCounter(a);
+  if(!status.available||status.introduced)return false;
+  a.flags??={};a.flags.noraIntroducedV1=true;return true;
+ }
  function lobbyLighting(a,{minute,brightness}={}){
   // Visual previews sample a clock face, never a new saved time or a new override.
   const preview=Number.isFinite(minute),t=lightMinute(preview?minute:a.worldMinutes);
@@ -108,9 +122,11 @@
   const wallOn=wallManual?override.on:nightWallLights(t);
   const clamp=n=>Math.max(0,Math.min(1,n));
   const wallStrength=wallOn?wallManual?1:t>=1080?.56+.44*clamp((t-1080)/12):.35+.65*clamp((360-t)/10):0;
-  const clerkOnDuty=t>=lobbyCounterShift.start&&t<lobbyCounterShift.end;
+  const regularShift=t>=lobbyCounterShift.start&&t<lobbyCounterShift.end;
+  const sampleMinute=preview?actual-lightMinute(actual)+t:actual;
+  const clerkOnDuty=noraCounter(a,sampleMinute).onDuty;
   // The prototype attendant owns this lamp; do not inherit the public wall switch.
-  const counterOil=clerkOnDuty&&(t>=1080||(Number.isFinite(brightness)&&brightness<.62));
+  const counterOil=regularShift&&(t>=1080||(Number.isFinite(brightness)&&brightness<.62));
   const backRoomOn=clerkOnDuty&&backRoomVisits.some(([start,end])=>t>=start&&t<end);
   return {wallOn,wallStrength,wallManual:!!wallManual,clerkOnDuty,counterOil,backRoomOn};
  }
@@ -579,5 +595,5 @@
    events.appendTravel(a,'daily',(storing?'將物品存入':'從'+target+'取出')+(storing?target+'：':'：')+moved.join('、')+'。','');
   }});
  }
- return Object.freeze({version:"1.29.1",autoLobbyUmbrella,umbrellaStatus,lightState,lobbyLighting,lobbyNextLightSwitch,departurePrep,prepareDeparture,facilitySlots,objectOccupancy,washroomHours,washroomAccess,washroomStock,validWashroomStock,washroomCycle,scheduledAccess,itemCatalog,locationGraph,residentialEntry,sleepVisualPreparation,sleepVisualSteps,lightVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,entryBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,seatedAtDesk,deskContext,leaveDesk,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
+ return Object.freeze({version:"1.29.1",noraCounter,introduceNora,autoLobbyUmbrella,umbrellaStatus,lightState,lobbyLighting,lobbyNextLightSwitch,departurePrep,prepareDeparture,facilitySlots,objectOccupancy,washroomHours,washroomAccess,washroomStock,validWashroomStock,washroomCycle,scheduledAccess,itemCatalog,locationGraph,residentialEntry,sleepVisualPreparation,sleepVisualSteps,lightVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,entryBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,seatedAtDesk,deskContext,leaveDesk,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
 })(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.16.0',requires:['items.catalog','engine.time','engine.events','character.life-actions','items.containers','scene.object-interaction','scene.action-flow','character.equipment','world.access','world.locations'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);
