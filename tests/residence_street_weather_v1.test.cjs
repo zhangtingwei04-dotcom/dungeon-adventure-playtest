@@ -48,3 +48,11 @@ test('storm fills additional hollows over time and recedes after the storm',()=>
  const preview=stateAt({mode:'storm',weather:{kind:'storm'},actual:storm},{water:.40,overflow:.18});
  assert.equal(preview.water,.40);assert.equal(preview.overflow,.18);
 });
+
+test('the right curb takes warm reflections only while wet and lamps are on',()=>{
+ const {rightCurbReflection}=require('../assets/residence_street_weather_v1.js');
+ assert.deepEqual(rightCurbReflection({water:1,lamp:0,t:720}),{lamp:0,window:0});
+ assert.deepEqual(rightCurbReflection({water:0,lamp:1,t:1200}),{lamp:0,window:0});
+ assert.deepEqual(rightCurbReflection({water:1,lamp:1,t:1200}),{lamp:1,window:1});
+ assert.deepEqual(rightCurbReflection({water:1,lamp:1,t:1300}),{lamp:1,window:0});
+});

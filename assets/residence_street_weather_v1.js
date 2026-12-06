@@ -10,6 +10,14 @@
  // Foot, optical glass center, and nominal fixture height. Coordinates match the approved base.
  const lamps=[[273,501,270,173,393,13,19],[250,407,249,281,155,5.2,8],[891,463,886,215,302,10.4,15],[707,434,704,259,208,7.8,10],[561,406,560,293,132,5.5,8],[492,390,491,314,98,4.8,6]];
  const windows=[[974,154,21,27,1250],[960,345,20,25,1140],[773,189,14,18,1190],[619,249,8,10,1080]];
+ // Road-side seam below the real right foreground lamp, entirely below the curb.
+ const rightGutter={x:845,y:465,w:181,h:43,min:.17,max:.80,alpha:.79,sheen:.49,gutter:true,
+  shape:[[.03,.27],[.12,.25],[.22,.33],[.33,.38],[.45,.44],[.56,.46],[.67,.52],[.80,.53],[.91,.60],[.98,.67],[.95,.74],[.83,.76],[.73,.83],[.62,.78],[.53,.76],[.42,.78],[.30,.75],[.20,.63],[.17,.54],[.09,.50],[.02,.38]]};
+ function rightCurbReflection(s){
+  const wet=smooth(rightGutter.min,rightGutter.max,s.water||0),lamp=clamp(s.lamp||0)*wet;
+  const [, , , , off]=windows[0];
+  return {lamp,window:s.t>=1080&&s.t<off?lamp:0};
+ }
  const profile=[[0,.098],[.025,.098],[.07,.064],[.21,.045],[.26,.028],[.74,.028],[.78,.048],[.82,.087],[.91,.133],[.94,.136],[.97,.068],[1,.010]];
  const receivers=[[96,620],[96,587],[116,560],[138,540],[153,514],[164,484],[174,453],[200,423],[222,403],[244,386],[278,372],[306,364],[348,359],[374,363],[438,374],[512,393],[574,406],[647,414],[705,432],[759,448],[823,459],[880,463],[1100,457],[1100,620]];
  function lampAt(minute){
@@ -169,8 +177,24 @@
    {x:357,y:402,w:53,h:14,min:.43,max:.95,alpha:.65,distant:true,shape:[[.04,.63],[.14,.44],[.31,.45],[.47,.29],[.63,.36],[.77,.32],[.92,.42],[.97,.57],[.84,.66],[.70,.64],[.56,.79],[.37,.71],[.23,.76],[.11,.70]]},
    {x:655,y:467,w:126,h:44,min:.23,max:.90,alpha:.73,stormOnly:true,shape:[[.04,.52],[.10,.43],[.30,.37],[.35,.28],[.56,.33],[.69,.24],[.79,.32],[.89,.46],[.97,.48],[.94,.64],[.81,.70],[.68,.65],[.55,.79],[.37,.69],[.23,.76],[.13,.64]]},
    {x:328,y:511,w:112,h:42,min:.40,max:.96,alpha:.80,stormOnly:true,shape:[[.03,.58],[.12,.52],[.21,.41],[.33,.39],[.46,.28],[.56,.38],[.70,.25],[.78,.40],[.93,.44],[.98,.57],[.86,.67],[.72,.68],[.60,.79],[.48,.73],[.36,.83],[.26,.73],[.13,.76]]},
-   {x:770,y:523,w:128,h:38,min:.49,max:.97,alpha:.84,sheen:.53,stormOnly:true,shape:[[.04,.59],[.13,.50],[.23,.41],[.36,.38],[.43,.29],[.58,.33],[.70,.29],[.80,.37],[.94,.44],[.98,.55],[.93,.65],[.78,.68],[.66,.77],[.49,.71],[.36,.80],[.21,.73],[.11,.67]]}
+   {x:770,y:523,w:128,h:38,min:.49,max:.97,alpha:.84,sheen:.53,stormOnly:true,shape:[[.04,.59],[.13,.50],[.23,.41],[.36,.38],[.43,.29],[.58,.33],[.70,.29],[.80,.37],[.94,.44],[.98,.55],[.93,.65],[.78,.68],[.66,.77],[.49,.71],[.36,.80],[.21,.73],[.11,.67]]},
+   rightGutter
   ];
+  function paintCurbReflection(g,s,sec,x,destW,w,hh){
+   const level=rightCurbReflection(s);
+   if(level.lamp<.004)return;
+   const world=u=>(u-x)/destW*w;
+   const lampX=world(lamps[2][0]+13),windowX=world(windows[0][0]);
+   radial(g,lampX,hh*.56,28,24,.49*level.lamp,'255,165,82');
+   if(level.window>.004)radial(g,windowX,hh*.64,22,15,.19*level.window,'255,187,111');
+   for(let i=0;i<7;i++){
+    const f=i/6,wobble=Math.sin(sec*3.2+i*1.77),u=lampX+4+f*7+wobble*5.2;
+    const a=(.74-.29*f)*(.68+.32*Math.cos(sec*2.1+i*.95)**2)*level.lamp;
+    radial(g,u,hh*(.43+f*.27),9+f*16,2.0+f*1.1,a,'255,209,139');
+    if(level.window>.004&&i%2===1)
+     radial(g,windowX+wobble*5,hh*(.57+f*.14),9+f*6,1.55,.19*level.window,'255,210,145');
+   }
+  }
   function drawPuddle(s,sec,motion){
    for(const [index,h] of hollows.entries()){
     const fill=smooth(h.min,h.max,h.stormOnly?Math.min(s.water,s.overflow):s.water);
@@ -209,9 +233,10 @@
     sheen.addColorStop(0,'rgba(168,191,208,'+((h.sheen??(h.distant?.54:index?.29:.34))*(1-.73*s.night))+')');
     sheen.addColorStop(1,'rgba(168,191,208,0)');
     pool.fillStyle=sheen;pool.fillRect(-1,-1,2,2);pool.restore();
+    if(h.gutter)paintCurbReflection(pool,s,sec,x,destW,w,hh);
     if(!h.distant&&motion&&s.rain>.015){
      for(let i=0;i<(index?3:8);i++){
-      const [a,b,c]=particle[i+index*19];
+      const [a,b,c]=particle[(i+index*19)%particle.length];
       const t=fract(sec*(1.12+i*.063)+b),r=2+t*15;
       if(t>.83)continue;
       pool.strokeStyle='rgba(221,230,235,'+((.24+.12*c)*(1-t)*s.rain)+')';pool.lineWidth=.8;
@@ -289,6 +314,7 @@
    canvas.dataset.weather=m.weather.kind;
    canvas.dataset.sun=s.castStrength>.015?'on':'off';
    canvas.dataset.lamps=s.lamp>.1?'on':'off';
+   canvas.dataset.curbGlow=rightCurbReflection(s).lamp.toFixed(2);
    canvas.dataset.water=s.water.toFixed(2);canvas.dataset.overflow=s.overflow.toFixed(2);canvas.dataset.wet=s.wet.toFixed(2);
    const evolving=m.mode!=='auto'&&now-preview.at<19000&&(m.weather.rain||preview.water||preview.wet||preview.overflow);
    if(mv&&(s.cloud>.01||s.rain>.01||s.snow>.01||settling||evolving))schedule();
@@ -297,6 +323,6 @@
   reduce.addEventListener?.('change',schedule);
   return {update,thumbnail:g2=>!canvas.hidden&&g2(canvas)};
  }
- const api=Object.freeze({stateAt,frontLevels,mount,...(typeof module==='object'&&module.exports?{castShadow}:{})});
+ const api=Object.freeze({stateAt,frontLevels,mount,...(typeof module==='object'&&module.exports?{castShadow,rightCurbReflection}:{})});
  if(typeof module==='object'&&module.exports)module.exports=api;else root.DungeonResidenceStreetWeatherV1=api;
 })(typeof window==='object'?window:globalThis);
