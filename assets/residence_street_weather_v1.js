@@ -116,7 +116,7 @@
   parent.appendChild(canvas);
   const g=canvas.getContext('2d');
   const make=(w,h)=>{const o=doc.createElement('canvas');o.width=w;o.height=h;return o.getContext('2d');};
-  const sky=make(W,368),pool=make(190,77);
+  const sky=make(W,368),pool=make(240,96);
   const file=n=>new URL(n+'.webp',ASSETS).href;
   const imgs={};let load=null,ready=false,shown=false,raf=0,last=-Infinity,m=null,preview={mode:'auto',at:0,wet:0,water:0},animFrom=null;
   const reduce=win.matchMedia('(prefers-reduced-motion: reduce)');
@@ -155,26 +155,66 @@
    if(!active){canvas.hidden=true;if(raf)win.cancelAnimationFrame(raf);raf=0;return;}
    initialLoad();schedule();
   }
+  // Hand-placed hollows on the road surface, kept away from pavements and props.
+  const hollows=[
+   {x:494,y:528,w:218,h:79,min:.025,max:.74,alpha:.92,shape:[[.03,.59],[.07,.49],[.17,.44],[.22,.34],[.34,.33],[.40,.25],[.55,.25],[.61,.29],[.71,.24],[.82,.32],[.86,.39],[.94,.44],[.98,.56],[.94,.65],[.85,.66],[.81,.76],[.66,.76],[.59,.86],[.45,.80],[.34,.87],[.25,.80],[.16,.82],[.09,.71]]},
+   {x:421,y:473,w:103,h:35,min:.27,max:.89,alpha:.70,shape:[[.03,.56],[.11,.40],[.29,.37],[.37,.26],[.56,.31],[.65,.24],[.78,.34],[.93,.41],[.97,.52],[.91,.66],[.78,.67],[.69,.80],[.52,.73],[.43,.81],[.29,.70],[.15,.73]]},
+   {x:532,y:438,w:81,h:23,min:.33,max:.90,alpha:.66,distant:true,shape:[[.04,.56],[.15,.44],[.31,.40],[.42,.29],[.62,.35],[.73,.27],[.89,.39],[.97,.52],[.90,.66],[.76,.62],[.65,.76],[.48,.70],[.29,.76],[.13,.67]]},
+   {x:357,y:402,w:53,h:14,min:.43,max:.95,alpha:.65,distant:true,shape:[[.04,.63],[.14,.44],[.31,.45],[.47,.29],[.63,.36],[.77,.32],[.92,.42],[.97,.57],[.84,.66],[.70,.64],[.56,.79],[.37,.71],[.23,.76],[.11,.70]]}
+  ];
   function drawPuddle(s,sec,motion){
-   if(s.water<.012)return;
-   pool.clearRect(0,0,190,77);pool.drawImage(imgs['roof-reflection'],0,0);
-   pool.save();pool.globalCompositeOperation='source-atop';
-   const n=s.night*.64;
-   pool.fillStyle='rgba(13,22,38,'+n+')';pool.fillRect(0,0,190,77);
-   if(motion&&s.rain>0){
-    for(let i=0;i<8;i++){
-     const t=fract(sec*(1.5+i*.04)+particle[i][1]), q=2+t*13;
-     if(t>.76)continue;
-     pool.strokeStyle='rgba(207,223,233,'+(.40*(1-t)*s.rain)+')';
-     pool.beginPath();pool.ellipse(59+i*10,39+particle[i][0]*13,q,q*.36,0,0,Math.PI*2);pool.stroke();
+   for(const [index,h] of hollows.entries()){
+    const fill=smooth(h.min,h.max,s.water);
+    if(fill<.012)continue;
+    const w=pool.canvas.width, hh=pool.canvas.height;
+    const scale=.73+fill*.27, destW=h.w*scale,destH=h.h*scale;
+    const x=h.x+(h.w-destW)*.5,y=h.y+(h.h-destH)*.5;
+    const pts=h.shape.map(([u,v])=>[u*w,v*hh]);
+    const outline=()=>{
+     pool.beginPath();
+     pool.moveTo((pts.at(-1)[0]+pts[0][0])/2,(pts.at(-1)[1]+pts[0][1])/2);
+     pts.forEach(([a,b],i)=>{const n=pts[(i+1)%pts.length];pool.quadraticCurveTo(a,b,(a+n[0])/2,(b+n[1])/2);});
+     pool.closePath();
+    };
+    pool.clearRect(0,0,w,hh);
+    // Base water is continuous: muted reflected sky over a little of the actual
+    // stone. The eave reflection is only a soft detail, not the water's shape.
+    pool.save();
+    pool.drawImage(canvas,x,y,destW,destH,0,0,w,hh);
+    const water=pool.createLinearGradient(0,12,w*.10,hh*.84);
+    water.addColorStop(0,s.night>.48?'rgba(32,46,65,.67)':'rgba(116,135,149,.79)');
+    water.addColorStop(.47,s.night>.48?'rgba(30,41,56,.41)':'rgba(105,119,130,.57)');
+    water.addColorStop(1,s.night>.48?'rgba(23,29,41,.31)':'rgba(86,93,98,.32)');
+    pool.fillStyle=water;pool.fillRect(0,0,w,hh);
+    if(!index){
+     pool.save();pool.globalAlpha=.69*(1-.63*s.night);
+     if('filter' in pool)pool.filter='blur(1.8px) saturate(.66)';
+     pool.drawImage(imgs['roof-reflection'],6,-18,307,104);
+     pool.restore();
     }
+    pool.save();
+    pool.translate(w*(index?.52:.53),hh*(index?.43:.46));
+    pool.scale(w*(index?.39:.38),hh*(index?.14:.115));
+    const sheen=pool.createRadialGradient(0,0,0,0,0,1);
+    sheen.addColorStop(0,'rgba(168,191,208,'+((h.distant?.54:index?.29:.34)*(1-.73*s.night))+')');
+    sheen.addColorStop(1,'rgba(168,191,208,0)');
+    pool.fillStyle=sheen;pool.fillRect(-1,-1,2,2);pool.restore();
+    if(!h.distant&&motion&&s.rain>.015){
+     for(let i=0;i<(index?3:8);i++){
+      const [a,b,c]=particle[i+index*19];
+      const t=fract(sec*(1.12+i*.063)+b),r=2+t*15;
+      if(t>.83)continue;
+      pool.strokeStyle='rgba(221,230,235,'+((.24+.12*c)*(1-t)*s.rain)+')';pool.lineWidth=.8;
+      pool.beginPath();pool.ellipse(w*(.14+.73*a),hh*(.33+.34*c),r,r*.49,0,0,Math.PI*2);pool.stroke();
+     }
+    }
+    pool.globalCompositeOperation='destination-in';
+    if('filter' in pool)pool.filter='blur(1.45px)';
+    outline();pool.fillStyle='#fff';pool.fill();pool.restore();
+    g.save();g.globalAlpha=h.alpha*fill;
+    g.drawImage(pool.canvas,x,y,destW,destH);
+    g.restore();
    }
-   pool.restore();
-   const k=.65+s.water*.35;
-   g.save();
-   g.globalAlpha=s.water;
-   g.drawImage(pool.canvas,565-79*k,568-44*k,190*k,77*k);
-   g.restore();
   }
   function drawPrecip(s,sec,motion){
    if(s.rain<.003&&s.snow<.003)return;
