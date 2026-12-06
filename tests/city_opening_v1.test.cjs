@@ -378,3 +378,37 @@ assert(!c.lobbyLighting(lightsActor,{minute:1100}).backRoomOn);
 assert(!c.lobbyLighting(lightsActor,{minute:1320}).backRoomOn);
 assert(c.lobbyLighting(lightsActor,{minute:1110}).counterOil&&!c.lobbyLighting(lightsActor,{minute:1110}).backRoomOn);
 console.log('Lobby lighting: automatic edges, dim-weather duty, manual expiry, preview and save isolation passed.');
+
+// The shared umbrella is a single persistent prop; only actual exterior rain can auto-borrow it.
+const umbrellaWeather=window.DungeonWeatherV1;
+let naturalRain=0;
+window.DungeonWeatherV1={at:(_seed,_minute,location)=>{
+  assert.equal(location,'rental-street');return {rain:naturalRain};
+ },seedFor:()=>13,isIndoor:()=>false,exposure:()=>{}};
+try{
+ const person=c.create();
+ act(person,'door','leave');act(person,'stairs','downstairs');
+ ck(c.umbrellaStatus(person).inStand,'old and new lobby saves start with the umbrella in the stand');
+ act(person,'street-door','exit-lobby');
+ ck(!c.umbrellaStatus(person).carried,'dry actual weather does not borrow the umbrella');
+ act(person,'return','return');
+ naturalRain=.36;
+ const t0=person.worldMinutes,notice=act(person,'street-door','exit-lobby');
+ ck(c.umbrellaStatus(person).open&&person.worldMinutes===t0&&notice.message.includes('拿了傘'),'rain departure borrows once without extra time');
+ ck(save.write(local,person,{replace:true})&&c.umbrellaStatus(save.load(local).state).carried,'borrowing survives reload');
+ ck(window.DungeonCityTransitionsV1.visualState(person).flags.lobbyUmbrellaV1==='carried','carried position reaches the visual snapshot');
+ naturalRain=0;
+ ck(c.umbrellaStatus(person).carried&&!c.umbrellaStatus(person).open,'rain stopping closes the umbrella without teleporting it');
+ const receipt=act(person,'return','return');
+ ck(c.umbrellaStatus(person).inStand&&receipt.message.includes('放回傘桶'),'arriving in lobby stows it');
+ person.flags.autoLobbyUmbrella=false;naturalRain=1;
+ act(person,'street-door','exit-lobby');
+ ck(!c.umbrellaStatus(person).carried,'automatic umbrella opt-out is respected');
+ ck(!c.act(person,'umbrella-stand','umbrella-take').ok,'cannot take it offstage');
+ act(person,'return','return');act(person,'umbrella-stand','umbrella-take');
+ ck(!c.act(person,'umbrella-stand','umbrella-take').ok,'no duplicate borrowing');
+ act(person,'street-door','exit-lobby');act(person,'return','return');
+ ck(c.umbrellaStatus(person).carried,'manual choice remains carried when automation is disabled');
+ act(person,'umbrella-stand','umbrella-store');
+ ck(c.umbrellaStatus(person).inStand,'manual return restores stand');
+}finally{window.DungeonWeatherV1=umbrellaWeather;}

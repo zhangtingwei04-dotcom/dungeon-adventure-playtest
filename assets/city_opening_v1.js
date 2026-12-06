@@ -409,7 +409,36 @@
    return {target,slot:n,key,busy:occupied,enabled:allowed&&!occupied,label:occupied?'使用中':!allowed?'暫不可用':shower?'洗澡':mirror?'整理儀容':'洗漱'};
   });
  }
+ // One shared umbrella, independent of pocket space and of all visual weather previews.
+ const autoLobbyUmbrella=a=>a.flags?.autoLobbyUmbrella!==false;
+ const lobbyUmbrellaCarried=a=>a.flags?.lobbyUmbrellaV1==='carried';
+ function realStreetRain(a){
+  const w=root.DungeonWeatherV1;
+  return !!(w?.at&&w?.seedFor&&w.at(w.seedFor(a),a.worldMinutes,'rental-street').rain>.04);
+ }
+ function setLobbyUmbrella(a,carried){
+  (a.flags??={}).lobbyUmbrellaV1=carried?'carried':'stored';
+ }
+ function umbrellaStatus(a){
+  const carried=lobbyUmbrellaCarried(a);
+  return {carried,inStand:!carried,open:carried&&a.scene==='rental-street'&&realStreetRain(a)};
+ }
+ function umbrellaAtArrival(a,before,to){
+  if(!autoLobbyUmbrella(a))return '';
+  const carried=lobbyUmbrellaCarried(a);
+  if(before==='rental-lobby'&&to==='rental-street'&&!carried&&realStreetRain(a)){
+   setLobbyUmbrella(a,true);return '出門時順手拿了傘。';
+  }
+  if(before==='rental-street'&&to==='rental-lobby'&&carried){
+   setLobbyUmbrella(a,false);return '收起雨傘，放回傘桶。';
+  }
+  return '';
+ }
  function inspect(a,id){
+  if(id==='umbrella-stand'){
+   if(a.scene!=='rental-lobby')return null;
+   return lobbyUmbrellaCarried(a)?{id,text:'傘桶空著。',actions:[['umbrella-store','放回傘桶']]}:{id,text:'一把收好的雨傘靠著桶緣。',actions:[['umbrella-take','從傘桶取傘']]};
+  }
   const npc=root.DungeonNpcCoreV1;
   const personal=npc?.personalItem(a,id);
   if(personal)return personal.scene===a.scene&&['placed','in-use','stored'].includes(personal.status)&&!personal.location.startsWith('entry-bag')?{id,text:personal.name+'。這是其他住戶的私人物品。',actions:[]}:null;
@@ -443,6 +472,12 @@
   const occupied=objectOccupancy(a,id,key,stall);if(occupied.busy)return {ok:false,reason:occupied.reason};
   if(id==='wash-area'&&key==='wash-body'&&a.scene==='rental-washroom'&&!washroomAccess(a).allowed)return {ok:false,reason:washroomAccess(a).notice};
   const view=inspect(a,id);if(!root.DungeonObjectInteractionV1.allows(view,key))return {ok:false,reason:"無法在目前位置執行此行動。"};
+  if(id==='umbrella-stand'){
+   const take=key==='umbrella-take';
+   setLobbyUmbrella(a,take);
+   const message=take?'從傘桶拿了雨傘。':'把雨傘放回傘桶。';
+   events.appendTravel(a,'daily',message,'');return {ok:true,message,minutes:0};
+  }
   if(Object.hasOwn(life.hygiene,key)){const stock=key==='wash-body'?washroomStock(a):null;if(stock&&!stock.ready)return {ok:false,reason:washroomStockNotice(stock)};const claimId=['entry-basin','wash-area'].includes(id)||/^washbasin(-[123])?$/.test(id)?id:null;
    if(claimId){const claims=root.DungeonNpcCoreV1;if(claimId==='wash-area'&&stall===null)stall=[1,2,3].find(n=>!objectOccupancy(a,id,key,n).busy)??null;if(!claims?.recordClaim(a,claimId,life.hygiene[key].minutes,stall))return {ok:false,reason:'無法保留設施使用權。'};}
    const result=life.performHygiene(a,key,clock);if(result.ok){if(stock){consumeWashroomStock(a,stock);result.message+=' 用過的毛巾已放入待清洗處。';}events.appendTravel(a,'daily',result.message,'');}return result;}
@@ -523,7 +558,7 @@
   else if(key==="downstairs"){minutes=route.minutes;to=route.to;message="沿著樓梯下到一樓大廳。";}
   else if(key==="upstairs"||key==="exit-lobby"){minutes=route.minutes;to=route.to;message=key==="upstairs"?"沿著樓梯回到二樓走廊。":"打開玻璃木門，來到城鎮街道。";}
   else if(key==="return"){(a.flags.furnitureOpen??={}).door=false;minutes=route.minutes;to=route.to;const wasLocked=locked(a,rentalLock);if(to==="rental-room"&&wasLocked)setLock(a,rentalLock,false);message=to==="rental-lobby"?"推開街門，回到一樓大廳。":to==="rental-washroom-entry"?"回到盥洗間前室。":to==="rental-corridor"?"回到二樓公共走廊。":wasLocked?"用鑰匙解鎖房門，回到私人房間。":"回到私人房間。"}
-  const before=a.scene;clock.advance(a,minutes,{reason:"city-opening:"+key,fromScene:before,toScene:to});a.scene=to;recordResidentialArrival(a,before,to,key);if(key==="return"&&to==="rental-room")life.afterReturn(a);events.appendTravel(a,"daily",message,thought);return {ok:true,message:thought||message,minutes:key==="leave"?a.worldMinutes-departureStarted:minutes}
+  const before=a.scene;clock.advance(a,minutes,{reason:"city-opening:"+key,fromScene:before,toScene:to});a.scene=to;recordResidentialArrival(a,before,to,key);if(key==="return"&&to==="rental-room")life.afterReturn(a);const umbrella=umbrellaAtArrival(a,before,to);if(umbrella)message+=umbrella;events.appendTravel(a,"daily",message,thought);return {ok:true,message:thought||message,minutes:key==="leave"?a.worldMinutes-departureStarted:minutes}
  }
  // Read-only inventory projection, retaining legacy storage and save structures.
  function inventoryEntries(a){
@@ -544,5 +579,5 @@
    events.appendTravel(a,'daily',(storing?'將物品存入':'從'+target+'取出')+(storing?target+'：':'：')+moved.join('、')+'。','');
   }});
  }
- return Object.freeze({version:"1.29.0",lightState,lobbyLighting,lobbyNextLightSwitch,departurePrep,prepareDeparture,facilitySlots,objectOccupancy,washroomHours,washroomAccess,washroomStock,validWashroomStock,washroomCycle,scheduledAccess,itemCatalog,locationGraph,residentialEntry,sleepVisualPreparation,sleepVisualSteps,lightVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,entryBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,seatedAtDesk,deskContext,leaveDesk,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
+ return Object.freeze({version:"1.29.1",autoLobbyUmbrella,umbrellaStatus,lightState,lobbyLighting,lobbyNextLightSwitch,departurePrep,prepareDeparture,facilitySlots,objectOccupancy,washroomHours,washroomAccess,washroomStock,validWashroomStock,washroomCycle,scheduledAccess,itemCatalog,locationGraph,residentialEntry,sleepVisualPreparation,sleepVisualSteps,lightVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,entryBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,seatedAtDesk,deskContext,leaveDesk,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
 })(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.16.0',requires:['items.catalog','engine.time','engine.events','character.life-actions','items.containers','scene.object-interaction','scene.action-flow','character.equipment','world.access','world.locations'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);

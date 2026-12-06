@@ -779,7 +779,7 @@
       }
     }
     const streetSample={minute:previewMinute??game.worldMinutes,actual,light,weather:visible,mode:preview,approach:streetApproach};
-    liveLobby?.update(game.scene,parentPreview?.streetFacing,{light,visible,minute:previewMinute??game.worldMinutes,lampPlan,lobbyFacing:parentPreview?.lobbyFacing,keys:parentPreview?.lobbyKeys,umbrellaPlaced:parentPreview?.lobbyUmbrella===true,streetSample});
+    liveLobby?.update(game.scene,parentPreview?.streetFacing,{light,visible,minute:previewMinute??game.worldMinutes,lampPlan,lobbyFacing:parentPreview?.lobbyFacing,keys:parentPreview?.lobbyKeys,umbrellaPlaced:isLobby&&city.umbrellaStatus(game).inStand,streetSample});
     const portal=corridorLighting(light,previewMinute??game.worldMinutes);
     renderRoomLighting(light,portal);
     renderDoorAmbient(portal);
@@ -1694,6 +1694,9 @@
       let rect=null;
       if(game.scene==='rental-washroom-entry'){
         const crops={'entry-slide-door':[.30,.16,.40,.63],'entry-bench':[0,.55,.28,.45],'entry-basin':[.75,.56,.25,.44],'entry-mirror':[.86,.14,.13,.45]};const crop=crops[id];if(crop)rect=[crop[0]*960,crop[1]*540,crop[2]*960,crop[3]*540];
+      }else if(game.scene==='rental-lobby'&&id==='umbrella-stand'){
+        const crop=parentPreview?.lobbyFacing==='counter'?[.747,.518,.080,.246]:[.230,.523,.075,.232];
+        rect=[crop[0]*960,crop[1]*540,crop[2]*960,crop[3]*540];
       }else if(game.scene==='rental-washroom'){
         const legacy=!get('washroom').src.includes('art-trial-v1.svg'),m=id.match(/^(washbasin|washroom-mirror)-([123])$/),n=m?Number(m[2]):0;
         const separate=m&&!legacy?(m[1]==='washbasin'?[[64,390,113,109],[141,376,82,99],[197,365,72,86]]:[[65,184,68,192],[133,215,54,155],[185,234,45,139]])[n-1]:null;

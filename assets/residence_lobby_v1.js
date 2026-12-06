@@ -6,7 +6,10 @@
  const clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n));
  const keyPositions=[[722,399,12,31],[741,399,12,29],[757,399,11,33],[774,399,12,30],[791,399,11,31]];
  // The pail is part of each unlit base; the folded umbrella remains independent.
- const foldedBoxes={stairs:[243.7,304.3,28.7,53.2],counter:[775.6,314.7,26.3,50.2]};
+ const foldedBoxes={stairs:[249.2,311.3,28.7,53.2],counter:[775.6,316.0,26.3,50.2]};
+ const foldedLips={stairs:[[0,0],[1,0],[1,.795],[.72,.835],[.43,.843],[0,.816]],
+  counter:[[0,0],[1,0],[1,.872],[.72,.903],[.44,.918],[0,.881]]};
+ const foldedClip=side=>'polygon('+foldedLips[side].map(([x,y])=>(x*100)+'% '+(y*100)+'%').join(',')+')';
  // Approved 0–65° reverse-view pose sheet, cropped to its animation bounds.
  const rearDoorFrames={columns:7,rows:5,last:33,box:[1022*W/1671,276*H/941,261*W/1671,429*H/941]};
  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -167,7 +170,7 @@
    reverseDoorPreload=Promise.all([reverseOpenArt,...[atlas,reverseOpenSky,reverseOpenMask].map(src=>{const img=new Image();img.src=src;return img;})].map(img=>img.decode()))
     .then(()=>{reverseDoorLoaded=true;return true;},()=>false);
   }
-  const folded=reverseArt?new Image():null;
+  const folded=new Image();
   if(folded){folded.src=asset('lobby-folded-umbrella.webp');folded.alt='';folded.hidden=true;folded.className='lobby-folded-umbrella';folded.dataset.lobbyProp='folded-umbrella';island.append(folded);}
   function reverseLight(name){
    if(!reverseArt)return null;
@@ -238,6 +241,7 @@
     for(const [index,prop] of ['left','top','width','height'].entries())folded.style[prop]=box[index]+'px';
     const anchor=reverse?wallLight:door;
     if(folded.nextSibling!==anchor)island.insertBefore(folded,anchor);
+    folded.style.clipPath=foldedClip(reverse?'counter':'stairs');
     folded.style.transform=reverse?'none':'scaleX(-1)';
    }
    host.dataset.umbrella=!streetMode&&umbrellaPlaced?'in':'out';
@@ -318,7 +322,10 @@
     g.save();try{
      g.filter=folded.style.filter||'none';
      g.translate((reverse?x:x+uw)/W*w,y/H*h);if(!reverse)g.scale(-1,1);
-     g.drawImage(folded,0,0,uw/W*w,uh/H*h);
+     const ww=uw/W*w,hh=uh/H*h;
+     g.beginPath();foldedLips[reverse?'counter':'stairs'].forEach(([x,y],i)=>i?g.lineTo(x*ww,y*hh):g.moveTo(x*ww,y*hh));
+     g.closePath();g.clip();
+     g.drawImage(folded,0,0,ww,hh);
     }finally{g.restore();}
    }
    pieces.forEach(i=>{if(i===door)paintFolded();g.save();try{
