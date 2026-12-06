@@ -5597,7 +5597,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <script src="./assets/battle_scene_layers_v1.js?v=ground-depth-v124"></script>
 <script src="./assets/encounter_motion_v1.js?v=rest-front-v125"></script>
 <script src="./assets/battle_playtest_v1.js?v=single-wreck-v122"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=13-shared-light-controls"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/npc_core_v1.js?v=9-personal-items"></script><script src="./assets/npc_catalog_v1.js?v=2-unknown"></script><script src="./assets/washroom_npc_props_v1.js?v=3-shared-resident"></script><script src="./assets/life_traces_v2.js?v=13-drying"></script><script src="./assets/city_opening_v1.js?v=130-nora-counter"></script><script src="./assets/interior_furniture_v1.js?v=24-washroom"></script><script src="./assets/city_campaign_save_v1.js?v=22-lobby-duty"></script><script src="./assets/journal_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=14-umbrella-stand"></script><script src="./assets/city_transitions_v1.js?v=14-lobby-umbrella"></script><script src="./assets/minimap_atlas_v1.js?v=11-align-entry"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=13-shared-light-controls"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/npc_core_v1.js?v=9-personal-items"></script><script src="./assets/npc_catalog_v1.js?v=2-unknown"></script><script src="./assets/washroom_npc_props_v1.js?v=3-shared-resident"></script><script src="./assets/life_traces_v2.js?v=13-drying"></script><script src="./assets/city_opening_v1.js?v=131-nora-appearance"></script><script src="./assets/interior_furniture_v1.js?v=24-washroom"></script><script src="./assets/city_campaign_save_v1.js?v=22-lobby-duty"></script><script src="./assets/journal_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=14-umbrella-stand"></script><script src="./assets/city_transitions_v1.js?v=14-lobby-umbrella"></script><script src="./assets/minimap_atlas_v1.js?v=11-align-entry"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -8257,7 +8257,8 @@ function cityApplyArrivalView(){
  if(s.scene==='rental-street')cityStreetFacing=entry?.facing||'front';
  $('app').dataset.residentialEntry=entry?.id||'';
 }
-function cityEnvironmentPreview(){return {lifeTraces:lifeTracePreview,corridorFacing:cityCorridorFacing,streetFacing:cityStreetFacing,lobbyFacing:lobbyTurnEnabled?cityLobbyFacing:'stairs',kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:previewLightMinute()};}
+function noraSceneDialogueOpen(){return sceneDialogueState.open&&['city-nora-counter','city-nora-counter-topic','city-nora-portrait-preview'].includes(sceneDialogueState.purpose);}
+function cityEnvironmentPreview(){return {noraSpeaking:noraSceneDialogueOpen(),lifeTraces:lifeTracePreview,corridorFacing:cityCorridorFacing,streetFacing:cityStreetFacing,lobbyFacing:lobbyTurnEnabled?cityLobbyFacing:'stairs',kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:previewLightMinute()};}
 let citySleepVisualOverride=null,cityEnvironmentTest=false;
 function captureCityWashroomEnvironment(){
  if(cityBusy||citySleepVisualOverride||cityEnvironmentTest||lifeTracePreview!=='natural')return false;
@@ -8266,7 +8267,7 @@ function captureCityWashroomEnvironment(){
 function syncCityScene(){
  cityApplyArrivalView();
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=350-nora-counter-story'+(lobbyTurnEnabled?'&lobby-turn=1':'')+(['1','inbound','mixed','left-return','all'].includes(new URLSearchParams(location.search).get('passerby-trial'))?'&passerby-trial='+new URLSearchParams(location.search).get('passerby-trial'):'')+(new URLSearchParams(location.search).get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(rightActionsTrialEnabled?'&window-twilight=1':'')+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=351-nora-counter-scene'+(lobbyTurnEnabled?'&lobby-turn=1':'')+(['1','inbound','mixed','left-return','all'].includes(new URLSearchParams(location.search).get('passerby-trial'))?'&passerby-trial='+new URLSearchParams(location.search).get('passerby-trial'):'')+(new URLSearchParams(location.search).get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(rightActionsTrialEnabled?'&window-twilight=1':'')+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -8277,7 +8278,7 @@ $('sceneStage').addEventListener('click',event=>{
  const id=renderer.hitTest((event.clientX-bounds.left)*cityFrame.clientWidth/bounds.width,(event.clientY-bounds.top)*cityFrame.clientHeight/bounds.height);
  guardedAction(()=>{if(id){if(s.sound)void window.DungeonUIAudioV1?.play('select');cityObject(id);}else cityClearSelection();});
 });
-// Dialogue portrait only. The separate counter scene sprite will be optional later.
+// The same sprite module serves the counter dialogue and its opt-in preview.
 let noraPortraitReady;
 function loadNoraPortrait(){
  if(!noraPortraitReady)noraPortraitReady=new Promise((resolve,reject)=>{
@@ -8296,9 +8297,10 @@ async function cityTalkNora(){
  try{renderer=await loadNoraPortrait();}catch(e){console.warn('Nora portrait',e);}
  finally{noraTalkPending=false;}
  if(actor!==s||cityBusy||activeDialogueSurface()||!cityCore.noraCounter(actor).available)return;
+ const appearance=cityCore.noraLook(actor.worldMinutes);
  const line=(text,expression='neutral')=>{
-  let image='./assets/nora-portrait/braid.webp';
-  try{if(renderer)image=renderer.compose({...renderer.api.initial,expression});}catch(e){console.warn('Nora expression',e);}
+  let image='./assets/nora-portrait/'+appearance.hair+'.webp';
+  try{if(renderer)image=renderer.compose({...appearance,expression});}catch(e){console.warn('Nora expression',e);}
   return {kind:'speech',speaker:'諾拉',portraitStyle:'cutout',text,image};
  };
  const first=!cityCore.noraCounter(actor).introduced;
@@ -10059,8 +10061,17 @@ function activeDialogueSurface(){
  }
  return null;
 }
+let noraSceneSyncPending=false;
 function syncDialogueInputLock(){
  const active=activeDialogueSurface();
+ // Coalesce closing a choice and immediately opening a follow-up dialogue.
+ if(CITY_NATIVE&&s.scene==='rental-lobby'&&cityFrame&&!noraSceneSyncPending){
+  noraSceneSyncPending=true;
+  queueMicrotask(()=>{
+   noraSceneSyncPending=false;
+   if(s.scene==='rental-lobby')cityFrame?.contentWindow?.DungeonCitySceneRendererV1?.setNoraDialogue(noraSceneDialogueOpen());
+  });
+ }
  $('app').dataset.dialogueLock=String(!!active);
  for(const id of ['placePrimaryActions','travelFeed','sceneFuturePanel','actions']){
   const el=$(id);if(el)el.inert=!!active&&!el.contains(active);

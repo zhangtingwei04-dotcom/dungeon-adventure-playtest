@@ -427,3 +427,12 @@ try{
  actor.worldMinutes=1395;ck(!c.noraCounter(actor).available,'no overnight clerk');
  actor.worldMinutes=1440+480;ck(!c.noraCounter(actor).available,'opening morning is not a regular morning shift');
 }
+
+// Appearance is a pure function of actual calendar time, not view, forecast or save mutations.
+{
+ const actor=c.create();
+ const original=[420,900,1300].map(c.noraLook);
+ ck(original.every(x=>x===original[0])&&original[0].wardrobe==='braid-slate','Nora keeps the same look through day 1');
+ ck(c.noraLook(1440+900).wardrobe==='bun-moss','Nora takes the bun and moss vest on day 2');
+ ck(c.noraLook(2880+900)===original[0]&&actor.worldMinutes===420,'daily appearance lookup leaves the save untouched');
+}

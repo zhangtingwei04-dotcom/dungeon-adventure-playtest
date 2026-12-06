@@ -779,7 +779,8 @@
       }
     }
     const streetSample={minute:previewMinute??game.worldMinutes,actual,light,weather:visible,mode:preview,approach:streetApproach};
-    liveLobby?.update(game.scene,parentPreview?.streetFacing,{light,visible,minute:previewMinute??game.worldMinutes,lampPlan,lobbyFacing:parentPreview?.lobbyFacing,keys:parentPreview?.lobbyKeys,umbrellaPlaced:isLobby&&city.umbrellaStatus(game).inStand,streetSample});
+    const nora=isLobby&&city.noraCounter?.(game).available?city.noraLook(game.worldMinutes):null;
+    liveLobby?.update(game.scene,parentPreview?.streetFacing,{light,visible,minute:previewMinute??game.worldMinutes,lampPlan,nora,noraSpeaking:!!parentPreview?.noraSpeaking,lobbyFacing:parentPreview?.lobbyFacing,keys:parentPreview?.lobbyKeys,umbrellaPlaced:isLobby&&city.umbrellaStatus(game).inStand,streetSample});
     const portal=corridorLighting(light,previewMinute??game.worldMinutes);
     renderRoomLighting(light,portal);
     renderDoorAmbient(portal);
@@ -1720,7 +1721,7 @@
       cv.getContext('2d').drawImage(objectPreviewSource,x,y,w,h,0,0,cv.width,cv.height);
       try{const src=cv.toDataURL('image/png');objectPreviewCache.set(id,src);return src;}catch{return null;}
     }
-    window.DungeonCitySceneRendererV1=Object.freeze({objectThumbnail,animateLobbyDoor(to){return liveLobby?.animateDoor(to);},setLobbyDoor(n){liveLobby?.setDoor(n);},update(state,observe=false,options={}){
+    window.DungeonCitySceneRendererV1=Object.freeze({objectThumbnail,setNoraDialogue(open){if(parentPreview)parentPreview={...parentPreview,noraSpeaking:!!open};liveLobby?.setNoraDialogue(open);},animateLobbyDoor(to){return liveLobby?.animateDoor(to);},setLobbyDoor(n){liveLobby?.setDoor(n);},update(state,observe=false,options={}){
       const next=window.DungeonCityTransitionsV1.visualState(state,observe,options),key=JSON.stringify(next);
       if(key===lastVisualKey)return false;
       const previous = lastRoomState;

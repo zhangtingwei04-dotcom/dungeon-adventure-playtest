@@ -197,6 +197,25 @@
    for(const [n,k] of ['left','top','width','height'].entries())i.style[k]=(box[n]*100)+'%';
    island.append(i);return {i,box};
   }):[];
+  // Keep the portrait on its own render layer. The approved desk+ledger contour
+  // remains a scene-space cutout so neither clothes nor dialogue changes move it.
+  const noraSprites=reverseArt?Object.fromEntries(['braid-slate','bun-moss'].map(look=>{
+   const i=new Image();i.alt='';i.hidden=true;i.className='lobby-nora-sprite';i.dataset.noraLook=look;
+   const x=627,y=397,k=W/1671;
+   const edge=[[627,495],[642,495],[649,491],[659,490],[672,489],[678,488],[684,489],[687,491],[692,489],[703,490],[712,490],[719,494]];
+   const mask=['0 0','100% 0',...edge.reverse().map(([a,b])=>((a-x)*k).toFixed(2)+'px '+((b-y)*k).toFixed(2)+'px')].join(',');
+   Object.assign(i.style,{position:'absolute',left:(x*k)+'px',top:(y*k)+'px',width:(92*k)+'px',
+    height:'auto',clipPath:'polygon('+mask+')',pointerEvents:'none',zIndex:'2'});
+   i.src=asset('nora-scene-'+look+'-v1.webp');island.append(i);return [look,i];
+  })):null;
+  let noraPresent=null,noraSpeaking=false;
+  function syncNora(){
+   if(!noraSprites)return;
+   const look=reverse&&!noraSpeaking?noraPresent:null;
+   for(const [id,i] of Object.entries(noraSprites))i.hidden=look!==id;
+   host.dataset.noraSceneLook=look||'off';
+  }
+  function setNoraDialogue(open){noraSpeaking=!!open;syncNora();}
   const overview=new Image();overview.src=outside;const streetImages=Object.fromEntries(Object.entries(streetArt).map(([k,v])=>{const i=new Image();i.src=v;return [k,i];}));
   let activeScene='', facing='front', reverse=false, angleNow=0, animateId=0;
   const layout=()=>{if(!host.hidden)island.style.transform='scale('+host.clientWidth/W+','+host.clientHeight/H+')';};
@@ -232,12 +251,13 @@
     requestAnimationFrame(step);
    });
   }
-  function update(scene,nextFacing,{light,visible,minute,lampPlan,lobbyFacing='stairs',keys=null,umbrellaPlaced=false,streetSample=null}){
+  function update(scene,nextFacing,{light,visible,minute,lampPlan,lobbyFacing='stairs',keys=null,umbrellaPlaced=false,streetSample=null,nora=null,noraSpeaking:dialogue=false}){
    const streetMode=scene==='rental-street',show=scene==='rental-lobby'||streetMode;
    const sameScene=scene===activeScene,wasReverse=reverse;
    if(!sameScene){animateId++;setDoor(0);activeScene=scene;}
    reverse=!!reverseArt&&scene==='rental-lobby'&&lobbyFacing==='counter';
    leftWeather?.update(streetMode&&nextFacing==='left',streetSample&&{...streetSample,lobbyLampPlan:lampPlan});
+   noraPresent=nora?.wardrobe||null;noraSpeaking=!!dialogue;syncNora();
    host.hidden=!show;if(!show)return;
    host.dataset.view=streetMode?'street':'lobby';layout();
    const next=Object.hasOwn(streetArt,nextFacing)?nextFacing:'front';
@@ -288,6 +308,11 @@
    const rearFilter='brightness('+rearAmbient.toFixed(3)+') saturate('+(.61+.39*daylight+warm*.10).toFixed(3)+') sepia('+(warm*.16).toFixed(3)+')';
    if(reverseArt)for(const layer of [reverseArt,reverseOpenArt,reverseDoorSprite])layer.style.filter=rearFilter;
    for(const {i} of counterKeys)i.style.filter=rearFilter;
+   if(noraSprites){
+    const noraBrightness=Math.min(.89,.09+.88*rearAmbient);
+    const noraFilter='brightness('+noraBrightness.toFixed(3)+') saturate('+(.73+.15*daylight).toFixed(3)+') sepia('+(warm*.10).toFixed(3)+')';
+    for(const i of Object.values(noraSprites))i.style.filter=noraFilter;
+   }
    if(folded)folded.style.filter=reverse?rearFilter:roomFilter;
    if(wallLight&&leftLight&&oilLight){
     wallLight.hidden=leftLight.hidden=oilLight.hidden=!reverse;
@@ -370,7 +395,7 @@
    if(activeScene==='rental-street'&&facing==='back'&&nx>.63&&nx<.73&&ny>.60&&ny<.92)return 'return';
    return null;
   }
-  return {update,thumbnail,hitTest,animateDoor,setDoor};
+  return {update,setNoraDialogue,thumbnail,hitTest,animateDoor,setDoor};
  }
  window.DungeonResidenceLobbyV1=Object.freeze({mount});
 })();
