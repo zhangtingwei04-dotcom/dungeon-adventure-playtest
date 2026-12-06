@@ -7,6 +7,7 @@ window.DungeonSceneDialogueV1 = {
    speaker==='心聲'?'thought':!speaker||speaker==='旁白'?'narration':'speech';
   return {kind,speaker:kind==='narration'?'':kind==='thought'?'心聲':speaker,text:line.text,
    portrait:kind==='speech'&&line.portrait==='protagonist'?'protagonist':null,
+   portraitStyle:kind==='speech'&&line.portraitStyle==='cutout'?'cutout':null,
    expression:typeof line.expression==='string'?line.expression:null,
    image:kind==='speech'?line.image||null:null};
  },
@@ -16,20 +17,20 @@ window.DungeonSceneDialogueV1 = {
   function renderSceneDialogue(){
    const box=$('sceneDialogue'), revision=++portraitRevision;
    if(!sceneDialogueState.open||!sceneDialogueState.lines.length){
-    delete box.dataset.protagonistPortrait;box.classList.add('hidden');$('app').classList.remove('scene-dialogue-active');syncDialogueInputLock();return;
+    delete box.dataset.dialoguePortrait;box.classList.add('hidden');$('app').classList.remove('scene-dialogue-active');syncDialogueInputLock();return;
    }
    const line=sceneDialogueState.lines[sceneDialogueState.index];
    box.dataset.dialogueKind=line.kind;
    const isPlayer=line.kind==='speech'&&(line.portrait==='protagonist'||line.speaker==='你'||line.speaker==='主角');
    const portrait=$('sceneDialoguePortrait'),pic=$('sceneDialoguePortraitImage');
-   function showPortrait(url,aligned=false){
+   function showPortrait(url,cutout=false){
     if(revision!==portraitRevision||!sceneDialogueState.open)return;
     portrait.hidden=!url;box.classList.toggle('has-speaker-portrait',Boolean(url));
-    if(aligned)box.dataset.protagonistPortrait='aligned';
-    else delete box.dataset.protagonistPortrait;
+    if(url&&cutout)box.dataset.dialoguePortrait='cutout';
+    else delete box.dataset.dialoguePortrait;
     if(url&&pic.getAttribute('src')!==url)pic.src=url;
    }
-   if(line.image)showPortrait(line.image);
+   if(line.image)showPortrait(line.image,line.portraitStyle==='cutout');
    else if(isPlayer&&resolveProtagonistPortrait){
     const resolved=resolveProtagonistPortrait(line);
     if(resolved&&typeof resolved.then==='function'){

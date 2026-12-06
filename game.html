@@ -3452,12 +3452,12 @@ html.stage-locked #app #sceneStage #sceneDialoguePortrait img[src*="/protagonist
 }
 
 
-/* The city protagonist cutout shares the original transparent dialogue. */
-html.stage-locked #app #sceneStage #sceneDialogue[data-protagonist-portrait="aligned"] #sceneDialoguePortrait{
+/* Shared full-alpha cutout for aligned player and NPC dialogue portraits. */
+html.stage-locked #app #sceneStage #sceneDialogue[data-dialogue-portrait="cutout"] #sceneDialoguePortrait{
  bottom:0;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible;
 }
-html.stage-locked #app #sceneStage #sceneDialogue[data-protagonist-portrait="aligned"] #sceneDialoguePortrait::after{content:none;}
-html.stage-locked #app #sceneStage #sceneDialogue[data-protagonist-portrait="aligned"] #sceneDialoguePortrait img{
+html.stage-locked #app #sceneStage #sceneDialogue[data-dialogue-portrait="cutout"] #sceneDialoguePortrait::after{content:none;}
+html.stage-locked #app #sceneStage #sceneDialogue[data-dialogue-portrait="cutout"] #sceneDialoguePortrait img{
  object-fit:contain;object-position:center bottom;
 }
 
@@ -5520,7 +5520,7 @@ html.stage-locked[data-ui-theme="slate"] #app[data-city-native="true"] #placeDra
 <script src="./assets/creature_capture_v1.js?v=1"></script>
 <script src="./assets/scene_action_time_v1.js?v=1"></script>
 <script src="./assets/scene_hourly_v1.js?v=1"></script>
-<script src="./assets/scene_dialogue_v1.js?v=4-live-portrait"></script>
+<script src="./assets/scene_dialogue_v1.js?v=5-shared-cutout"></script>
 <script src="./assets/opening_progression_v1.js?v=3-real-clock"></script>
 <script src="./assets/discovery_cue_v1.js?v=1"></script>
 <script>window.DungeonRuntimeFaultsV1=window.DungeonFaultIsolationV1.create();</script>
@@ -8299,7 +8299,7 @@ async function cityTalkNora(){
  const line=(text,expression='neutral')=>{
   let image='./assets/nora-portrait/braid.webp';
   try{if(renderer)image=renderer.compose({...renderer.api.initial,expression});}catch(e){console.warn('Nora expression',e);}
-  return {kind:'speech',speaker:'諾拉',text,image};
+  return {kind:'speech',speaker:'諾拉',portraitStyle:'cutout',text,image};
  };
  const first=!cityCore.noraCounter(actor).introduced;
  const completed=!!actor.reportV1?.completed;
@@ -11856,7 +11856,7 @@ if(CITY_NATIVE&&new URLSearchParams(location.search).get('nora-portrait-test')==
    function render(focus){
     const image=compose(state);
     $('menuVeil').classList.add('hidden');box.dataset.portraitTrial='expressions';
-    openSceneDialogue([{kind:'speech',speaker:'諾拉',portrait:'nora',text:lines[state.expression],image}],
+    openSceneDialogue([{kind:'speech',speaker:'諾拉',portraitStyle:'cutout',text:lines[state.expression],image}],
       'city-nora-portrait-preview',[
       ...groups.map(([,label])=>({label,fn:()=>{}})),
       {label:'結束測試',fn:()=>{delete box.dataset.portraitTrial;$('hudSettingsBtn').focus({preventScroll:true});}}
