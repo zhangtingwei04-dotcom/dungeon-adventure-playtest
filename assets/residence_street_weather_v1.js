@@ -46,6 +46,7 @@
   const skyLayer=skyLayers(weather.kind,weather.rain,approach);
   const fog=clamp(weather.fog||0);
   const mist=weather.kind==='fog'?smooth(.035,.40,fog):0;
+  const frontMist=mist*(mode==='fog'?1.17:.55);
   const washFog=weather.kind==='fog'?0:fog;
   const cloud=({clear:0,cloudy:.72,drizzle:.90,rain:1,storm:1,snow:.80,blizzard:1,fog:.26})[weather.kind]||0;
   // Puddles use the authoritative accumulated rain history, not the instantaneous rain particle count.
@@ -59,7 +60,7 @@
   const lamp=lampAt(minute);
   const brightness=clamp(light.outsideBrightness??1);
   const night=1-smooth(.08,.65,brightness);
-  return {t,cloud:Math.max(cloud,clamp(approach)*.8),cover:skyLayer.cover,bank:skyLayer.bank,rain,snow,wet,water,overflow,lamp,brightness,night,castStrength,cast:[mix(from[0],to[0],q),mix(from[1],to[1],q)],snowCover:mode==='auto'?clamp(actual.snowCover||0):snow*.48,fog,mist,washFog,wind:clamp(weather.wind||0),dir:clamp(weather.windDir??-1,-1,1)};
+  return {t,cloud:Math.max(cloud,clamp(approach)*.8),cover:skyLayer.cover,bank:skyLayer.bank,rain,snow,wet,water,overflow,lamp,brightness,night,castStrength,cast:[mix(from[0],to[0],q),mix(from[1],to[1],q)],snowCover:mode==='auto'?clamp(actual.snowCover||0):snow*.48,fog,mist,frontMist,washFog,wind:clamp(weather.wind||0),dir:clamp(weather.windDir??-1,-1,1)};
  }
  function trace(g,p){g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();}
  function radial(g,x,y,rx,ry,a,color,edge=.42){
@@ -121,6 +122,11 @@
   radial(g,383+shift,372,240,58,.34*s.mist,grey,.52);
   radial(g,495+shift*1.4,392,223,43,.17*s.mist,grey,.49);
   radial(g,370-shift*.8,376,118,28,.18*s.mist,grey,.43);
+  // Lower wisps reach the viewer without covering house façades or erasing the road.
+  radial(g,577+shift*2.2,508,386,108,.42*s.frontMist,grey,.48);
+  radial(g,823-shift*.8,505,312,90,.30*s.frontMist,grey,.48);
+  radial(g,437+shift*1.6,559,307,63,.30*s.frontMist,grey,.45);
+  radial(g,713-shift*.75,574,343,59,.25*s.frontMist,grey,.44);
  }
  function lights(g,s){
   if(s.lamp<.002)return;
@@ -186,7 +192,7 @@
    const prior=stateAt(m);
    return {at:now,light:m.light,cloud:lastSky?.cloud??prior.cloud,
     cover:lastSky?.cover??prior.cover,bank:lastSky?.bank??prior.bank,
-    mist:lastSky?.mist??prior.mist,washFog:lastSky?.washFog??prior.washFog};
+    mist:lastSky?.mist??prior.mist,frontMist:lastSky?.frontMist??prior.frontMist,washFog:lastSky?.washFog??prior.washFog};
   }
   function update(active,input){
    shown=active;
@@ -348,10 +354,12 @@
     s.night=1-smooth(.08,.65,s.brightness);
     s.cloud=mix(animFrom.cloud,s.cloud,f);
     s.cover=mix(animFrom.cover,s.cover,fSky);s.bank=mix(animFrom.bank,s.bank,fSky);
-    s.mist=mix(animFrom.mist,s.mist,fSky);s.washFog=mix(animFrom.washFog,s.washFog,fSky);
+    const fMist=m.mode==='fog'&&m.weather.kind==='fog'?smooth(0,420,now-animFrom.at):fSky;
+    s.mist=mix(animFrom.mist,s.mist,fMist);s.frontMist=mix(animFrom.frontMist,s.frontMist,fMist);
+    s.washFog=mix(animFrom.washFog,s.washFog,fSky);
     if(!settling)animFrom=null;
    }
-   lastSky={cloud:s.cloud,cover:s.cover,bank:s.bank,mist:s.mist,washFog:s.washFog};
+   lastSky={cloud:s.cloud,cover:s.cover,bank:s.bank,mist:s.mist,frontMist:s.frontMist,washFog:s.washFog};
    g.clearRect(0,0,W,H);
    const shade=.40+s.brightness*.57;
    g.save();if('filter' in g)g.filter='brightness('+shade.toFixed(3)+') saturate('+(1-s.night*.29).toFixed(3)+')';
@@ -371,7 +379,7 @@
    if(s.snowCover>.004){g.save();g.globalAlpha=s.snowCover*.43*(1-s.night*.71);g.drawImage(imgs['street-plane'],0,340);g.restore();}
    drawPuddle(s,sec,mv);paintStreetMist(g,s,sec,mv);lights(g,s);drawPrecip(s,sec,mv);
    canvas.hidden=false;
-   canvas.dataset.weather=m.weather.kind;canvas.dataset.cloudCover=s.cover.toFixed(2);canvas.dataset.cloudBank=s.bank.toFixed(2);canvas.dataset.streetMist=s.mist.toFixed(2);
+   canvas.dataset.weather=m.weather.kind;canvas.dataset.cloudCover=s.cover.toFixed(2);canvas.dataset.cloudBank=s.bank.toFixed(2);canvas.dataset.streetMist=s.mist.toFixed(2);canvas.dataset.streetMistNear=s.frontMist.toFixed(2);
    canvas.dataset.sun=s.castStrength>.015?'on':'off';
    canvas.dataset.lamps=s.lamp>.1?'on':'off';
    canvas.dataset.curbGlow=rightCurbReflection(s).lamp.toFixed(2);

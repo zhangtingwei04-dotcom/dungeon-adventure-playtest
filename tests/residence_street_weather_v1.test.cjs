@@ -80,3 +80,12 @@ test('thin street mist preserves puddles and softens far lamps more than near la
  assert(mistLamp(98,fog.mist).core<.8);
  assert(mistLamp(98,fog.mist).halo>mistLamp(302,fog.mist).halo);
 });
+
+test('foreground mist is especially visible in the fog preview without adding water',()=>{
+ const sample={minute:720,weather:{kind:'fog',fog:.31,rain:0},actual:{puddles:0}};
+ const natural=stateAt(sample),preview=stateAt({...sample,mode:'fog'});
+ assert(natural.frontMist>.35&&natural.frontMist<natural.mist);
+ assert(preview.frontMist>natural.frontMist*2);
+ assert.equal(preview.water,0);
+ assert.equal(stateAt({...sample,mode:'rain',weather:{kind:'rain',fog:.095,rain:.82}}).frontMist,0);
+});
