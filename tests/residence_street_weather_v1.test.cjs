@@ -89,3 +89,12 @@ test('foreground mist is especially visible in the fog preview without adding wa
  assert.equal(preview.water,0);
  assert.equal(stateAt({...sample,mode:'rain',weather:{kind:'rain',fog:.095,rain:.82}}).frontMist,0);
 });
+
+test('right-side fog threads travel left, taper at wrap, and stop in reduced motion',()=>{
+ const {rightMistFlow}=require('../assets/residence_street_weather_v1.js');
+ const first=rightMistFlow(3,0,true),next=rightMistFlow(7,0,true);
+ assert(first.x>next.x&&first.x>1000&&next.x<1000);
+ assert.equal(rightMistFlow(0,0,true).opacity,0);
+ assert(rightMistFlow(15.60,0,true).opacity<.005);
+ assert.deepEqual(rightMistFlow(2,1,false),rightMistFlow(310,1,false));
+});

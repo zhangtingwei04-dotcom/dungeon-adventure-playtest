@@ -113,6 +113,18 @@
   const veil=clamp(mist||0)*(1-smooth(100,320,height));
   return {core:1-.30*veil,halo:1+.38*veil,veil};
  }
+ // The lane-facing wall is open on the screen-right side. Individual strands
+ // enter locally rather than pushing the existing distant veil sideways.
+ function rightMistFlow(sec,index,motion){
+  const p=motion?((Math.max(0,sec)*.064+index/3)%1):[.22,.48,.72][index];
+  return {
+   x:mix(1162,680,p),
+   y:mix(240+index*76,281+index*81,p)+Math.sin(p*Math.PI*2+index)*8,
+   width:mix(177,253,p),
+   height:mix(57+index*8,72+index*10,p),
+   opacity:smooth(0,.24,p)*(1-smooth(.54,1,p))
+  };
+ }
  function paintStreetMist(g,s,sec,motion){
   if(s.mist<.004)return;
   const grey=[mix(188,126,s.night),mix(198,144,s.night),mix(203,161,s.night)].map(Math.round).join(',');
@@ -127,6 +139,14 @@
   radial(g,823-shift*.8,505,312,90,.30*s.frontMist,grey,.48);
   radial(g,437+shift*1.6,559,307,63,.30*s.frontMist,grey,.45);
   radial(g,713-shift*.75,574,343,59,.25*s.frontMist,grey,.44);
+  // Soft stationary edge makes the source readable between the passing strands.
+  const inflow=Math.min(1,s.frontMist);
+  radial(g,1040,323,180,126,.15*inflow,grey,.48);
+  radial(g,1018,434,213,91,.13*inflow,grey,.48);
+  for(let i=0;i<3;i++){
+   const w=rightMistFlow(sec,i,motion);
+   radial(g,w.x,w.y,w.width,w.height,(.19+i*.031)*w.opacity*inflow,grey,.52);
+  }
  }
  function lights(g,s){
   if(s.lamp<.002)return;
@@ -391,6 +411,6 @@
   reduce.addEventListener?.('change',schedule);
   return {update,thumbnail:g2=>!canvas.hidden&&g2(canvas)};
  }
- const api=Object.freeze({stateAt,frontLevels,mount,...(typeof module==='object'&&module.exports?{castShadow,rightCurbReflection,mistLamp}:{})});
+ const api=Object.freeze({stateAt,frontLevels,mount,...(typeof module==='object'&&module.exports?{castShadow,rightCurbReflection,mistLamp,rightMistFlow}:{})});
  if(typeof module==='object'&&module.exports)module.exports=api;else root.DungeonResidenceStreetWeatherV1=api;
 })(typeof window==='object'?window:globalThis);
