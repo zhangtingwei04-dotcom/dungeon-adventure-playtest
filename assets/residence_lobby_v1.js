@@ -68,7 +68,12 @@
   const lampMask='url("'+asset('lobby-refined.webp')+'") center / 100% 100% no-repeat';
   lampGlow.style.setProperty('-webkit-mask',lampMask);lampGlow.style.mask=lampMask;
   const street=exterior.mountPaneWeather(island,streetArt.front);street.hidden=true;
-  const reverseArt=new URLSearchParams(doc.defaultView.location.search).get('lobby-turn')==='1'?layer(asset('lobby-counter-reverse.webp?v=2-window-keys')):null;
+  const reverseEnabled=new URLSearchParams(doc.defaultView.location.search).get('lobby-turn')==='1';
+  const reverseExterior=asset('lobby-reverse-exterior.webp');
+  const reversePane=reverseEnabled?exterior.mountPaneWeather(island,reverseExterior,{mask:asset('lobby-reverse-apertures.png')}):null;
+  const reverseExteriorThumb=reversePane?new Image():null;
+  if(reversePane){reversePane.hidden=true;reversePane.dataset.reversePanes='true';reverseExteriorThumb.src=reverseExterior;}
+  const reverseArt=reverseEnabled?layer(asset('lobby-counter-reverse.webp?v=3-transparent')):null;
   if(reverseArt){reverseArt.hidden=true;reverseArt.classList.add('lobby-room-light');}
   const counterKeys=reverseArt?keyPositions.map(([cx,y,w,h],index)=>{
    const i=new Image();i.src=asset('lobby-cabinet-key.svg');i.className='lobby-counter-key';i.dataset.lobbyKey='lobby-counter-key-'+(index+1);i.alt='';i.hidden=true;
@@ -103,10 +108,13 @@
    host.dataset.facing=facing;
    host.dataset.lobbyFacing=reverse?'counter':'stairs';
    if(reverseArt)reverseArt.hidden=!reverse;
+   if(reversePane)reversePane.hidden=!reverse;
    for(const {i} of counterKeys)i.hidden=!reverse||keys?.[i.dataset.lobbyKey]===false;
    pane.hidden=streetMode||reverse;room.hidden=door.hidden=hinges.hidden=sunPane.hidden=lampGlow.hidden=streetMode||reverse;street.hidden=!streetMode;
    if(sameScene&&wasReverse!==reverse&&!reduced()&&island.animate){for(const a of island.getAnimations())a.cancel();island.animate([{opacity:.28},{opacity:1}],{duration:260,easing:'ease-out'});}
-   if(!reverse)exterior.paintPaneWeather(streetMode?street:pane,light,visible,minute);
+   const paneMode=reverse?reversePane:streetMode?street:pane;
+   exterior.paintPaneWeather(paneMode,light,visible,minute);
+   if(reverse)reverseExteriorThumb.style.filter='brightness('+reversePane.style.getPropertyValue('--pane-brightness')+') saturate('+reversePane.style.getPropertyValue('--pane-saturation')+')';
    const t=(minute%1440+1440)%1440;
    // Indoor surfaces receive ambient bounce; the pane layer is left independent.
    const daylight=clamp((light.outsideBrightness-.10)/.98);
@@ -134,7 +142,7 @@
   }
   function thumbnail(g,w,h){
    if(host.hidden)return false;
-   const pieces=activeScene==='rental-street'?[streetImages[facing]]:reverse?[reverseArt]:[overview,room,door,hinges];
+   const pieces=activeScene==='rental-street'?[streetImages[facing]]:reverse?[reverseExteriorThumb,reverseArt]:[overview,room,door,hinges];
    if(pieces.some(i=>!i.complete||!i.naturalWidth))return false;
    g.clearRect(0,0,w,h);
    pieces.forEach(i=>{g.save();try{g.filter=i.style.filter||'none';g.drawImage(i,0,0,w,h);}finally{g.restore();}});
