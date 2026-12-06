@@ -169,20 +169,25 @@
   const g=canvas.getContext('2d');
   const make=(w,h)=>{const o=doc.createElement('canvas');o.width=w;o.height=h;return o.getContext('2d');};
   const sky=make(W,368),lowBank=make(W,368),pool=make(240,96);
-  const bankMask=make(580,440),bankPaint=make(580,440);
+  const bankExtension=190,bankWidth=580+bankExtension;
+  const bankMask=make(bankWidth,440),bankPaint=make(bankWidth,440);
   // Overlapping densities are flattened into one mask before adding colour.
-  radial(bankMask,335,221,284,196,.92,'255,255,255',.59);
-  radial(bankMask,439,204,138,147,.75,'255,255,255',.61);
-  radial(bankMask,337,302,254,115,.62,'255,255,255',.57);
-  radial(bankMask,241,262,185,107,.48,'255,255,255',.55);
+  radial(bankMask,335+bankExtension,221,284,196,.92,'255,255,255',.59);
+  radial(bankMask,439+bankExtension,204,138,147,.75,'255,255,255',.61);
+  radial(bankMask,337+bankExtension,302,254,115,.62,'255,255,255',.57);
+  radial(bankMask,241+bankExtension,262,185,107,.48,'255,255,255',.55);
+  // Extend the same bank over the mid-street doors and the next lamp.
+  radial(bankMask,232,259,221,142,.67,'255,255,255',.60);
+  radial(bankMask,147,304,147,102,.39,'255,255,255',.52);
+  radial(bankMask,284,344,206,95,.34,'255,255,255',.47);
   let bankTint='',mistSince=0;
   function paintRightMistBank(s,seconds,motion){
    const intensity=Math.min(1,s.frontMist);
    if(intensity<.007)return;
    const color=[mix(183,125,s.night),mix(194,143,s.night),mix(201,159,s.night)].map(Math.round).join(',');
    if(color!==bankTint){
-    bankTint=color;bankPaint.clearRect(0,0,580,440);bankPaint.save();
-    bankPaint.fillStyle='rgb('+color+')';bankPaint.fillRect(0,0,580,440);
+    bankTint=color;bankPaint.clearRect(0,0,bankWidth,440);bankPaint.save();
+    bankPaint.fillStyle='rgb('+color+')';bankPaint.fillRect(0,0,bankWidth,440);
     bankPaint.globalCompositeOperation='destination-in';bankPaint.drawImage(bankMask.canvas,0,0);
     bankPaint.restore();
    }
@@ -190,8 +195,8 @@
    g.save();
    // The anchored body and moving leading edge use the same shape and overlap,
    // so the eye reads one bank rather than several streaks.
-   g.globalAlpha=intensity*.41;g.drawImage(bankPaint.canvas,782,69);
-   g.globalAlpha=intensity*.61*b.alpha;g.drawImage(bankPaint.canvas,b.x,b.y);
+   g.globalAlpha=intensity*.41;g.drawImage(bankPaint.canvas,782-bankExtension,69);
+   g.globalAlpha=intensity*.61*b.alpha;g.drawImage(bankPaint.canvas,b.x-bankExtension,b.y);
    g.restore();
   }
   const file=n=>new URL(n+'.webp',ASSETS).href;
