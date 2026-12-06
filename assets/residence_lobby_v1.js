@@ -232,35 +232,36 @@
    g.clearRect(638,461,94,46);
    const turn=easePage((dt-230)/570),uplift=Math.sin(Math.PI*turn);
    const reach=easePage(dt/230),back=easePage((dt-800)/260);
-   const thumbX=683+34*Math.cos(turn*Math.PI),thumbY=495-22*uplift;
+   const sweep=Math.cos(Math.PI*turn);
+   // Slide one loose corner across the gutter. The rear edge and the gutter
+   // stay low while the rounded near corner follows her pinching fingers.
+   const thumbX=683+32*sweep,thumbY=495-6.8*uplift;
    if(dt>=175&&dt<800){
-    const shade=g.createRadialGradient(684,495,0,684,495,39);
-    shade.addColorStop(0,'rgba(48,22,10,'+(.23*uplift)+')');shade.addColorStop(1,'rgba(48,22,10,0)');
-    g.fillStyle=shade;g.beginPath();g.ellipse(684,495,40,5.5,0,0,Math.PI*2);g.fill();
-    // The hinge is the painted book's spine. Only the far edge travels.
-    const outer=thumbX+4*Math.cos(Math.PI*turn),top=thumbX-3*Math.cos(Math.PI*turn);
-    const paper=g.createLinearGradient(683,487,outer+.01,thumbY);
-    // Match the aged ledger, and shade the paper as it turns edge-on.
-    // A pale edge highlight becomes a white streak at mobile scale.
-    const edgeOn=1-Math.abs(Math.cos(Math.PI*turn));
-    paper.addColorStop(0,'#aa784d');
-    const shadePaper=(r,g,b)=>'rgb('+[r-edgeOn*18,g-edgeOn*18,b-edgeOn*14].map(Math.round).join(',')+')';
-    paper.addColorStop(.55,shadePaper(195,154,112));
-    paper.addColorStop(1,shadePaper(199,158,115));
+    const spread=thumbX-683;
+    const rear=683+spread*.76-4+3*uplift;
+    const near=thumbX+2*sweep;
+    const rearY=491-1.2*uplift;
+    const shade=g.createRadialGradient(thumbX,495,0,thumbX,495,15);
+    shade.addColorStop(0,'rgba(48,22,10,'+(.24*uplift)+')');shade.addColorStop(1,'rgba(48,22,10,0)');
+    g.fillStyle=shade;g.beginPath();g.ellipse(thumbX,495,15,2.25,0,0,Math.PI*2);g.fill();
+    const paper=g.createLinearGradient(683,499,thumbX+.01,thumbY);
+    paper.addColorStop(0,'#aa784d');paper.addColorStop(.65,'#c0986e');paper.addColorStop(1,'#b78d64');
     g.globalAlpha=easePage((dt-175)/80)*(1-easePage((dt-745)/55));
-    g.beginPath();g.moveTo(683,489);
-    g.bezierCurveTo(683+(top-683)*.58,486-17*uplift,top-4*uplift,thumbY-8,top,thumbY-7);
-    g.quadraticCurveTo(outer+2*uplift,thumbY-5,outer,thumbY);
-    g.bezierCurveTo(683+(outer-683)*.57,496-12*uplift,684,494,684,499);
-    g.quadraticCurveTo(682,495,683,489);g.closePath();
-    g.fillStyle=paper;g.fill();g.strokeStyle='#805334';g.lineWidth=.55;g.stroke();
-    g.save();g.clip();g.lineWidth=.32;g.strokeStyle='#9f704c';
-    for(let j=0;j<4;j++){
-     const off=1.4+j*1.15;
-     g.beginPath();g.moveTo(685+(top-683)*.22,489+off-5*uplift);
-     g.quadraticCurveTo(683+(top-683)*.60,489+off-15*uplift,top-(top-683)*.14,thumbY-7+off);g.stroke();
-    }
-    g.restore();g.globalAlpha=1;
+    g.beginPath();g.moveTo(683,490);
+    g.bezierCurveTo(683+spread*.26,491,683+spread*.62,rearY+.8,rear,rearY);
+    g.bezierCurveTo(rear+3,rearY-.3,near-2,thumbY-1.7,near,thumbY);
+    g.bezierCurveTo(near+1,thumbY+1.7,683+spread*.61,496.2,684,498.2);
+    g.quadraticCurveTo(682,495,683,490);g.closePath();
+    g.fillStyle=paper;g.fill();
+    // A soft underside fold ends beneath the fingers, never a bright rim.
+    g.save();g.clip();g.globalAlpha*=uplift*.32;
+    g.beginPath();g.moveTo(rear,rearY);
+    g.bezierCurveTo(rear+2,rearY+.7,near-1,thumbY,near,thumbY);
+    g.bezierCurveTo(near-5,thumbY+4,683+spread*.56,496.2,684,498.2);
+    g.bezierCurveTo(683+spread*.61,496.2,near+1,thumbY+1.7,near,thumbY);
+    g.quadraticCurveTo(near-2,thumbY-1.7,rear,rearY);g.closePath();
+    g.fillStyle='#805334';g.fill();g.restore();
+    g.globalAlpha=1;
    }
    const x=704+(thumbX-704)*reach*(1-back),y=490+(thumbY-490)*reach*(1-back);
    const bend=704+(x-704)*.48;
