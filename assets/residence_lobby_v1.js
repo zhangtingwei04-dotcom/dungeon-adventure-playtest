@@ -11,7 +11,7 @@
  const rearDoorFrames={columns:7,rows:5,last:33,box:[1022*W/1671,276*H/941,261*W/1671,429*H/941]};
  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  const asset=name=>new URL(name,ASSETS).href;
- const streetArt={front:asset('street-test.webp'),left:asset('street-left.webp'),back:new URL('../lobby-trial/street-test.webp',ASSETS).href};
+ const streetArt={front:asset('street-test.webp'),left:asset('street-weather/street-day.webp'),back:new URL('../lobby-trial/street-test.webp',ASSETS).href};
  function corners(angle){
   if(!angle)return quad;
   const [h1,f1,f2,h2]=quad, cx=836*sx,cy=515*sy, F=820*sx;
@@ -124,6 +124,7 @@
   const lampMask='url("'+frontBase+'") center / 100% 100% no-repeat';
   lampGlow.style.setProperty('-webkit-mask',lampMask);lampGlow.style.mask=lampMask;
   const street=exterior.mountPaneWeather(island,streetArt.front);street.hidden=true;
+  const leftWeather=window.DungeonResidenceStreetWeatherV1?.mount(island);
   const reverseEnabled=new URLSearchParams(doc.defaultView.location.search).get('lobby-turn')==='1';
   const reverseExterior=asset('lobby-reverse-unlit-exterior.webp');
   const reversePane=reverseEnabled?exterior.mountPaneWeather(island,reverseExterior,{mask:asset('lobby-reverse-unlit-panes.png')}):null;
@@ -200,11 +201,12 @@
     requestAnimationFrame(step);
    });
   }
-  function update(scene,nextFacing,{light,visible,minute,lampPlan,lobbyFacing='stairs',keys=null,umbrellaPlaced=false}){
+  function update(scene,nextFacing,{light,visible,minute,lampPlan,lobbyFacing='stairs',keys=null,umbrellaPlaced=false,streetSample=null}){
    const streetMode=scene==='rental-street',show=scene==='rental-lobby'||streetMode;
    const sameScene=scene===activeScene,wasReverse=reverse;
    if(!sameScene){animateId++;setDoor(0);activeScene=scene;}
    reverse=!!reverseArt&&scene==='rental-lobby'&&lobbyFacing==='counter';
+   leftWeather?.update(streetMode&&nextFacing==='left',streetSample);
    host.hidden=!show;if(!show)return;
    host.dataset.view=streetMode?'street':'lobby';layout();
    const next=Object.hasOwn(streetArt,nextFacing)?nextFacing:'front';
@@ -276,6 +278,7 @@
   }
   function thumbnail(g,w,h){
    if(host.hidden)return false;
+   if(activeScene==='rental-street'&&facing==='left'&&leftWeather?.thumbnail(canvas=>{g.clearRect(0,0,w,h);g.drawImage(canvas,0,0,w,h);return true;}))return true;
    const pieces=activeScene==='rental-street'?[streetImages[facing]]:reverse?[reverseExteriorThumb,reverseArt]:[overview,room,door,hinges];
    if(pieces.some(i=>!i.complete||!i.naturalWidth))return false;
    g.clearRect(0,0,w,h);

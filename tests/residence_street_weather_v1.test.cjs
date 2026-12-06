@@ -1,0 +1,24 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {stateAt}=require('../assets/residence_street_weather_v1.js');
+const s=(minute,kind='clear',extras={})=>stateAt({minute,weather:{kind},light:{outsideBrightness:.8},...extras});
+test('one solar direction turns through noon, shadow vanishes in rain and darkness',()=>{
+ const am=s(510),noon=s(720),pm=s(1015);
+ assert(am.cast[0]>0&&pm.cast[0]<0);
+ assert(Math.hypot(...noon.cast)<Math.min(Math.hypot(...am.cast),Math.hypot(...pm.cast)));
+ assert.equal(s(720,'rain').castStrength,0);
+ assert.ok(s(720,'cloudy').castStrength<s(720).castStrength);
+ assert.equal(s(1200).castStrength,0);
+});
+test('night lamps use the game clock including the midnight boundary',()=>{
+ assert.equal(s(1079).lamp,0);assert(s(1086).lamp>0&&s(1086).lamp<1);
+ assert.equal(s(1093).lamp,1);assert.equal(s(1440).lamp,1);
+ assert(s(353).lamp>0&&s(353).lamp<1);assert.equal(s(360).lamp,0);
+});
+test('cloud buildup precedes rain, puddles follow weather history rather than particles',()=>{
+ assert(s(720,'clear',{approach:.8}).cloud>.5);
+ const newRain=s(720,'rain',{weather:{kind:'rain',rain:.8},actual:{wet:0,puddles:0}});
+ const formerRain=s(720,'clear',{actual:{wet:.40,puddles:.2}});
+ assert.equal(newRain.water,0);assert(formerRain.water>.2&&formerRain.rain===0);
+ assert.equal(s(720,'clear',{actual:{wet:0,puddles:0}}).water,0);
+ assert.equal(stateAt({minute:720,weather:{kind:'rain',rain:.9},actual:{puddles:1},mode:'rain'},{water:.48,wet:.6}).water,.48);
+});

@@ -769,7 +769,17 @@
     const isLobby=game.scene==='rental-lobby',isStreet=game.scene==='rental-street';
     if((isLobby||isStreet)&&!liveLobby&&window.DungeonResidenceLobbyV1)liveLobby=window.DungeonResidenceLobbyV1.mount(get('scene'));
     const lampPlan=city.lobbyLighting(game,{minute:previewMinute,brightness:light.outsideBrightness});
-    liveLobby?.update(game.scene,parentPreview?.streetFacing,{light,visible,minute:previewMinute??game.worldMinutes,lampPlan,lobbyFacing:parentPreview?.lobbyFacing,keys:parentPreview?.lobbyKeys,umbrellaPlaced:parentPreview?.lobbyUmbrella===true});
+    // Look ahead only to the next natural transition; changing the preview does not alter that history.
+    let streetApproach=0;
+    if(isStreet&&preview==='auto'&&!actual.rain&&!actual.snow){
+      const next=(actual.block+1)*180,until=next-game.worldMinutes;
+      if(until>0&&until<30){
+        const forthcoming=weather.at(weather.seedFor(game),next,'rental-street');
+        if(forthcoming.rain)streetApproach=(1-until/30)*Math.min(1,forthcoming.rain*1.9);
+      }
+    }
+    const streetSample={minute:previewMinute??game.worldMinutes,actual,light,weather:visible,mode:preview,approach:streetApproach};
+    liveLobby?.update(game.scene,parentPreview?.streetFacing,{light,visible,minute:previewMinute??game.worldMinutes,lampPlan,lobbyFacing:parentPreview?.lobbyFacing,keys:parentPreview?.lobbyKeys,umbrellaPlaced:parentPreview?.lobbyUmbrella===true,streetSample});
     const portal=corridorLighting(light,previewMinute??game.worldMinutes);
     renderRoomLighting(light,portal);
     renderDoorAmbient(portal);
