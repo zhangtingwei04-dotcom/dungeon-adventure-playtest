@@ -47,9 +47,10 @@
   const snowCloud=weather.kind==='snow'?1:0;
   const blizzard=weather.kind==='blizzard'?smooth(.12,.88,snow):0;
   const fog=clamp(weather.fog||0);
-  const mist=weather.kind==='fog'?smooth(.035,.40,fog):0;
-  const frontMist=mist*(mode==='fog'?1.17:.55);
-  const washFog=weather.kind==='fog'?0:fog;
+  // Snowstorms reuse the familiar street mist, rather than stacking a second haze.
+  const mist=weather.kind==='fog'?smooth(.035,.40,fog):.88*blizzard;
+  const frontMist=weather.kind==='blizzard'?.86*blizzard:mist*(mode==='fog'?1.17:.55);
+  const washFog=weather.kind==='fog'||weather.kind==='blizzard'?0:fog;
   const cloud=({clear:0,cloudy:.72,drizzle:.90,rain:1,storm:1,snow:.80,blizzard:1,fog:.26})[weather.kind]||0;
   // Puddles use the authoritative accumulated rain history, not the instantaneous rain particle count.
   const wet=mode==='auto'?clamp((actual.wet||0)*2.4):clamp(preview?.wet||0);
@@ -256,7 +257,7 @@
   function update(active,input){
    shown=active;
    if(input){
-    if(input.weather?.kind==='fog'&&m?.weather?.kind!=='fog')mistSince=win.performance.now();
+    if(['fog','blizzard'].includes(input.weather?.kind)&&input.weather.kind!==m?.weather?.kind)mistSince=win.performance.now();
     if(input.mode!==preview.mode){
      const now=win.performance.now(),prev=m?moisture(now,m):null;
      preview={mode:input.mode,at:now,wet:input.mode==='auto'?0:prev?.wet||0,water:input.mode==='auto'?0:prev?.water||0,overflow:input.mode==='auto'?0:prev?.overflow||0};
@@ -353,21 +354,9 @@
     g.restore();
    }
   }
-  const iceGrains=Array.from({length:246},(_,i)=>[fract(.27+i*.61803399),fract(.39+i*.754877666),fract(.74+i*.41421356),fract(.13+i*.321928)]);
-  function paintBlizzardHaze(s,sec,motion){
-   if(s.blizzard<.006)return;
-   const gust=motion?.66+.22*Math.sin(sec*1.43)+.12*Math.sin(sec*2.31+1.2):.68;
-   const side=s.dir<0?-1:1;
-   const drift=motion?side*(Math.sin(sec*.93)*42+Math.sin(sec*.31)*20):0;
-   const ice=s.night>.5?'134,152,182':'209,221,232';
-   // Distance is lost around the bend first. Low spindrift stays close to the roadway.
-   radial(g,366,340,256,145,.78*s.blizzard,ice,.55);
-   radial(g,392+drift*.42,377,310,79,(.32+.25*gust)*s.blizzard,ice,.56);
-   radial(g,506+drift,435,335,45,(.13+.31*gust)*s.blizzard,ice,.49);
-   radial(g,724+drift*.7,497,317,33,.13*gust*s.blizzard,ice,.50);
-  }
+  const iceGrains=Array.from({length:337},(_,i)=>[fract(.27+i*.61803399),fract(.39+i*.754877666),fract(.74+i*.41421356),fract(.13+i*.321928)]);
   function drawSweptSnow(s,sec,motion){
-   const count=Math.round((154+86*s.wind)*s.blizzard*(motion?1:.39));
+   const count=Math.round((225+112*s.wind)*s.blizzard*(motion?1:.39));
    const sign=s.dir<0?-1:1, speed=.47+.53*s.wind;
    const push=motion?.037*Math.sin(sec*1.36)+.018*Math.sin(sec*2.18+.6):0;
    g.save();g.lineCap='round';
@@ -495,7 +484,7 @@
    const deepSnow=fullSnowGroundAlpha(s.snowCover)>.01;
    if(!deepSnow)castShadow(g,s);
    if(s.wet>.004){g.save();g.globalAlpha=s.wet;g.drawImage(imgs['wet-road'],0,340);g.restore();}
-   drawPuddle(s,sec,mv);paintAccumulation(s);if(deepSnow)castShadow(g,s);paintStreetMist(g,s,sec,mv);paintRightMistBank(s,(now-mistSince)/1000,mv);paintBlizzardHaze(s,sec,mv);
+   drawPuddle(s,sec,mv);paintAccumulation(s);if(deepSnow)castShadow(g,s);paintStreetMist(g,s,sec,mv);paintRightMistBank(s,(now-mistSince)/1000,mv);
    if(mv&&passer&&passerStarts===null&&[...walkSprites.values()].every(img=>img.naturalWidth))passerStarts=now;
    const pass=mv&&passer&&passerStarts!==null?walkerApi.streetPassAt((now-passerStarts)/1000,passerMode):{};
    const p=pass.time===undefined?null:passer.paint(g,walkSprites.get(pass.direction),pass.time,s,pass.direction);

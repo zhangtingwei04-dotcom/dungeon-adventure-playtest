@@ -99,3 +99,13 @@ test('the connected right mist bank drifts left and fades cleanly at the seam',(
  assert(rightMistBank(wrap+.02,true).alpha<.005);
  assert.deepEqual(rightMistBank(2,false),rightMistBank(310,false));
 });
+
+test('blizzard reuses drifting street mist without a full-screen fog wash',()=>{
+ const at=(kind,snow)=>s(720,kind,{weather:{kind,snow,fog:.24},actual:{snowCover:.73}});
+ const light=at('blizzard',.48),heavy=at('blizzard',1);
+ assert(heavy.mist>light.mist&&heavy.frontMist>light.frontMist);
+ assert(heavy.mist>.8&&heavy.frontMist>.8);
+ assert.equal(heavy.washFog,0);
+ assert.equal(heavy.snowCover,.73);
+ assert.equal(at('snow',1).frontMist,0);
+});
