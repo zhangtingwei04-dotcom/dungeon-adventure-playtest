@@ -8241,18 +8241,40 @@ function runSceneAction(fn){
   if(text)inspectInScene(text,[{label:'繼續',fn:()=>{}}]);
  });
 }
-const lobbyTurnEnabled=new URLSearchParams(location.search).get('lobby-turn')==='1';
+// The approved two-direction lobby is the normal city view, not a test-link-only feature.
+const lobbyTurnEnabled=CITY_NATIVE&&new URLSearchParams(location.search).get('lobby-turn')!=='0';
+const lobbyViewSessionKey='lantern:city-lobby-view:v1';
+const lobbyReload=performance.getEntriesByType?.('navigation')?.[0]?.type==='reload';
 let cityLobbyFacing='stairs',cityCorridorFacing='stairs',cityStreetFacing='front',lifeTracePreview='natural';
  function syncLifeTraceTestControls(){const buttons=document.querySelectorAll('[data-trace-test]');for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.traceTest===lifeTracePreview));const active=[...buttons].find(b=>b.dataset.traceTest===lifeTracePreview);$('lifeTraceTestStatus').textContent='目前：'+(lifeTracePreview==='natural'?'自然運作':active?.textContent||lifeTracePreview);}
 function cityTurnCorridor(){if(cityBusy||s.scene!=='rental-corridor')return;cityCorridorFacing=cityCorridorFacing==='stairs'?'window':'stairs';render();}
 let cityEntryActor=null,cityEntrySignature='';
+function rememberLobbyFacing(entry=cityCore.residentialEntry?.(s)){
+ // Browser view only. Do not move the character, advance the clock, or touch the game save.
+ if(CITY_TRANSIENT)return;
+ try{sessionStorage.setItem(lobbyViewSessionKey,JSON.stringify({anchor:entry?.id||'',seed:s.seed??null,facing:cityLobbyFacing}));}catch{}
+}
+function restoreLobbyFacing(entry){
+ if(CITY_TRANSIENT||!lobbyReload)return null;
+ try{
+  const view=JSON.parse(sessionStorage.getItem(lobbyViewSessionKey));
+  if(view&&view.anchor===(entry?.id||'')&&view.seed===(s.seed??null)&&['stairs','counter'].includes(view.facing))return view.facing;
+ }catch{}
+ return null;
+}
 function cityApplyArrivalView(){
  if(!CITY_NATIVE||!lobbyTurnEnabled)return;
  const entry=cityCore.residentialEntry?.(s);
  const signature=s.scene+'|'+(entry?.id||'');
  if(s===cityEntryActor&&signature===cityEntrySignature)return;
+ const firstView=cityEntryActor===null;
  cityEntryActor=s;cityEntrySignature=signature;
- if(s.scene==='rental-lobby')cityLobbyFacing=entry?.facing||'stairs';
+ if(s.scene==='rental-lobby'){
+  cityLobbyFacing=(firstView?restoreLobbyFacing(entry):null)||entry?.facing||'stairs';
+  rememberLobbyFacing(entry);
+ }else if(!CITY_TRANSIENT){
+  try{sessionStorage.removeItem(lobbyViewSessionKey);}catch{}
+ }
  if(s.scene==='rental-corridor')cityCorridorFacing=entry?.facing||'stairs';
  if(s.scene==='rental-street')cityStreetFacing=entry?.facing||'front';
  $('app').dataset.residentialEntry=entry?.id||'';
@@ -8974,7 +8996,7 @@ function renderSceneActionDock(host){
  if(CITY_NATIVE&&s.scene==='rental-lobby'&&(!lobbyTurnEnabled||cityLobbyFacing==='counter')&&cityCore.noraCounter(s).available){
   const talk=add('與櫃檯的諾拉交談',cityTalkNora,'primary');talk.dataset.cityNpc='nora';
  }
- if(CITY_NATIVE&&lobbyTurnEnabled&&s.scene==='rental-lobby')add(cityLobbyFacing==='counter'?'轉回樓梯口':'從樓梯口回望大廳',()=>{cityLobbyFacing=cityLobbyFacing==='counter'?'stairs':'counter';render();},'turn');
+ if(CITY_NATIVE&&lobbyTurnEnabled&&s.scene==='rental-lobby')add(cityLobbyFacing==='counter'?'轉回樓梯口':'從樓梯口回望大廳',()=>{cityLobbyFacing=cityLobbyFacing==='counter'?'stairs':'counter';rememberLobbyFacing();render();},'turn');
  if(CITY_NATIVE&&s.scene==='rental-corridor')add(cityCorridorFacing==='stairs'?'轉向採光窗':'轉向樓梯',cityTurnCorridor,'turn');
  if(CITY_NATIVE&&s.scene==='rental-street'){
   const next={front:['left','轉向左側街道'],left:['back','回頭看出租屋'],back:['front','轉向對街']}[cityStreetFacing];
@@ -12406,7 +12428,7 @@ function frame(ms){
   const fullHalf=params.get('portrait-full-half')==='1';
   const aligned=params.get('portrait-aligned')==='1';
   const resumePortrait=params.get('portrait-layers')==='1'&&(fullHalf||concept||params.get('portrait-system')==='1');
-  history.replaceState(null,'',location.pathname+'?campaign=city'+(params.get('lobby-trial')==='1'?'&lobby-trial=1':'')+(params.get('lobby-turn')==='1'?'&lobby-turn=1':'')+(['1','inbound','mixed','left-return','all'].includes(params.get('passerby-trial'))?'&passerby-trial='+params.get('passerby-trial'):'')+(params.get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:'')+(params.get('nora-portrait-test')==='1'?'&nora-portrait-test=1':'')+(aligned?'&portrait-aligned=1'+(params.get('portrait-hair-test')==='1'?'&portrait-hair-test=1':'')+(params.get('portrait-pendant-test')==='1'?'&portrait-pendant-test=1':'')+(params.get('portrait-bureau-test')==='1'?'&portrait-bureau-test=1':'')+(params.get('portrait-outfit-test')==='1'?'&portrait-outfit-test=1'+(params.get('portrait-neck-fit')==='1'?'&portrait-neck-fit=1':''):''):'')+(resumePortrait?'&portrait-layers=1&'+(fullHalf?'portrait-full-half=1':concept?'portrait-concept=1':'portrait-system=1'):''));
+  history.replaceState(null,'',location.pathname+'?campaign=city'+(params.get('lobby-trial')==='1'?'&lobby-trial=1':'')+(params.get('lobby-turn')==='0'?'&lobby-turn=0':'')+(['1','inbound','mixed','left-return','all'].includes(params.get('passerby-trial'))?'&passerby-trial='+params.get('passerby-trial'):'')+(params.get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:'')+(params.get('nora-portrait-test')==='1'?'&nora-portrait-test=1':'')+(aligned?'&portrait-aligned=1'+(params.get('portrait-hair-test')==='1'?'&portrait-hair-test=1':'')+(params.get('portrait-pendant-test')==='1'?'&portrait-pendant-test=1':'')+(params.get('portrait-bureau-test')==='1'?'&portrait-bureau-test=1':'')+(params.get('portrait-outfit-test')==='1'?'&portrait-outfit-test=1'+(params.get('portrait-neck-fit')==='1'?'&portrait-neck-fit=1':''):''):'')+(resumePortrait?'&portrait-layers=1&'+(fullHalf?'portrait-full-half=1':concept?'portrait-concept=1':'portrait-system=1'):''));
  }catch{}
 }
 requestAnimationFrame(frame);render();
