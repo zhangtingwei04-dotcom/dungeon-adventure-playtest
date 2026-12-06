@@ -109,3 +109,14 @@ test('blizzard reuses drifting street mist without a full-screen fog wash',()=>{
  assert.equal(heavy.snowCover,.73);
  assert.equal(at('snow',1).frontMist,0);
 });
+
+test('street windows fade independently and a few remain lit after midnight',()=>{
+ const {windowAt,windows}=require('../assets/residence_street_weather_v1.js');
+ const count=t=>windows.filter(w=>windowAt(w,t)>.01).length;
+ assert.equal(count(720),0);
+ assert(count(1070)>0&&count(1070)<count(1140));
+ assert.equal(count(1140),windows.length);
+ assert(count(0)>0&&count(0)<windows.length);
+ assert.equal(count(60),0);
+ assert(windowAt(windows[0],1243)>0&&windowAt(windows[0],1243)<1);
+});

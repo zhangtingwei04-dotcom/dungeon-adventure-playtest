@@ -9,14 +9,27 @@
  const ASSETS=root.document?.currentScript?.src?new URL('lobby-trial-v2/street-weather/',root.document.currentScript.src):null;
  // Foot, optical glass center, and nominal fixture height. Coordinates match the approved base.
  const lamps=[[273,501,270,173,393,13,19],[250,407,249,281,155,5.2,8],[891,463,886,215,302,10.4,15],[707,434,704,259,208,7.8,10],[561,406,560,293,132,5.5,8],[492,390,491,314,98,4.8,6]];
- const windows=[[974,154,21,27,1250],[960,345,20,25,1140],[773,189,14,18,1190],[619,249,8,10,1080]];
+ // Inner glass corners only (clockwise), independent household schedules.
+ // An off minute greater than DAY deliberately keeps a household lit past midnight.
+ const windows=[
+  {q:[[962,120],[1011,125],[1012,199],[961,199]],on:1081,off:1250,cols:2,rows:[0,.29,.69,1],gap:.07,warm:'255,183,107',power:.88},
+  {q:[[964,309],[1009,311],[1011,378],[965,379]],on:1063,off:1428,cols:2,rows:[0,.39,.72,1],gap:.07,warm:'255,190,116',power:.70},
+  {q:[[749,156],[772,144],[773,213],[751,224]],on:1093,off:1478,cols:2,rows:[0,.41,.77,1],gap:.07,warm:'255,203,137',power:.76},
+  {q:[[643,222],[657,215],[658,254],[643,262]],on:1078,off:1329,cols:2,rows:[0,.50,1],gap:.09,warm:'255,181,107',power:.65},
+  {q:[[571,255],[586,247],[586,283],[571,290]],on:1104,off:1457,cols:2,rows:[0,.53,1],gap:.11,warm:'255,200,140',power:.62},
+  {q:[[204,198],[219,210],[221,248],[206,240]],on:1089,off:1468,cols:2,rows:[0,.41,1],gap:.11,warm:'255,187,111',power:.71},
+  {q:[[425,303],[435,301],[436,323],[425,326]],on:1080,off:1495,cols:2,rows:[0,.55,1],gap:.12,warm:'255,208,148',power:.61}
+ ];
+ function windowAt(window,minute){
+  const t=clock(minute),n=t<360?t+DAY:t;
+  return smooth(window.on,window.on+11,n)*(1-smooth(window.off-13,window.off,n));
+ }
  // Road-side seam below the real right foreground lamp, entirely below the curb.
  const rightGutter={x:845,y:465,w:181,h:43,min:.17,max:.80,alpha:.79,sheen:.49,gutter:true,
   shape:[[.03,.27],[.12,.25],[.22,.33],[.33,.38],[.45,.44],[.56,.46],[.67,.52],[.80,.53],[.91,.60],[.98,.67],[.95,.74],[.83,.76],[.73,.83],[.62,.78],[.53,.76],[.42,.78],[.30,.75],[.20,.63],[.17,.54],[.09,.50],[.02,.38]]};
  function rightCurbReflection(s){
   const wet=smooth(rightGutter.min,rightGutter.max,s.water||0),lamp=clamp(s.lamp||0)*wet;
-  const [, , , , off]=windows[0];
-  return {lamp,window:s.t>=1080&&s.t<off?lamp:0};
+  return {lamp,window:(s.windowLevels?.[0]??windowAt(windows[0],s.t))*wet};
  }
  const profile=[[0,.098],[.025,.098],[.07,.064],[.21,.045],[.26,.028],[.74,.028],[.78,.048],[.82,.087],[.91,.133],[.94,.136],[.97,.068],[1,.010]];
  const receivers=[[96,620],[96,587],[116,560],[138,540],[153,514],[164,484],[174,453],[200,423],[222,403],[244,386],[278,372],[306,364],[348,359],[374,363],[438,374],[512,393],[574,406],[647,414],[705,432],[759,448],[823,459],[880,463],[1100,457],[1100,620]];
@@ -156,12 +169,34 @@
    radial(g,gx,gy+hh*.19,w*.48,hh*.72,.88*level,'255,238,164');
    g.restore();
   }
-  // Selective upper-floor glows: different hours, no whole-façade light or ground-floor glow.
-  for(const [x,y,w,h,off] of windows){
-   const on=lampLevel*(s.t>=1080&&s.t<off?1:0);
-   radial(g,x,y,w*.95,h,.15*on,'255,191,119');
-  }
   g.restore();
+ }
+ function windowLights(g,s){
+  g.save();g.globalCompositeOperation='screen';
+  let lit=0;
+  windows.forEach(({q,cols,rows,gap,warm,power},i)=>{
+   const strength=(s.windowLevels?.[i]??windowAt(windows[i],s.t));
+   if(strength<.005)return;
+   lit++;
+   const level=strength*power*mix(.78,1,s.night);
+   const pt=(u,v)=>[0,1].map(k=>mix(mix(q[0][k],q[1][k],u),mix(q[3][k],q[2][k],u),v));
+   const [x,y]=pt(.5,.54),w=Math.abs(q[1][0]-q[0][0]),h=q[3][1]-q[0][1];
+   radial(g,x,y+h*.12,w*.88+3,h*.88,.14*level,warm);
+   for(let col=0;col<cols;col++)for(let row=0;row<rows.length-1;row++){
+    const a=(col+gap)/cols,b=(col+1-gap)/cols;
+    const top=rows[row]+.017,bottom=rows[row+1]-.017;
+    g.save();
+    trace(g,[pt(a,top),pt(b,top),pt(b,bottom),pt(a,bottom)]);g.clip();
+    const [cx,cy]=pt((a+b)*.5,(top+bottom)*.5+.017);
+    const variation=(i+col*2+row)%4;
+    g.fillStyle='rgba('+warm+','+((.47+.035*variation)*level)+')';
+    g.fillRect(x-w-2,y-h-2,w*2+4,h*2+4);
+    radial(g,cx,cy,w*.34+1,h*.25,.48*level,'255,219,152',.37);
+    g.restore();
+   }
+  });
+  g.restore();
+  return lit;
  }
  function snowReviewCover(ms){return .10+.90*smooth(0,16000,Math.max(0,ms));}
  function previewSnowCover(base,mode,kind,elapsed,snowTrial,motion){
@@ -252,7 +287,7 @@
    const prior=stateAt(m);
    return {at:now,light:m.light,cloud:lastSky?.cloud??prior.cloud,
     cover:lastSky?.cover??prior.cover,bank:lastSky?.bank??prior.bank,snowCloud:lastSky?.snowCloud??prior.snowCloud,blizzard:lastSky?.blizzard??prior.blizzard,
-    mist:lastSky?.mist??prior.mist,frontMist:lastSky?.frontMist??prior.frontMist,washFog:lastSky?.washFog??prior.washFog};
+    windowLevels:lastSky?.windowLevels??windows.map(w=>windowAt(w,prior.t)),mist:lastSky?.mist??prior.mist,frontMist:lastSky?.frontMist??prior.frontMist,washFog:lastSky?.washFog??prior.washFog};
   }
   function update(active,input){
    shown=active;
@@ -454,9 +489,11 @@
    const s=stateAt(m,moisture(now,m));
    // Walkthrough only: compress the sample stages without changing the saved weather.
    s.snowCover=previewSnowCover(s.snowCover,m.mode,m.weather.kind,now-preview.at,snowTrial,mv);
+   s.windowLevels=windows.map(w=>windowAt(w,s.t));
    let settling=false;
    if(animFrom&&mv){
     const f=smooth(0,1150,now-animFrom.at),fSky=smooth(0,1900,now-animFrom.at);settling=fSky<.999;
+    s.windowLevels=s.windowLevels.map((v,i)=>mix(animFrom.windowLevels[i],v,f));
     s.brightness=mix(animFrom.light?.outsideBrightness??s.brightness,s.brightness,f);
     s.night=1-smooth(.08,.65,s.brightness);
     s.cloud=mix(animFrom.cloud,s.cloud,f);
@@ -466,7 +503,7 @@
     s.washFog=mix(animFrom.washFog,s.washFog,fSky);
     if(!settling)animFrom=null;
    }
-   lastSky={cloud:s.cloud,cover:s.cover,bank:s.bank,snowCloud:s.snowCloud,blizzard:s.blizzard,mist:s.mist,frontMist:s.frontMist,washFog:s.washFog};
+   lastSky={windowLevels:s.windowLevels,cloud:s.cloud,cover:s.cover,bank:s.bank,snowCloud:s.snowCloud,blizzard:s.blizzard,mist:s.mist,frontMist:s.frontMist,washFog:s.washFog};
    g.clearRect(0,0,W,H);
    const shade=.40+s.brightness*.57;
    g.save();if('filter' in g)g.filter='brightness('+shade.toFixed(3)+') saturate('+(1-s.night*.29).toFixed(3)+')';
@@ -491,7 +528,7 @@
    canvas.dataset.trialWalker=p?String(p.x.toFixed(1)):'';
    canvas.dataset.walkDirection=p?String(pass.direction):'';
    if(pass.next>0&&!passWake)passWake=win.setTimeout(()=>{passWake=0;schedule();},Math.max(34,pass.next*1000));
-   lights(g,s);drawPrecip(s,sec,mv);
+   canvas.dataset.litWindows=String(windowLights(g,s));lights(g,s);drawPrecip(s,sec,mv);
    canvas.hidden=false;
    canvas.dataset.weather=m.weather.kind;canvas.dataset.snowCover=s.snowCover.toFixed(3);canvas.dataset.blizzard=s.blizzard.toFixed(3);canvas.dataset.cloudCover=s.cover.toFixed(2);canvas.dataset.cloudBank=s.bank.toFixed(2);canvas.dataset.streetMist=s.mist.toFixed(2);canvas.dataset.streetMistNear=s.frontMist.toFixed(2);
    canvas.dataset.sun=s.castStrength>.015?'on':'off';
@@ -505,6 +542,6 @@
   reduce.addEventListener?.('change',schedule);
   return {update,thumbnail:g2=>!canvas.hidden&&g2(canvas)};
  }
- const api=Object.freeze({stateAt,frontLevels,mount,...(typeof module==='object'&&module.exports?{castShadow,rightCurbReflection,mistLamp,rightMistBank,fullSnowGroundAlpha,snowReviewCover,previewSnowCover}:{})});
+ const api=Object.freeze({stateAt,frontLevels,mount,...(typeof module==='object'&&module.exports?{castShadow,windowAt,windows,rightCurbReflection,mistLamp,rightMistBank,fullSnowGroundAlpha,snowReviewCover,previewSnowCover}:{})});
  if(typeof module==='object'&&module.exports)module.exports=api;else root.DungeonResidenceStreetWeatherV1=api;
 })(typeof window==='object'?window:globalThis);
