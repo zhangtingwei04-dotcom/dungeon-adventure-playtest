@@ -45,6 +45,7 @@
   const t=clock(minute),rain=clamp(weather.rain||0),snow=clamp(weather.snow||0);
   const skyLayer=skyLayers(weather.kind,weather.rain,approach);
   const snowCloud=weather.kind==='snow'?1:0;
+  const blizzard=weather.kind==='blizzard'?smooth(.12,.88,snow):0;
   const fog=clamp(weather.fog||0);
   const mist=weather.kind==='fog'?smooth(.035,.40,fog):0;
   const frontMist=mist*(mode==='fog'?1.17:.55);
@@ -61,7 +62,7 @@
   const lamp=lampAt(minute);
   const brightness=clamp(light.outsideBrightness??1);
   const night=1-smooth(.08,.65,brightness);
-  return {t,cloud:Math.max(cloud,clamp(approach)*.8),cover:skyLayer.cover,bank:skyLayer.bank,snowCloud,rain,snow,wet,water,overflow,lamp,brightness,night,castStrength,cast:[mix(from[0],to[0],q),mix(from[1],to[1],q)],snowCover:mode==='auto'?clamp(actual.snowCover||0):snow*(weather.kind==='snow'?.72:.48),fog,mist,frontMist,washFog,wind:clamp(weather.wind||0),dir:clamp(weather.windDir??-1,-1,1)};
+  return {t,cloud:Math.max(cloud,clamp(approach)*.8),cover:skyLayer.cover,bank:skyLayer.bank,snowCloud,blizzard,rain,snow,wet,water,overflow,lamp,brightness,night,castStrength,cast:[mix(from[0],to[0],q),mix(from[1],to[1],q)],snowCover:mode==='auto'?clamp(actual.snowCover||0):snow*(weather.kind==='snow'?.72:weather.kind==='blizzard'?.96:.48),fog,mist,frontMist,washFog,wind:clamp(weather.wind||0),dir:clamp(weather.windDir??-1,-1,1)};
  }
  function trace(g,p){g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();}
  function radial(g,x,y,rx,ry,a,color,edge=.42){
@@ -241,7 +242,7 @@
   function rememberAtmosphere(now){
    const prior=stateAt(m);
    return {at:now,light:m.light,cloud:lastSky?.cloud??prior.cloud,
-    cover:lastSky?.cover??prior.cover,bank:lastSky?.bank??prior.bank,snowCloud:lastSky?.snowCloud??prior.snowCloud,
+    cover:lastSky?.cover??prior.cover,bank:lastSky?.bank??prior.bank,snowCloud:lastSky?.snowCloud??prior.snowCloud,blizzard:lastSky?.blizzard??prior.blizzard,
     mist:lastSky?.mist??prior.mist,frontMist:lastSky?.frontMist??prior.frontMist,washFog:lastSky?.washFog??prior.washFog};
   }
   function update(active,input){
@@ -344,6 +345,35 @@
     g.restore();
    }
   }
+  const iceGrains=Array.from({length:246},(_,i)=>[fract(.27+i*.61803399),fract(.39+i*.754877666),fract(.74+i*.41421356),fract(.13+i*.321928)]);
+  function paintBlizzardHaze(s,sec,motion){
+   if(s.blizzard<.006)return;
+   const gust=motion?.66+.22*Math.sin(sec*1.43)+.12*Math.sin(sec*2.31+1.2):.68;
+   const side=s.dir<0?-1:1;
+   const drift=motion?side*(Math.sin(sec*.93)*42+Math.sin(sec*.31)*20):0;
+   const ice=s.night>.5?'134,152,182':'209,221,232';
+   // Distance is lost around the bend first. Low spindrift stays close to the roadway.
+   radial(g,366,340,256,145,.78*s.blizzard,ice,.55);
+   radial(g,392+drift*.42,377,310,79,(.32+.25*gust)*s.blizzard,ice,.56);
+   radial(g,506+drift,435,335,45,(.13+.31*gust)*s.blizzard,ice,.49);
+   radial(g,724+drift*.7,497,317,33,.13*gust*s.blizzard,ice,.50);
+  }
+  function drawSweptSnow(s,sec,motion){
+   const count=Math.round((154+86*s.wind)*s.blizzard*(motion?1:.39));
+   const sign=s.dir<0?-1:1, speed=.47+.53*s.wind;
+   const push=motion?.037*Math.sin(sec*1.36)+.018*Math.sin(sec*2.18+.6):0;
+   g.save();g.lineCap='round';
+   for(let i=0;i<count;i++){
+    const [u,v,z,r]=iceGrains[i],near=z*z;
+    const y=fract(v+sec*(.046+.13*near)+.014*Math.sin(sec*2.25+u*8))*H;
+    const x=fract(u+sign*(sec*speed*(.15+.39*near)+push*(.42+near)))*W;
+    const a=(.19+.58*near)*(.68+.32*r)*s.blizzard*(motion?1:.38);
+    const length=(.9+7.1*near)*speed*(.8+r*.45);
+    g.strokeStyle='rgba(242,248,255,'+a+')';g.lineWidth=.65+2.3*near;g.beginPath();
+    g.moveTo(x-sign*length,y-length*(.19+.29*r));g.lineTo(x,y);g.stroke();
+   }
+   g.restore();
+  }
   function drawPrecip(s,sec,motion){
    if(s.rain<.003&&s.snow<.003)return;
    g.save();g.lineCap='round';
@@ -357,7 +387,8 @@
      g.lineWidth=.49+z*.65;g.beginPath();g.moveTo(x-slant*len,y-len);g.lineTo(x,y);g.stroke();
     }
    }
-   if(s.snow>.003){
+   if(s.blizzard>.02)drawSweptSnow(s,sec,motion);
+   else if(s.snow>.003){
     g.fillStyle='rgba(228,237,249,'+(motion?.56:.24)+')';
     for(const [u,v,z] of particle.slice(0,Math.round(114*s.snow))){
      const x=fract(u+sec*s.wind*s.dir*(.018+.04*z)+Math.sin(sec+u*7)*.012)*W,y=fract(v+sec*(.055+.14*z+s.wind*.06))*H;
@@ -432,13 +463,13 @@
     s.brightness=mix(animFrom.light?.outsideBrightness??s.brightness,s.brightness,f);
     s.night=1-smooth(.08,.65,s.brightness);
     s.cloud=mix(animFrom.cloud,s.cloud,f);
-    s.cover=mix(animFrom.cover,s.cover,fSky);s.bank=mix(animFrom.bank,s.bank,fSky);s.snowCloud=mix(animFrom.snowCloud,s.snowCloud,fSky);
+    s.cover=mix(animFrom.cover,s.cover,fSky);s.bank=mix(animFrom.bank,s.bank,fSky);s.snowCloud=mix(animFrom.snowCloud,s.snowCloud,fSky);s.blizzard=mix(animFrom.blizzard,s.blizzard,fSky);
     const fMist=m.mode==='fog'&&m.weather.kind==='fog'?smooth(0,420,now-animFrom.at):fSky;
     s.mist=mix(animFrom.mist,s.mist,fMist);s.frontMist=mix(animFrom.frontMist,s.frontMist,fMist);
     s.washFog=mix(animFrom.washFog,s.washFog,fSky);
     if(!settling)animFrom=null;
    }
-   lastSky={cloud:s.cloud,cover:s.cover,bank:s.bank,snowCloud:s.snowCloud,mist:s.mist,frontMist:s.frontMist,washFog:s.washFog};
+   lastSky={cloud:s.cloud,cover:s.cover,bank:s.bank,snowCloud:s.snowCloud,blizzard:s.blizzard,mist:s.mist,frontMist:s.frontMist,washFog:s.washFog};
    g.clearRect(0,0,W,H);
    const shade=.40+s.brightness*.57;
    g.save();if('filter' in g)g.filter='brightness('+shade.toFixed(3)+') saturate('+(1-s.night*.29).toFixed(3)+')';
@@ -456,7 +487,7 @@
    const deepSnow=fullSnowGroundAlpha(s.snowCover)>.01;
    if(!deepSnow)castShadow(g,s);
    if(s.wet>.004){g.save();g.globalAlpha=s.wet;g.drawImage(imgs['wet-road'],0,340);g.restore();}
-   drawPuddle(s,sec,mv);paintAccumulation(s);if(deepSnow)castShadow(g,s);paintStreetMist(g,s,sec,mv);paintRightMistBank(s,(now-mistSince)/1000,mv);
+   drawPuddle(s,sec,mv);paintAccumulation(s);if(deepSnow)castShadow(g,s);paintStreetMist(g,s,sec,mv);paintRightMistBank(s,(now-mistSince)/1000,mv);paintBlizzardHaze(s,sec,mv);
    if(mv&&passer&&passerStarts===null&&[...walkSprites.values()].every(img=>img.naturalWidth))passerStarts=now;
    const pass=mv&&passer&&passerStarts!==null?walkerApi.streetPassAt((now-passerStarts)/1000,passerMode):{};
    const p=pass.time===undefined?null:passer.paint(g,walkSprites.get(pass.direction),pass.time,s,pass.direction);
@@ -465,7 +496,7 @@
    if(pass.next>0&&!passWake)passWake=win.setTimeout(()=>{passWake=0;schedule();},Math.max(34,pass.next*1000));
    lights(g,s);drawPrecip(s,sec,mv);
    canvas.hidden=false;
-   canvas.dataset.weather=m.weather.kind;canvas.dataset.snowCover=s.snowCover.toFixed(3);canvas.dataset.cloudCover=s.cover.toFixed(2);canvas.dataset.cloudBank=s.bank.toFixed(2);canvas.dataset.streetMist=s.mist.toFixed(2);canvas.dataset.streetMistNear=s.frontMist.toFixed(2);
+   canvas.dataset.weather=m.weather.kind;canvas.dataset.snowCover=s.snowCover.toFixed(3);canvas.dataset.blizzard=s.blizzard.toFixed(3);canvas.dataset.cloudCover=s.cover.toFixed(2);canvas.dataset.cloudBank=s.bank.toFixed(2);canvas.dataset.streetMist=s.mist.toFixed(2);canvas.dataset.streetMistNear=s.frontMist.toFixed(2);
    canvas.dataset.sun=s.castStrength>.015?'on':'off';
    canvas.dataset.lamps=s.lamp>.1?'on':'off';
    canvas.dataset.curbGlow=rightCurbReflection(s).lamp.toFixed(2);
