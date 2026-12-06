@@ -66,8 +66,10 @@
   const lampMask='url("'+asset('lobby-refined.webp')+'") center / 100% 100% no-repeat';
   lampGlow.style.setProperty('-webkit-mask',lampMask);lampGlow.style.mask=lampMask;
   const street=exterior.mountPaneWeather(island,streetArt.front);street.hidden=true;
+  const reverseArt=new URLSearchParams(doc.defaultView.location.search).get('lobby-turn')==='1'?layer(asset('lobby-counter-reverse.webp')):null;
+  if(reverseArt){reverseArt.hidden=true;reverseArt.classList.add('lobby-room-light');}
   const overview=new Image();overview.src=outside;const streetImages=Object.fromEntries(Object.entries(streetArt).map(([k,v])=>{const i=new Image();i.src=v;return [k,i];}));
-  let activeScene='', facing='front', angleNow=0, animateId=0;
+  let activeScene='', facing='front', reverse=false, angleNow=0, animateId=0;
   const layout=()=>{if(!host.hidden)island.style.transform='scale('+host.clientWidth/W+','+host.clientHeight/H+')';};
   const ro=new ResizeObserver(layout);ro.observe(host);
   function setDoor(n){angleNow=n;door.style.transform=matrix(n);host.dataset.doorAngle=String(Math.round(n*10)/10);}
@@ -81,16 +83,21 @@
     requestAnimationFrame(step);
    });
   }
-  function update(scene,nextFacing,{light,visible,minute,lamp=false}){
+  function update(scene,nextFacing,{light,visible,minute,lamp=false,lobbyFacing='stairs'}){
    const streetMode=scene==='rental-street',show=scene==='rental-lobby'||streetMode;
-   if(scene!==activeScene){animateId++;setDoor(0);activeScene=scene;}
+   const sameScene=scene===activeScene,wasReverse=reverse;
+   if(!sameScene){animateId++;setDoor(0);activeScene=scene;}
+   reverse=!!reverseArt&&scene==='rental-lobby'&&lobbyFacing==='counter';
    host.hidden=!show;if(!show)return;
    host.dataset.view=streetMode?'street':'lobby';layout();
    const next=Object.hasOwn(streetArt,nextFacing)?nextFacing:'front';
    if(next!==facing){facing=next;street.firstElementChild.style.backgroundImage='url("'+streetArt[facing]+'")';}
    host.dataset.facing=facing;
-   pane.hidden=streetMode;room.hidden=door.hidden=hinges.hidden=sunPane.hidden=lampGlow.hidden=streetMode;street.hidden=!streetMode;
-   exterior.paintPaneWeather(streetMode?street:pane,light,visible,minute);
+   host.dataset.lobbyFacing=reverse?'counter':'stairs';
+   if(reverseArt)reverseArt.hidden=!reverse;
+   pane.hidden=streetMode||reverse;room.hidden=door.hidden=hinges.hidden=sunPane.hidden=lampGlow.hidden=streetMode||reverse;street.hidden=!streetMode;
+   if(sameScene&&wasReverse!==reverse&&!reduced()&&island.animate){for(const a of island.getAnimations())a.cancel();island.animate([{opacity:.28},{opacity:1}],{duration:260,easing:'ease-out'});}
+   if(!reverse)exterior.paintPaneWeather(streetMode?street:pane,light,visible,minute);
    const t=(minute%1440+1440)%1440;
    // Indoor surfaces receive ambient bounce; the pane layer is left independent.
    const daylight=clamp((light.outsideBrightness-.10)/.98);
@@ -100,6 +107,7 @@
    const saturation=.55+.45*daylight+warm*.10;
    const roomFilter='brightness('+lit.toFixed(3)+') saturate('+saturation.toFixed(3)+') sepia('+(warm*.23).toFixed(3)+')';
    for(const layer of indoorLayers)layer.style.filter=roomFilter;
+   if(reverseArt)reverseArt.style.filter=roomFilter;
    lampGlow.style.opacity=!streetMode&&lamp?(.50+.50*(1-daylight)).toFixed(3):'0';
    host.dataset.ambient=lit.toFixed(3);host.dataset.lamp=lamp?'on':'off';
    const weatherRay=({clear:1,cloudy:.10,fog:0,drizzle:0,rain:0,snow:0,storm:0,blizzard:0})[visible.kind]??0;
@@ -107,7 +115,7 @@
    const progress=clamp((t-510)/520);
    const sweep=(progress-.42)*58,depth=(progress-.42)*15;
    const stretch=1+Math.abs(progress-.42)*.33;
-   const strength=streetMode?0:weatherRay*rise*fall*clamp(light.outsideBrightness*1.28);
+   const strength=streetMode||reverse?0:weatherRay*rise*fall*clamp(light.outsideBrightness*1.28);
    sun.style.opacity=strength.toFixed(3);
    sun.style.transform='translate('+sweep.toFixed(2)+'px,'+depth.toFixed(2)+'px) scale('+stretch.toFixed(3)+',1)';
    sun.style.filter=visible.kind==='cloudy'?'blur(3px)':t>=975?'sepia(.52) saturate(1.25)':'none';
@@ -116,7 +124,7 @@
   }
   function thumbnail(g,w,h){
    if(host.hidden)return false;
-   const pieces=activeScene==='rental-street'?[streetImages[facing]]:[overview,room,door,hinges];
+   const pieces=activeScene==='rental-street'?[streetImages[facing]]:reverse?[reverseArt]:[overview,room,door,hinges];
    if(pieces.some(i=>!i.complete||!i.naturalWidth))return false;
    g.clearRect(0,0,w,h);
    pieces.forEach(i=>{g.save();try{g.filter=i.style.filter||'none';g.drawImage(i,0,0,w,h);}finally{g.restore();}});
@@ -127,6 +135,13 @@
    const b=host.getBoundingClientRect();if(!b.width||!b.height)return null;
    const nx=(x-b.left)/b.width,ny=(y-b.top)/b.height;
    if(activeScene==='rental-lobby'){
+    if(reverse){
+     if(nx>.696&&nx<.755&&ny>.304&&ny<.744)return 'street-door';
+     if(nx>.828&&nx<.961&&ny>.141&&ny<.608)return 'lobby-window';
+     if(nx>.056&&nx<.14&&ny>.14&&ny<.325)return 'lobby-lamp';
+     if(nx>.145&&nx<.314&&ny>.535&&ny<.82)return 'lobby-sofa';
+     return null;
+    }
     if(nx>.065&&nx<.22&&ny>.17&&ny<.92)return 'street-door';
     if(nx>.31&&nx<.395&&ny>.30&&ny<.56)return 'lobby-window';
     if(nx>.53&&nx<.595&&ny>.47&&ny<.58)return 'stairs';

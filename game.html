@@ -8239,10 +8239,11 @@ function runSceneAction(fn){
   if(text)inspectInScene(text,[{label:'繼續',fn:()=>{}}]);
  });
 }
-let cityCorridorFacing='stairs',cityStreetFacing='front',lifeTracePreview='natural';
+const lobbyTurnEnabled=new URLSearchParams(location.search).get('lobby-turn')==='1';
+let cityLobbyFacing='stairs',cityCorridorFacing='stairs',cityStreetFacing='front',lifeTracePreview='natural';
  function syncLifeTraceTestControls(){const buttons=document.querySelectorAll('[data-trace-test]');for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.traceTest===lifeTracePreview));const active=[...buttons].find(b=>b.dataset.traceTest===lifeTracePreview);$('lifeTraceTestStatus').textContent='目前：'+(lifeTracePreview==='natural'?'自然運作':active?.textContent||lifeTracePreview);}
 function cityTurnCorridor(){if(cityBusy||s.scene!=='rental-corridor')return;cityCorridorFacing=cityCorridorFacing==='stairs'?'window':'stairs';render();}
-function cityEnvironmentPreview(){return {lifeTraces:lifeTracePreview,corridorFacing:cityCorridorFacing,streetFacing:cityStreetFacing,kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:previewLightMinute()};}
+function cityEnvironmentPreview(){return {lifeTraces:lifeTracePreview,corridorFacing:cityCorridorFacing,streetFacing:cityStreetFacing,lobbyFacing:lobbyTurnEnabled?cityLobbyFacing:'stairs',kind:previewWeather,wind:previewWind===null?undefined:previewWind/5,windDir:previewWindDir,lightMinute:previewLightMinute()};}
 let citySleepVisualOverride=null,cityEnvironmentTest=false;
 function captureCityWashroomEnvironment(){
  if(cityBusy||citySleepVisualOverride||cityEnvironmentTest||lifeTracePreview!=='natural')return false;
@@ -8250,7 +8251,7 @@ function captureCityWashroomEnvironment(){
 }
 function syncCityScene(){
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=305-lamp-align'+(rightActionsTrialEnabled?'&window-twilight=1':'')+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=306-lobby-turn'+(lobbyTurnEnabled?'&lobby-turn=1':'')+(rightActionsTrialEnabled?'&window-twilight=1':'')+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -8756,6 +8757,7 @@ function cityAction(id,key,entryConfirmed=false,lobbyDoorPlayed=false){
  if(s.scene==='rental-lobby'&&id==='street-door'&&key==='exit-lobby'&&!lobbyDoorPlayed&&cityCore.locationGraph.resolve(s,id,key)?.allowed){
   const actor=s,renderer=cityFrame?.contentWindow?.DungeonCitySceneRendererV1;
   if(renderer?.animateLobbyDoor){
+   if(cityLobbyFacing==='counter'){cityLobbyFacing='stairs';syncCityScene();}
    cityLock(true);if(s.sound)cityUnlockAudio();
    void (async()=>{try{await renderer.animateLobbyDoor(65);}catch(error){console.warn('Lobby door',error);}finally{cityLock(false);}
     if(s===actor&&actor.scene==='rental-lobby')cityAction(id,key,entryConfirmed,true);
@@ -8808,6 +8810,7 @@ function cityAction(id,key,entryConfirmed=false,lobbyDoorPlayed=false){
  if(!result.ok){if(before==='rental-room'){cityObject(id,result.reason);if(result.capacityBlocked)cityActionDialogue(result.reason);}else inspectInScene(result.reason,[{label:'返回',fn:()=>cityObject(id)}]);return;}
  if(s.scene!==before){
   if(s.scene==='rental-corridor')cityCorridorFacing='stairs';
+  if(s.scene==='rental-lobby')cityLobbyFacing='stairs';
   cityObserving=false;sceneActionView=null;s.visits[s.scene]=(s.visits[s.scene]||0)+1;
   if(s.scene==='rental-street')cityStreetFacing='front';
   const movement=before==='rental-corridor'&&s.scene==='rental-lobby'?'downstairs':before==='rental-lobby'&&s.scene==='rental-corridor'?'upstairs':null;
@@ -8896,6 +8899,7 @@ function renderSceneActionDock(host){
  },'investigation');
  if(usesCityActionBlocks()&&(objectReturn||investigationReturn))investigationButton.dataset.washroomTrialBack=objectReturn?'object':'location';
 
+ if(CITY_NATIVE&&lobbyTurnEnabled&&s.scene==='rental-lobby')add(cityLobbyFacing==='counter'?'轉回樓梯口':'從樓梯口回望大廳',()=>{cityLobbyFacing=cityLobbyFacing==='counter'?'stairs':'counter';render();},'turn');
  if(CITY_NATIVE&&s.scene==='rental-corridor')add(cityCorridorFacing==='stairs'?'轉向採光窗':'轉向樓梯',cityTurnCorridor,'turn');
  if(CITY_NATIVE&&s.scene==='rental-street'){
   const next={front:['left','轉向左側街道'],left:['back','回頭看出租屋'],back:['front','轉向對街']}[cityStreetFacing];
@@ -12255,7 +12259,7 @@ function frame(ms){
   const fullHalf=params.get('portrait-full-half')==='1';
   const aligned=params.get('portrait-aligned')==='1';
   const resumePortrait=params.get('portrait-layers')==='1'&&(fullHalf||concept||params.get('portrait-system')==='1');
-  history.replaceState(null,'',location.pathname+'?campaign=city'+(params.get('lobby-trial')==='1'?'&lobby-trial=1':'')+(AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:'')+(aligned?'&portrait-aligned=1'+(params.get('portrait-hair-test')==='1'?'&portrait-hair-test=1':'')+(params.get('portrait-pendant-test')==='1'?'&portrait-pendant-test=1':'')+(params.get('portrait-bureau-test')==='1'?'&portrait-bureau-test=1':'')+(params.get('portrait-outfit-test')==='1'?'&portrait-outfit-test=1'+(params.get('portrait-neck-fit')==='1'?'&portrait-neck-fit=1':''):''):'')+(resumePortrait?'&portrait-layers=1&'+(fullHalf?'portrait-full-half=1':concept?'portrait-concept=1':'portrait-system=1'):''));
+  history.replaceState(null,'',location.pathname+'?campaign=city'+(params.get('lobby-trial')==='1'?'&lobby-trial=1':'')+(params.get('lobby-turn')==='1'?'&lobby-turn=1':'')+(AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:'')+(aligned?'&portrait-aligned=1'+(params.get('portrait-hair-test')==='1'?'&portrait-hair-test=1':'')+(params.get('portrait-pendant-test')==='1'?'&portrait-pendant-test=1':'')+(params.get('portrait-bureau-test')==='1'?'&portrait-bureau-test=1':'')+(params.get('portrait-outfit-test')==='1'?'&portrait-outfit-test=1'+(params.get('portrait-neck-fit')==='1'?'&portrait-neck-fit=1':''):''):'')+(resumePortrait?'&portrait-layers=1&'+(fullHalf?'portrait-full-half=1':concept?'portrait-concept=1':'portrait-system=1'):''));
  }catch{}
 }
 requestAnimationFrame(frame);render();

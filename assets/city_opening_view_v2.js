@@ -769,7 +769,7 @@
     const {actual, visible,light} = outside;
     const isLobby=game.scene==='rental-lobby',isStreet=game.scene==='rental-street';
     if((isLobby||isStreet)&&!liveLobby&&window.DungeonResidenceLobbyV1)liveLobby=window.DungeonResidenceLobbyV1.mount(get('scene'));
-    liveLobby?.update(game.scene,parentPreview?.streetFacing,{light,visible,minute:previewMinute??game.worldMinutes,lamp:city.isOpen(game,'lobby-lamp')});
+    liveLobby?.update(game.scene,parentPreview?.streetFacing,{light,visible,minute:previewMinute??game.worldMinutes,lamp:city.isOpen(game,'lobby-lamp'),lobbyFacing:parentPreview?.lobbyFacing});
     const portal=corridorLighting(light,previewMinute??game.worldMinutes);
     renderRoomLighting(light,portal);
     renderDoorAmbient(portal);
