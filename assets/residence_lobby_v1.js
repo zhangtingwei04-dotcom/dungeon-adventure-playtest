@@ -214,7 +214,63 @@
    up.src=asset('nora-scene-'+look+'-eyes-up-v1.webp');
    island.append(i);return [look,record];
   })):null;
+  // A desk-space overlay: the hand and loose page can pass in front of the
+  // ledger without moving the portrait, its desk mask, or the painted book.
+  const pageFx=reverseArt?doc.createElement('canvas'):null;
+  const pageCtx=pageFx?.getContext('2d');
+  if(pageFx){
+   const k=W/1671;
+   pageFx.width=376;pageFx.height=184;pageFx.className='lobby-nora-page-turn';pageFx.hidden=true;
+   Object.assign(pageFx.style,{position:'absolute',left:638*k+'px',top:461*k+'px',
+    width:94*k+'px',height:46*k+'px',zIndex:'3',pointerEvents:'none'});
+   pageCtx.setTransform(4,0,0,4,-638*4,-461*4);
+   island.append(pageFx);
+  }
+  const easePage=n=>{n=clamp(n);return n*n*(3-2*n);};
+  function paintPage(dt){
+   const g=pageCtx;
+   g.clearRect(638,461,94,46);
+   const turn=easePage((dt-230)/570),uplift=Math.sin(Math.PI*turn);
+   const reach=easePage(dt/230),back=easePage((dt-800)/260);
+   const thumbX=683+34*Math.cos(turn*Math.PI),thumbY=495-22*uplift;
+   if(dt>=175&&dt<800){
+    const shade=g.createRadialGradient(684,495,0,684,495,39);
+    shade.addColorStop(0,'rgba(48,22,10,'+(.23*uplift)+')');shade.addColorStop(1,'rgba(48,22,10,0)');
+    g.fillStyle=shade;g.beginPath();g.ellipse(684,495,40,5.5,0,0,Math.PI*2);g.fill();
+    // The hinge is the painted book's spine. Only the far edge travels.
+    const outer=thumbX+4*Math.cos(Math.PI*turn),top=thumbX-3*Math.cos(Math.PI*turn);
+    const paper=g.createLinearGradient(683,487,outer+.01,thumbY);
+    paper.addColorStop(0,'#b98655');paper.addColorStop(.47,'#edc894');paper.addColorStop(1,'#ffe1b1');
+    g.globalAlpha=easePage((dt-175)/80)*(1-easePage((dt-745)/55));
+    g.beginPath();g.moveTo(683,489);
+    g.bezierCurveTo(683+(top-683)*.58,486-17*uplift,top-4*uplift,thumbY-8,top,thumbY-7);
+    g.quadraticCurveTo(outer+2*uplift,thumbY-5,outer,thumbY);
+    g.bezierCurveTo(683+(outer-683)*.57,496-12*uplift,684,494,684,499);
+    g.quadraticCurveTo(682,495,683,489);g.closePath();
+    g.fillStyle=paper;g.fill();g.strokeStyle='#805334';g.lineWidth=.55;g.stroke();
+    g.save();g.clip();g.lineWidth=.32;g.strokeStyle='#9f704c';
+    for(let j=0;j<4;j++){
+     const off=1.4+j*1.15;
+     g.beginPath();g.moveTo(685+(top-683)*.22,489+off-5*uplift);
+     g.quadraticCurveTo(683+(top-683)*.60,489+off-15*uplift,top-(top-683)*.14,thumbY-7+off);g.stroke();
+    }
+    g.restore();g.globalAlpha=1;
+   }
+   const x=704+(thumbX-704)*reach*(1-back),y=490+(thumbY-490)*reach*(1-back);
+   const bend=704+(x-704)*.48;
+   g.globalAlpha=easePage(dt/90)*(1-easePage((dt-960)/100));
+   g.lineCap='round';
+   g.beginPath();g.moveTo(704,489);g.quadraticCurveTo(bend,Math.min(490,y+5),x,y);
+   g.lineWidth=7.2;g.strokeStyle='#8e7460';g.stroke();
+   g.lineWidth=5.9;g.strokeStyle='#c2aa90';g.stroke();
+   g.beginPath();g.moveTo(704,488);g.quadraticCurveTo(bend,Math.min(489,y+4),x,y-1);
+   g.lineWidth=1.3;g.strokeStyle='#e2c9aa';g.stroke();
+   g.beginPath();g.ellipse(x+(x<704?-1.8:1.8),y+.1,4.1,2.45,(y-489)*.022,0,Math.PI*2);
+   g.fillStyle='#d4a380';g.fill();g.lineWidth=.6;g.strokeStyle='#92654c';g.stroke();
+   g.globalAlpha=1;
+  }
   let noraPresent=null,noraSpeaking=false,noraWatched=null,noraAnimation=0,noraGaze=0,noraTalkEnd=null;
+  let pageTimer=0,pageFrame=0,pageTalk=null;
   function paintNora(frame,t){
    const {ctx,down,up,loaded,raised}=frame;
    if(!loaded)return;
@@ -229,11 +285,43 @@
    ctx.globalCompositeOperation='lighter';ctx.globalAlpha=t;ctx.drawImage(up,0,0,288,join,0,0,288,join);
    ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
   }
+  function clearPage(){
+   clearTimeout(pageTimer);pageTimer=0;
+   if(pageFrame)cancelAnimationFrame(pageFrame);pageFrame=0;
+   if(pageFx)pageFx.hidden=true;
+   host.dataset.noraPage='idle';
+   const waiting=pageTalk;pageTalk=null;if(waiting)waiting('canceled');
+  }
+  function schedulePage(delay){
+   if(!pageCtx||pageTimer||pageFrame||!noraWatched||noraSpeaking||doc.hidden||reduced())return;
+   pageTimer=setTimeout(()=>{
+    pageTimer=0;
+    const look=noraWatched;
+    if(!look||noraSpeaking||doc.hidden||reduced())return;
+    if(noraAnimation||noraGaze>0||!noraSprites[look]?.loaded){schedulePage(1800);return;}
+    const start=performance.now();
+    const draw=now=>{
+     pageFrame=0;
+     if(noraWatched!==look||noraSpeaking||doc.hidden||reduced()){clearPage();return;}
+     const dt=now-start;
+     if(dt<1060){
+      pageFx.hidden=false;host.dataset.noraPage=dt<230?'reach':dt<800?'turn':'settle';
+      paintPage(dt);pageFrame=requestAnimationFrame(draw);return;
+     }
+     pageFx.hidden=true;host.dataset.noraPage='idle';
+     const waiting=pageTalk;pageTalk=null;
+     if(waiting)noraLookForTalk().then(waiting);
+     else schedulePage(21000+Math.random()*8000);
+    };
+    pageFrame=requestAnimationFrame(draw);
+   },delay);
+  }
   function stopNoraFrames(){if(noraAnimation)cancelAnimationFrame(noraAnimation);noraAnimation=0;}
   function noraPose(frame,gaze,phase){
    noraGaze=gaze;paintNora(frame,gaze);host.dataset.noraPose=phase;
   }
   function cancelNoraLook(){
+   clearPage();
    stopNoraFrames();
    if(noraTalkEnd){const done=noraTalkEnd;noraTalkEnd=null;done('canceled');}
    noraGaze=0;
@@ -243,6 +331,8 @@
   function noraLookForTalk(){
    const look=noraWatched,frame=noraSprites?.[look];
    if(!frame||noraSpeaking||reduced()||doc.hidden||!frame.loaded||!frame.raised)return Promise.resolve('skip');
+   if(pageFrame)return new Promise(resolve=>{pageTalk=resolve;});
+   clearTimeout(pageTimer);pageTimer=0;
    // Keep her current angle if an ambient glance is already in progress.
    // Once she is looking at the player, hold that pose until dialogue opens.
    stopNoraFrames();
@@ -283,12 +373,13 @@
    // A fresh view of the occupied counter cues one look. Weather, UI re-render,
    // and closing dialogue are not fresh arrivals and never restart it.
    if(watched!==noraWatched){cancelNoraLook();noraWatched=watched;if(!noraSpeaking)lookUpOnce(watched);}
-   if(noraSpeaking&&(noraAnimation||noraGaze>0))cancelNoraLook();
+   if(noraSpeaking&&(noraAnimation||noraGaze>0||pageTimer||pageFrame))cancelNoraLook();
+   if(!noraTalkEnd)schedulePage(6500);
    const look=noraSpeaking?null:watched;
    for(const [id,{i}] of Object.entries(noraSprites))i.hidden=look!==id;
    host.dataset.noraSceneLook=look||'off';
   }
-  doc.addEventListener('visibilitychange',()=>{if(doc.hidden)cancelNoraLook();});
+  doc.addEventListener('visibilitychange',()=>{if(doc.hidden)cancelNoraLook();else syncNora();});
   function setNoraDialogue(open){noraSpeaking=!!open;syncNora();}
   const overview=new Image();overview.src=outside;const streetImages=Object.fromEntries(Object.entries(streetArt).map(([k,v])=>{const i=new Image();i.src=v;return [k,i];}));
   let activeScene='', facing='front', reverse=false, angleNow=0, animateId=0;
@@ -387,6 +478,7 @@
     const noraBrightness=Math.min(1.02,.29+.88*rearAmbient);
     const noraFilter='brightness('+noraBrightness.toFixed(3)+') saturate('+(.73+.15*daylight).toFixed(3)+') sepia('+(warm*.10).toFixed(3)+')';
     for(const {i} of Object.values(noraSprites))i.style.filter=noraFilter;
+    if(pageFx)pageFx.style.filter=noraFilter;
    }
    if(folded)folded.style.filter=reverse?rearFilter:roomFilter;
    if(wallLight&&leftLight&&oilLight){
