@@ -43,16 +43,28 @@
   #residenceLobbyLive .lobby-layer{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;transform-origin:0 0}
   #residenceLobbyLive .lobby-sun-plane{position:absolute;inset:0;pointer-events:none;overflow:hidden;mix-blend-mode:screen;clip-path:polygon(48% 80%,70% 76%,79% 76%,89% 88%,89% 100%,48% 100%)}
   #residenceLobbyLive .lobby-sun-plane img{transform-origin:74% 84%;transition:transform .8s ease,opacity .65s ease,filter .65s ease}
-  @media(prefers-reduced-motion:reduce){#residenceLobbyLive .lobby-sun-plane img{transition:none}}
+  #residenceLobbyLive .lobby-room-light{transition:filter .75s ease}
+  #residenceLobbyLive .lobby-lamp-glow{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;opacity:0;transition:opacity .52s ease;
+   background:radial-gradient(ellipse 4px 7px at 77.7% 36.8%,#ffe5a7 7%,#ffa64ea0 68%,transparent 100%),
+    radial-gradient(ellipse 2px 4px at 51.1% 41.3%,#ffe5a7 9%,#ffa34eb0 60%,transparent 100%),
+    radial-gradient(ellipse 120px 112px at 77.8% 40.7%,#ff971d63 0%,#e67c2224 51%,transparent 100%),
+    radial-gradient(ellipse 82px 80px at 51.2% 44%,#ffab443f 0%,#d46d1819 56%,transparent 100%),
+    radial-gradient(ellipse 162px 49px at 78% 83%,#ffad4626 0%,transparent 100%)}
+  @media(prefers-reduced-motion:reduce){#residenceLobbyLive .lobby-sun-plane img,#residenceLobbyLive .lobby-room-light,#residenceLobbyLive .lobby-lamp-glow{transition:none}}
+
   `;
   doc.head.append(css);
   const host=doc.createElement('div');host.id='residenceLobbyLive';host.hidden=true;host.setAttribute('aria-hidden','true');
   const island=doc.createElement('div');island.className='lobby-island';host.append(island);stage.append(host);
   const layer=(url,where=island)=>{const i=new Image();i.className='lobby-layer';i.alt='';i.src=url;where.append(i);return i;};
-  const outside=asset('outside.webp'),pane=exterior.mountPaneWeather(island,outside,{mask:asset('apertures.png')});
-  const room=layer(asset('lobby.webp')),door=layer(asset('door.webp')),hinges=layer(asset('hinges.webp'));
+  const outside=asset('outside.webp'),pane=exterior.mountPaneWeather(island,outside,{mask:asset('apertures-refined.png')});
+  const room=layer(asset('lobby-refined.webp')),door=layer(asset('door.webp')),hinges=layer(asset('hinges.webp'));
+  const indoorLayers=[room,door,hinges];for(const layer of indoorLayers)layer.classList.add('lobby-room-light');
   const sunPane=doc.createElement('div');sunPane.className='lobby-sun-plane';island.append(sunPane);
   const sun=layer(asset('sun-branch.png'),sunPane);
+  const lampGlow=doc.createElement('div');lampGlow.className='lobby-lamp-glow';island.append(lampGlow);
+  const lampMask='url("'+asset('lobby-refined.webp')+'") center / 100% 100% no-repeat';
+  lampGlow.style.setProperty('-webkit-mask',lampMask);lampGlow.style.mask=lampMask;
   const street=exterior.mountPaneWeather(island,streetArt.front);street.hidden=true;
   const overview=new Image();overview.src=outside;const streetImages=Object.fromEntries(Object.entries(streetArt).map(([k,v])=>{const i=new Image();i.src=v;return [k,i];}));
   let activeScene='', facing='front', angleNow=0, animateId=0;
@@ -69,7 +81,7 @@
     requestAnimationFrame(step);
    });
   }
-  function update(scene,nextFacing,{light,visible,minute}){
+  function update(scene,nextFacing,{light,visible,minute,lamp=false}){
    const streetMode=scene==='rental-street',show=scene==='rental-lobby'||streetMode;
    if(scene!==activeScene){animateId++;setDoor(0);activeScene=scene;}
    host.hidden=!show;if(!show)return;
@@ -77,9 +89,19 @@
    const next=Object.hasOwn(streetArt,nextFacing)?nextFacing:'front';
    if(next!==facing){facing=next;street.firstElementChild.style.backgroundImage='url("'+streetArt[facing]+'")';}
    host.dataset.facing=facing;
-   pane.hidden=streetMode;room.hidden=door.hidden=hinges.hidden=sunPane.hidden=streetMode;street.hidden=!streetMode;
+   pane.hidden=streetMode;room.hidden=door.hidden=hinges.hidden=sunPane.hidden=lampGlow.hidden=streetMode;street.hidden=!streetMode;
    exterior.paintPaneWeather(streetMode?street:pane,light,visible,minute);
    const t=(minute%1440+1440)%1440;
+   // Indoor surfaces receive ambient bounce; the pane layer is left independent.
+   const daylight=clamp((light.outsideBrightness-.10)/.98);
+   const warm=Number(exterior.paneTwilight(minute,visible.kind).opacity);
+   const ambient=.31+.69*Math.pow(daylight,.71);
+   const lit=Math.min(1.02,ambient+(lamp?.12*(1-daylight):0));
+   const saturation=.55+.45*daylight+warm*.10;
+   const roomFilter='brightness('+lit.toFixed(3)+') saturate('+saturation.toFixed(3)+') sepia('+(warm*.23).toFixed(3)+')';
+   for(const layer of indoorLayers)layer.style.filter=roomFilter;
+   lampGlow.style.opacity=!streetMode&&lamp?(.50+.50*(1-daylight)).toFixed(3):'0';
+   host.dataset.ambient=lit.toFixed(3);host.dataset.lamp=lamp?'on':'off';
    const weatherRay=({clear:1,cloudy:.10,fog:0,drizzle:0,rain:0,snow:0,storm:0,blizzard:0})[visible.kind]??0;
    const rise=clamp((t-430)/100),fall=clamp((1100-t)/150);
    const progress=clamp((t-510)/520);
@@ -97,7 +119,7 @@
    const pieces=activeScene==='rental-street'?[streetImages[facing]]:[overview,room,door,hinges];
    if(pieces.some(i=>!i.complete||!i.naturalWidth))return false;
    g.clearRect(0,0,w,h);
-   pieces.forEach(i=>g.drawImage(i,0,0,w,h));
+   pieces.forEach(i=>{g.save();try{g.filter=i.style.filter||'none';g.drawImage(i,0,0,w,h);}finally{g.restore();}});
    if(activeScene==='rental-lobby'&&sun.complete&&sun.naturalWidth&&Number(sun.style.opacity)>0){g.save();g.globalAlpha=Number(sun.style.opacity);g.globalCompositeOperation='screen';g.drawImage(sun,0,0,w,h);g.restore();}
    return true;
   }
@@ -108,6 +130,7 @@
     if(nx>.065&&nx<.22&&ny>.17&&ny<.92)return 'street-door';
     if(nx>.31&&nx<.395&&ny>.30&&ny<.56)return 'lobby-window';
     if(nx>.53&&nx<.595&&ny>.47&&ny<.58)return 'stairs';
+    if((nx>.757&&nx<.805&&ny>.30&&ny<.415)||(nx>.496&&nx<.523&&ny>.39&&ny<.45))return 'lobby-lamp';
     if(nx>.74&&nx<.95&&ny>.55&&ny<.83)return 'lobby-sofa';
    }
    if(activeScene==='rental-street'&&facing==='back'&&nx>.63&&nx<.73&&ny>.60&&ny<.92)return 'return';

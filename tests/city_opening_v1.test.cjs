@@ -46,6 +46,11 @@ const corridorSave=JSON.parse(JSON.stringify(b));ck(save.valid(corridorSave),'ol
 const onCorridor=b.worldMinutes;
 act(b,'stairs','downstairs');ck(b.scene==='rental-lobby'&&b.worldMinutes===onCorridor+3,'stairs lead to 1F lobby');
 ck(save.write(local,b)&&save.load(local).state.scene==='rental-lobby','lobby can be saved and resumed');
+ck(!c.isOpen(b,'lobby-lamp'),'older lobby saves default to lamps off');
+const beforeLamp=b.worldMinutes;
+ck(act(b,'lobby-lamp','lobby-lamp-on').minutes===0&&b.worldMinutes===beforeLamp&&c.isOpen(b,'lobby-lamp'),'wall lamps are independent and instantaneous');
+ck(save.write(local,b)&&c.isOpen(save.load(local).state,'lobby-lamp'),'lobby lamp state survives reload');
+ck(act(b,'lobby-lamp','lobby-lamp-off').ok&&!c.isOpen(b,'lobby-lamp'),'can switch wall lamps off');
 act(b,'street-door','exit-lobby');ck(b.scene==='rental-street'&&b.worldMinutes===onCorridor+3,'street route retains elapsed time');
 ck(save.valid(JSON.parse(JSON.stringify(b))),'old street scene remains compatible');
 act(b,'return','return');ck(b.scene==='rental-lobby','street connects back via lobby');
