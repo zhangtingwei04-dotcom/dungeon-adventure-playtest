@@ -76,12 +76,20 @@
    background:radial-gradient(ellipse 9px 13px at 42% 36.65%,#ffe2a392 0%,#ffb8577a 60%,#d9823439 100%)}
   @media(prefers-reduced-motion:reduce){#residenceLobbyLive .lobby-reverse-light{transition:none}}
   #residenceLobbyLive .lobby-counter-key{position:absolute;pointer-events:none;object-fit:fill}
-  #residenceLobbyLive .lobby-lamp-glow{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;opacity:0;transition:opacity .52s ease;
-   background:radial-gradient(ellipse 4px 7px at 77.7% 36.8%,#ffe5a7 7%,#ffa64ea0 68%,transparent 100%),
-    radial-gradient(ellipse 1.65px 3.1px at 513.5px 237px,#ffe5a7 9%,#ffa34eb0 60%,transparent 100%),
-    radial-gradient(ellipse 120px 112px at 77.8% 40.7%,#ff971d63 0%,#e67c2224 51%,transparent 100%),
-    radial-gradient(ellipse 82px 80px at 513.5px 244px,#ffab443f 0%,#d46d1819 56%,transparent 100%),
-    radial-gradient(ellipse 162px 49px at 78% 83%,#ffad4626 0%,transparent 100%)}
+  /* Match the upstairs fixtures: the individual glass panes light up, with
+     small warm pools on the wall and floor. The metal ribs stay in the base art. */
+  #residenceLobbyLive .lobby-lamp-glow{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;opacity:0;transition:opacity .42s ease;
+   background:radial-gradient(ellipse 85px 91px at 776px 212px,#ffad524c 0%,#ee8a2729 43%,transparent 100%),
+    radial-gradient(ellipse 45px 39px at 513px 241px,#ffb15551 0%,#eb8d2d20 52%,transparent 100%),
+    radial-gradient(ellipse 136px 68px at 78% 79%,#ffa84a32 0%,#e0882c18 53%,transparent 100%),
+    radial-gradient(ellipse 52px 23px at 51% 57%,#ffad4c25 0%,transparent 100%)}
+  #residenceLobbyLive .lobby-lamp-glow::before,#residenceLobbyLive .lobby-lamp-glow::after{content:'';position:absolute;inset:0;pointer-events:none}
+  #residenceLobbyLive .lobby-lamp-glow::before{
+   clip-path:path("M764 201 L770.7 200 L772.8 216 L767.5 216 Z M772.6 200 L780.5 200 L779.8 216.4 L774.3 216.4 Z M782.3 200 L788.1 201 L784.6 216.2 L781.4 216.2 Z");
+   background:radial-gradient(ellipse 16px 13px at 776px 208px,#fff5cbf2 2%,#ffce83df 49%,#ee963aa0 100%)}
+  #residenceLobbyLive .lobby-lamp-glow::after{
+   clip-path:path("M508.6 233.7 L511 233.2 L511.8 240 L510 239.8 Z M511.9 233.1 L515 233.1 L514.6 240 L512.6 240 Z M515.9 233.1 L518.1 233.5 L516.7 239.7 L515.4 240 Z");
+   background:radial-gradient(ellipse 6.5px 5px at 513.5px 236.5px,#fff1c2f0 2%,#ffc577d1 52%,#e78b379c 100%)}
   @media(prefers-reduced-motion:reduce){#residenceLobbyLive .lobby-sun-plane img,#residenceLobbyLive .lobby-room-light,#residenceLobbyLive .lobby-lamp-glow{transition:none}}
 
   `;
@@ -190,7 +198,7 @@
     oilLight.style.opacity=counterLit?'1':'0';
    }
    host.dataset.oilLamp=reverse&&counterLit?'on':'off';
-   lampGlow.style.opacity=!streetMode&&lamp?(.50+.50*(1-daylight)).toFixed(3):'0';
+   lampGlow.style.opacity=!streetMode&&lamp?(.80+.20*(1-daylight)).toFixed(3):'0';
    host.dataset.ambient=lit.toFixed(3);host.dataset.lamp=lamp?'on':'off';
    const weatherRay=({clear:1,cloudy:.10,fog:0,drizzle:0,rain:0,snow:0,storm:0,blizzard:0})[visible.kind]??0;
    const rise=clamp((t-430)/100),fall=clamp((1100-t)/150);
