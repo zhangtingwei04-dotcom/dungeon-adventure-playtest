@@ -220,10 +220,15 @@
    :null;
   function showOil(on){
    if(oilLight)oilLight.style.opacity=on?'1':'0';
-   host.dataset.oilLamp=reverse&&on?'on':'off';
+   const value=reverse&&on?'on':'off';
+   if(host.dataset.oilLamp!==value){
+    host.dataset.oilLamp=value;
+    doc.dispatchEvent(new CustomEvent('lantern:lobby-oil'));
+   }
   }
-  const lampTrial=reverseArt&&!shelf&&new URLSearchParams(doc.defaultView.location.search).get('nora-lamp-test')==='1'
-   ?window.DungeonNoraLampTrialV1?.mount({island,host,reduced,showLamp:showOil,
+  const lampTest=new URLSearchParams(doc.defaultView.location.search).get('nora-lamp-test')==='1';
+  const lampTrial=reverseArt&&!shelf
+   ?window.DungeonNoraLampTrialV1?.mount({island,host,reduced,showLamp:showOil,trial:lampTest,
      idle:()=>!noraAnimation&&!noraTalkEnd&&noraGaze===0,refresh:()=>syncNora()})
    :null;
   let lampTrialState=null;

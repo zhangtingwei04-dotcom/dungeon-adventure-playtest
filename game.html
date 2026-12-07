@@ -8291,7 +8291,7 @@ function captureCityWashroomEnvironment(){
 function syncCityScene(){
  cityApplyArrivalView();
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=362-nora-lamp-trial'+(noraShelfTest?'&nora-shelf-test=1':'')+(noraLampTest?'&nora-lamp-test=1':'')+(lobbyTurnEnabled?'&lobby-turn=1':'')+(['1','inbound','mixed','left-return','all'].includes(new URLSearchParams(location.search).get('passerby-trial'))?'&passerby-trial='+new URLSearchParams(location.search).get('passerby-trial'):'')+(new URLSearchParams(location.search).get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(rightActionsTrialEnabled?'&window-twilight=1':'')+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=syncCityScene;stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=363-nora-lamp-evening'+(noraShelfTest?'&nora-shelf-test=1':'')+(noraLampTest?'&nora-lamp-test=1':'')+(lobbyTurnEnabled?'&lobby-turn=1':'')+(['1','inbound','mixed','left-return','all'].includes(new URLSearchParams(location.search).get('passerby-trial'))?'&passerby-trial='+new URLSearchParams(location.search).get('passerby-trial'):'')+(new URLSearchParams(location.search).get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(rightActionsTrialEnabled?'&window-twilight=1':'')+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=()=>{cityFrame.contentDocument?.addEventListener('lantern:lobby-oil',()=>queueMicrotask(cityRefreshLobbyStatus));syncCityScene();};stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -9410,6 +9410,11 @@ function renderStableWashroomDock(host){
   else delete button.dataset.washroomTrialBack;
  });
 }
+function cityRefreshLobbyStatus(){
+ if(s.scene!=='rental-lobby'||cityLobbyFacing!=='counter')return;
+ const info=document.querySelector('[data-live-lobby-status]');
+ if(info)info.textContent='室內狀態：'+cityIndoorStatus(s).join(' · ');
+}
 function cityIndoorStatus(actor){
  if(actor.scene==='rental-room'){
   const curtain={open:'窗簾已拉開',half:'窗簾半開',closed:'窗簾已拉上'}[cityCore.curtainState(actor)];
@@ -9419,7 +9424,9 @@ function cityIndoorStatus(actor){
   const weather=window.DungeonWeatherV1,minute=previewLightMinute();
   const brightness=weather?.visualAt(weather.seedFor(actor),actor.worldMinutes,actor.scene,{kind:previewWeather,lightMinute:minute}).light.outsideBrightness;
   const lights=cityCore.lobbyLighting(actor,{minute,brightness});
-  return [lights.wallOn?'大廳壁燈亮著':'大廳壁燈已熄滅',...(lobbyTurnEnabled&&cityLobbyFacing==='counter'?[lights.clerkOnDuty?'櫃檯值班中':'櫃檯休息中',...(noraLampTest?[]:[lights.counterOil?'櫃檯油燈亮著':'櫃檯油燈已熄滅'])]:[])];
+  const live=cityFrame?.contentDocument?.querySelector('#residenceLobbyLive[data-lobby-facing="counter"]:not([hidden])')?.dataset.oilLamp;
+  const oil=live?live==='on':lights.counterOil;
+  return [lights.wallOn?'大廳壁燈亮著':'大廳壁燈已熄滅',...(lobbyTurnEnabled&&cityLobbyFacing==='counter'?[lights.clerkOnDuty?'櫃檯值班中':'櫃檯休息中',oil?'櫃檯油燈亮著':'櫃檯油燈已熄滅']:[])];
  }
  if(actor.scene==='rental-corridor')return [cityCore.lightState(actor,'corridor-lamps',{minute:previewLightMinute()??actor.worldMinutes})?'走廊壁燈亮著':'走廊壁燈已熄滅'];
  if(actor.scene==='rental-washroom-entry')return [cityCore.objectOccupancy(actor,'entry-basin','wash-up').busy?'洗手台暫不可用':'洗手台可使用'];
@@ -9515,6 +9522,7 @@ function renderPlaceDrawer(){
   const states=cityIndoorStatus(s);
   if(states.length){
    const info=document.createElement('p');info.className='location-weather-info location-indoor-status';
+   if(s.scene==='rental-lobby')info.dataset.liveLobbyStatus='';
    info.textContent='室內狀態：'+states.join(' · ');summary.appendChild(info);
   }
  }else if(currentWeather){
