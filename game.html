@@ -5684,9 +5684,12 @@ const BAG_TRIAL=CITY_NATIVE&&!AINO_TRIAL&&new URLSearchParams(location.search).g
 const noraDayTest=CITY_NATIVE&&new URLSearchParams(location.search).get('nora-day-test')==='1'&&
  new URLSearchParams(location.search).get('lobby-turn')!=='0'&&
  !['nora-shelf-test','nora-lamp-test','nora-early-test','nora-ledger-test','nora-ledger-shift','aino-trial','bag-trial'].some(k=>new URLSearchParams(location.search).has(k));
+const noraClockTest=noraDayTest&&new URLSearchParams(location.search).get('nora-clock-test')==='1';
+const noraClockStart=1296,noraClockEnd=1302,noraClockStepMs=4000;
 const noraDayStages=Object.freeze([[480,'開班'],[490,'早班'],[720,'午休'],[870,'午後值班'],[1298,'收班'],[1302,'下班後']]);
 const noraDayStart=new URLSearchParams(location.search).get('nora-outfit')==='moss'?1440:0;
 const noraDayClosing=noraDayTest&&new URLSearchParams(location.search).get('nora-day-start')==='closing';
+const noraClockKey='lantern:nora-clock-preview:v1:'+noraDayStart;
 const noraDaySlice=noraDayClosing?':closing':'';
 const noraDayStageKey='lantern:nora-day-preview:v1:stage:'+noraDayStart+noraDaySlice;
 let noraDayStage=noraDayClosing?4:0;
@@ -8309,7 +8312,7 @@ function captureCityWashroomEnvironment(){
 function syncCityScene(){
  cityApplyArrivalView();
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=374-nora-moss-walk'+(noraDayTest?'&nora-day-test=1':'')+(noraDayClosing?'&nora-day-start=closing':'')+(noraMossTest?'&nora-outfit=moss':'')+(noraMailTest?'&nora-mail-test=1':'')+(noraSeatedLookTest?'&nora-seated-look-test=1':'')+(noraShelfTest?'&nora-shelf-test=1':'')+(noraLampTest?'&nora-lamp-test=1':'')+(noraEarlyTest?'&nora-early-test=1':'')+(noraShiftLedgerTest?'&nora-ledger-shift=1':noraLedgerTest&&!noraDayTest?'&nora-ledger-test=1':'')+(lobbyTurnEnabled?'&lobby-turn=1':'')+(['1','inbound','mixed','left-return','all'].includes(new URLSearchParams(location.search).get('passerby-trial'))?'&passerby-trial='+new URLSearchParams(location.search).get('passerby-trial'):'')+(new URLSearchParams(location.search).get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(rightActionsTrialEnabled?'&window-twilight=1':'')+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=()=>{cityFrame.contentDocument?.addEventListener('lantern:lobby-oil',()=>queueMicrotask(cityRefreshLobbyStatus));cityFrame.contentDocument?.addEventListener('lantern:nora-close',()=>queueMicrotask(cityRefreshNoraAvailability));cityFrame.contentDocument?.addEventListener('lantern:nora-early',()=>queueMicrotask(cityRefreshNoraAvailability));cityFrame.contentDocument?.addEventListener('lantern:nora-ledger',()=>queueMicrotask(cityRefreshNoraLedger));syncCityScene();};stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=375-nora-clock'+(noraDayTest?'&nora-day-test=1':'')+(noraClockTest?'&nora-clock-test=1':'')+(noraDayClosing?'&nora-day-start=closing':'')+(noraMossTest?'&nora-outfit=moss':'')+(noraMailTest?'&nora-mail-test=1':'')+(noraSeatedLookTest?'&nora-seated-look-test=1':'')+(noraShelfTest?'&nora-shelf-test=1':'')+(noraLampTest?'&nora-lamp-test=1':'')+(noraEarlyTest?'&nora-early-test=1':'')+(noraShiftLedgerTest?'&nora-ledger-shift=1':noraLedgerTest&&!noraDayTest?'&nora-ledger-test=1':'')+(lobbyTurnEnabled?'&lobby-turn=1':'')+(['1','inbound','mixed','left-return','all'].includes(new URLSearchParams(location.search).get('passerby-trial'))?'&passerby-trial='+new URLSearchParams(location.search).get('passerby-trial'):'')+(new URLSearchParams(location.search).get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(rightActionsTrialEnabled?'&window-twilight=1':'')+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=()=>{cityFrame.contentDocument?.addEventListener('lantern:lobby-oil',()=>queueMicrotask(cityRefreshLobbyStatus));cityFrame.contentDocument?.addEventListener('lantern:nora-close',()=>queueMicrotask(cityRefreshNoraAvailability));cityFrame.contentDocument?.addEventListener('lantern:nora-early',()=>queueMicrotask(cityRefreshNoraAvailability));cityFrame.contentDocument?.addEventListener('lantern:nora-ledger',()=>queueMicrotask(cityRefreshNoraLedger));syncCityScene();};stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
  if(noraMailTest)syncNoraMailTrial();
 }
@@ -9106,11 +9109,11 @@ function renderSceneActionDock(host){
   const talk=add('與櫃檯的諾拉交談',cityTalkNora,'primary');talk.dataset.cityNpc='nora';talk.hidden=cityNoraClosingUnavailable()||cityNoraEarlyUnavailable();if(talk.hidden){talk.style.setProperty('display','none','important');talk.setAttribute('aria-hidden','true');}
  }
  if(noraMailTest&&noraMailOffered&&noraMailPhase!=='received'&&cityLobbyFacing==='counter'&&noraMailAvailable())add('找諾拉領信',cityNoraMailHandoff,'event');
- if(noraLedgerTest&&s.scene==='rental-lobby'&&cityLobbyFacing==='counter'&&cityCore.noraCounter(s).available&&(noraDayTest||!cityNoraClosingUnavailable())){
+ if(noraLedgerTest&&!noraClockTest&&s.scene==='rental-lobby'&&cityLobbyFacing==='counter'&&cityCore.noraCounter(s).available&&(noraDayTest||!cityNoraClosingUnavailable())){
   const check=add('測試：請諾拉查帳',()=>cityFrame?.contentWindow?.DungeonCitySceneRendererV1?.queueNoraLedgerCheck?.(),'event');
   check.dataset.ledgerTest='1';check.disabled=cityFrame?.contentDocument?.querySelector('#residenceLobbyLive')?.dataset.noraLedgerState!=='ready';
  }
- if(noraDayTest&&s.scene==='rental-lobby'&&noraDayStage+1<noraDayStages.length){
+ if(noraDayTest&&!noraClockTest&&s.scene==='rental-lobby'&&noraDayStage+1<noraDayStages.length){
   const [minute,label]=noraDayStages[noraDayStage+1];
   add('測試：前往'+label,()=>{
    if(cityBusy||noraTalkPending||activeDialogueSurface())return;
@@ -9120,7 +9123,7 @@ function renderSceneActionDock(host){
    window.DungeonGameTimeV1.advance(s,noraDayStart+minute-s.worldMinutes,{reason:'nora-day-test'});
    cityLobbyFacing='counter';render();
   },'event');
- }else if(noraDayTest&&s.scene==='rental-lobby'){
+ }else if(noraDayTest&&!noraClockTest&&s.scene==='rental-lobby'){
   add(noraDayClosing?'測試：重看收班':'測試：重看一日值班',()=>{
    try{
     sessionStorage.removeItem(noraDayStageKey);
@@ -9927,7 +9930,12 @@ function loadCityNative(){
    actor.noraDayPreview=true;
    try{const stored=sessionStorage.getItem(noraDayStageKey),saved=Number(stored);if(stored!==null&&Number.isInteger(saved)&&noraDayStages[saved])noraDayStage=saved;}catch{}
   }
-  const minute=noraDayTest?noraDayStart+noraDayStages[noraDayStage][0]:noraMossTest?1440+14*60+30:490;
+  let minute=noraDayTest?noraDayStart+noraDayStages[noraDayStage][0]:noraMossTest?1440+14*60+30:490;
+  if(noraClockTest){
+   let offset=noraClockStart;
+   try{const raw=sessionStorage.getItem(noraClockKey),saved=Number(raw);if(raw!==null&&Number.isInteger(saved)&&saved>=noraClockStart)offset=saved;}catch{}
+   minute=noraDayStart+offset;
+  }
   clock.advance(actor,minute-actor.worldMinutes,{reason:'nora-seated-test'});
   return actor;
  }
@@ -12560,9 +12568,34 @@ function drawLocationThumbnail(ms){
 }
 
 function size(){const d=Math.min(devicePixelRatio||1,1.5);can.width=Math.floor(W*d);can.height=Math.floor(H*d);ctx.setTransform(d,0,0,d,0,0);}size();window.addEventListener('resize',()=>{size();refreshSceneFraming();renderHotspots();});refreshSceneFraming();const wildlifeMotionQuery=window.matchMedia('(prefers-reduced-motion: reduce)');if(renderPerf)Object.defineProperty(window,'DungeonPerformanceSnapshotV1',{value:()=>renderPerf.snapshot({scene:s.scene,thumbnailCache:locationThumbAssets.size(),thumbnailCacheLimit:24,domNodes:document.getElementsByTagName('*').length,heapBytes:performance.memory?.usedJSHeapSize??null,hidden:document.hidden,adaptiveQuality:adaptiveQuality.snapshot(),runtimeFaults:runtimeFaults.snapshot(),saveState:window.DungeonSaveV1.diagnostics().state})});
+// Short automatic review clock. Uses the normal world-time engine, but
+// persists only its own minute in this tab and never ticks in the main campaign.
+let noraClockNext=0;
+function tickNoraClock(ms){
+ if(s.worldMinutes>=noraDayStart+noraClockEnd)return;
+ if(!cityFrame?.contentDocument?.querySelector('#residenceLobbyLive')?.dataset.noraLedgerCycle||
+    cityBusy||noraTalkPending||activeDialogueSurface()||!$('menuVeil').classList.contains('hidden')){
+  noraClockNext=0;return;
+ }
+ const phase=cityFrame.contentDocument.querySelector('#residenceLobbyLive').dataset.noraLedgerCycle;
+ // Let the whole exit finish before another automatic minute advances.
+ if(['close','rise','extinguish','pick-up','leave'].includes(phase)){noraClockNext=0;return;}
+ if(!noraClockNext)noraClockNext=ms+noraClockStepMs;
+ if(ms<noraClockNext)return;
+ noraClockNext=ms+noraClockStepMs;
+ window.DungeonGameTimeV1.advance(s,1,{reason:'nora-clock-preview'});
+ render();
+}
+if(noraClockTest){
+ window.DungeonEventsV1.on('time.advanced','preview.nora-clock',(actor)=>{
+  if(actor===s){try{sessionStorage.setItem(noraClockKey,String(actor.worldMinutes-noraDayStart));}catch{}}
+ });
+ document.addEventListener('visibilitychange',()=>{noraClockNext=0;});
+}
 function frame(ms){
  requestAnimationFrame(frame);
  if(document.hidden){runVisual('wildlife',()=>window.DungeonSceneEnvironmentV1?.tickWildlife(ms,false));return;}
+ if(noraClockTest)tickNoraClock(ms);
  adaptiveQuality.sample(ms);renderPerf?.frame(ms);
  if(!CITY_NATIVE)runVisual('wildlife',()=>window.DungeonSceneEnvironmentV1?.tickWildlife(ms,s.scene==='wreck'&&!wildlifeMotionQuery.matches,previewWeather||currentWeather?.kind||'clear'));
  if(ms-last>68){
@@ -12574,7 +12607,7 @@ function frame(ms){
  }
 }if(CITY_NATIVE){
  $('startVeil').classList.add('hidden');
- if(noraSeatedLookTest){$('restartBtn').hidden=true;$('menuStatus').textContent=(noraDayTest?'諾拉一日值班測試':noraMailTest?'諾拉交信測試':'諾拉抬頭測試')+'：不讀寫正式旅程。';}
+ if(noraSeatedLookTest){$('restartBtn').hidden=true;$('menuStatus').textContent=(noraClockTest?'諾拉收班時鐘測試':noraDayTest?'諾拉一日值班測試':noraMailTest?'諾拉交信測試':'諾拉抬頭測試')+'：不讀寫正式旅程。';}
  if(AINO_TRIAL){sceneActionView={actor:s,scene:s.scene};$('restartBtn').hidden=true;$('menuStatus').textContent='艾諾獨立測試：不會覆寫正式旅程。';ainoTrialLinks($('menuVeil').querySelector('.panel'));}
  for(const id of ['importBtn','restorePreviousBtn','exportPreviousBtn','exportBtn','battlePlaytestBtn'])if($(id))$(id).hidden=true;
  const home=document.createElement('a');home.className='choice';home.href='./';home.textContent='返回遊戲主選單';$('menuVeil').querySelector('.panel').appendChild(home);
@@ -12584,7 +12617,7 @@ function frame(ms){
   const fullHalf=params.get('portrait-full-half')==='1';
   const aligned=params.get('portrait-aligned')==='1';
   const resumePortrait=params.get('portrait-layers')==='1'&&(fullHalf||concept||params.get('portrait-system')==='1');
-  history.replaceState(null,'',location.pathname+'?campaign=city'+(noraDayTest?'&nora-day-test=1':'')+(noraDayClosing?'&nora-day-start=closing':'')+(noraMossTest?'&nora-outfit=moss':'')+(noraMailTest?'&nora-mail-test=1':noraSeatedLookTest&&!noraDayTest?'&nora-seated-look-test=1':'')+(noraShelfTest?'&nora-shelf-test=1':'')+(noraLampTest?'&nora-lamp-test=1':'')+(noraEarlyTest?'&nora-early-test=1':'')+(noraShiftLedgerTest?'&nora-ledger-shift=1':noraLedgerTest&&!noraDayTest?'&nora-ledger-test=1':'')+(params.get('lobby-trial')==='1'?'&lobby-trial=1':'')+(params.get('lobby-turn')==='0'?'&lobby-turn=0':'')+(['1','inbound','mixed','left-return','all'].includes(params.get('passerby-trial'))?'&passerby-trial='+params.get('passerby-trial'):'')+(params.get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:'')+(params.get('nora-portrait-test')==='1'?'&nora-portrait-test=1':'')+(aligned?'&portrait-aligned=1'+(params.get('portrait-hair-test')==='1'?'&portrait-hair-test=1':'')+(params.get('portrait-pendant-test')==='1'?'&portrait-pendant-test=1':'')+(params.get('portrait-bureau-test')==='1'?'&portrait-bureau-test=1':'')+(params.get('portrait-outfit-test')==='1'?'&portrait-outfit-test=1'+(params.get('portrait-neck-fit')==='1'?'&portrait-neck-fit=1':''):''):'')+(resumePortrait?'&portrait-layers=1&'+(fullHalf?'portrait-full-half=1':concept?'portrait-concept=1':'portrait-system=1'):''));
+  history.replaceState(null,'',location.pathname+'?campaign=city'+(noraDayTest?'&nora-day-test=1':'')+(noraClockTest?'&nora-clock-test=1':'')+(noraDayClosing?'&nora-day-start=closing':'')+(noraMossTest?'&nora-outfit=moss':'')+(noraMailTest?'&nora-mail-test=1':noraSeatedLookTest&&!noraDayTest?'&nora-seated-look-test=1':'')+(noraShelfTest?'&nora-shelf-test=1':'')+(noraLampTest?'&nora-lamp-test=1':'')+(noraEarlyTest?'&nora-early-test=1':'')+(noraShiftLedgerTest?'&nora-ledger-shift=1':noraLedgerTest&&!noraDayTest?'&nora-ledger-test=1':'')+(params.get('lobby-trial')==='1'?'&lobby-trial=1':'')+(params.get('lobby-turn')==='0'?'&lobby-turn=0':'')+(['1','inbound','mixed','left-return','all'].includes(params.get('passerby-trial'))?'&passerby-trial='+params.get('passerby-trial'):'')+(params.get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:'')+(params.get('nora-portrait-test')==='1'?'&nora-portrait-test=1':'')+(aligned?'&portrait-aligned=1'+(params.get('portrait-hair-test')==='1'?'&portrait-hair-test=1':'')+(params.get('portrait-pendant-test')==='1'?'&portrait-pendant-test=1':'')+(params.get('portrait-bureau-test')==='1'?'&portrait-bureau-test=1':'')+(params.get('portrait-outfit-test')==='1'?'&portrait-outfit-test=1'+(params.get('portrait-neck-fit')==='1'?'&portrait-neck-fit=1':''):''):'')+(resumePortrait?'&portrait-layers=1&'+(fullHalf?'portrait-full-half=1':concept?'portrait-concept=1':'portrait-system=1'):''));
  }catch{}
 }
 requestAnimationFrame(frame);render();

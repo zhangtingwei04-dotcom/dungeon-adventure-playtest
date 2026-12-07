@@ -249,6 +249,7 @@
   const params=new URLSearchParams(win.location.search);
   const moss=params.get('nora-outfit')==='moss';
   const wardrobe=moss?'bun-moss':'braid-slate';
+  const clockTrial=params.get('nora-clock-test')==='1';
   const slice=params.get('nora-day-start')==='closing'?':closing':'';
   const late=img(moss?'nora-closing-moss.webp':'nora-closing-braid.webp'),front=img('nora-closing-foreground-book.webp');
   const makeLayer=(name,z)=>{
@@ -293,8 +294,8 @@
   const viewing=()=>!!state?.view;
   const occupied=()=>!!state?.look;
   const canAnimate=()=>viewing()&&occupied()&&ready()&&!state.dialogue&&!doc.hidden&&state.minute===state.actualMinute;
-  const cueName=()=>clock>=480&&clock<484?'morning':clock>=1298&&clock<1300?'evening':'';
-  const isClosed=()=>clock>=1300||clock>=1298&&seen('evening')&&mode!=='evening';
+  const cueName=()=>clock>=480&&clock<484?'morning':!clockTrial&&clock>=1298&&clock<1300?'evening':'';
+  const isClosed=()=>clock>=1300||clock>=1298&&(clockTrial||seen('evening'))&&mode!=='evening';
   const blocked=()=>mode==='morning'||mode==='evening'||mode==='check'||!!cueName()&&!seen(cueName())&&occupied()&&!state?.dialogue;
   function notify(k,v,event){if(host.dataset[k]!==v){host.dataset[k]=v;if(event)doc.dispatchEvent(new CustomEvent(event));}}
   function render(now=win.performance.now()){
@@ -353,8 +354,8 @@
    render(now);raf=win.requestAnimationFrame(tick);
   }
   function start(name){
-   if(mode||!canAnimate()||seen(name))return false;
-   remember(name);
+   if(mode||!canAnimate()||(!clockTrial||name!=='evening')&&seen(name))return false;
+   if(!clockTrial||name!=='evening')remember(name);
    if(!reduced()){mode=name;began=win.performance.now();tick(began);}
    else render();
    refreshSoon();return true;
@@ -366,7 +367,12 @@
   function sync(next){
    const nextDay=Math.floor(next.actualMinute/1440),nextClock=(next.actualMinute%1440+1440)%1440;
    const changed=day!==nextDay||clock!==nextClock;
+   // A fresh mount or a return to the counter after closing must show
+   // the settled scene, not offer the animation just because it is 21:38.
+   const crossing=clockTrial&&day===nextDay&&clock===1297&&nextClock===1298&&
+    state?.view&&state.look&&!state.dialogue&&state.minute===state.actualMinute;
    state=next;day=nextDay;clock=nextClock;
+   if(crossing&&canAnimate()&&animatedWalk()&&start('evening'))return;
    if(changed||!canAnimate())cancel();else if(!mode)render();
    schedule(cueName());
   }
