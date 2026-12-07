@@ -219,7 +219,7 @@
      idle:()=>!noraAnimation&&!noraTalkEnd&&noraGaze===0,refresh:()=>syncNora()})
    :null;
   function showOil(on){
-   on=on&&!noraClosing?.dark();
+   on=on&&!noraClosing?.dark()&&!noraShiftLedger?.dark();
    if(oilLight)oilLight.style.opacity=on?'1':'0';
    const value=reverse&&on?'on':'off';
    if(host.dataset.oilLamp!==value){
@@ -232,6 +232,7 @@
    ?window.DungeonNoraLampTrialV1?.mount({island,host,reduced,showLamp:showOil,trial:lampTest,
      idle:()=>!noraAnimation&&!noraTalkEnd&&noraGaze===0,refresh:()=>syncNora()})
    :null;
+  const shiftLedgerTest=reverseArt&&!shelf&&!lampTest&&new URLSearchParams(doc.defaultView.location.search).get('nora-ledger-shift')==='1';
   const noraClosing=reverseArt&&!shelf&&!lampTest
    ?window.DungeonNoraClosingV1?.mount({island,host,oil:oilLight,reduced,
      idle:()=>!noraAnimation&&!noraTalkEnd&&noraGaze===0,refresh:()=>syncNora(),
@@ -240,9 +241,13 @@
   const noraEarly=reverseArt&&!shelf&&!lampTest&&new URLSearchParams(doc.defaultView.location.search).get('nora-early-test')==='1'
    ?window.DungeonNoraEarlyTrialV1?.mount({island,host,oil:oilLight,reduced,refresh:()=>syncNora()})
    :null;
-  const noraLedger=reverseArt&&!shelf&&!lampTest&&!noraEarly&&new URLSearchParams(doc.defaultView.location.search).get('nora-ledger-test')==='1'
+  const noraLedger=reverseArt&&!shelf&&!lampTest&&!noraEarly&&!shiftLedgerTest&&new URLSearchParams(doc.defaultView.location.search).get('nora-ledger-test')==='1'
    ?window.DungeonNoraLedgerTrialV1?.mount({island,host,oil:oilLight,reduced,idle:()=>!noraAnimation&&!noraTalkEnd&&noraGaze===0})
    :null;
+  const noraShiftLedger=shiftLedgerTest?window.DungeonNoraLedgerShiftTrial?.mount({
+   island,host,oil:oilLight,reduced,idle:()=>!noraAnimation&&!noraTalkEnd&&noraGaze===0,
+   refresh:()=>syncNora(),repaintOil:()=>showOil(lampTrialState?.counterLit)
+  }):null;
   let lampTrialState=null;
   let noraPresent=null,noraSpeaking=false,noraWatched=null,noraAnimation=0,noraGaze=0,noraTalkEnd=null;
   function paintNora(frame,t){
@@ -272,7 +277,7 @@
   }
   function noraLookForTalk(){
    const look=noraWatched,frame=noraSprites?.[look];
-   if(noraClosing?.hidden()||noraEarly?.hidden())return Promise.resolve('canceled');
+   if(noraClosing?.hidden()||noraEarly?.hidden()||noraShiftLedger?.active())return Promise.resolve('canceled');
    if(!frame||noraSpeaking||reduced()||doc.hidden||!frame.loaded||!frame.raised)return Promise.resolve('skip');
    const finishing=(shelf||lampTrial)?.beforeTalk();
    if(finishing)return finishing.then(status=>status==='ready'?noraLookForTalk():status);
@@ -320,13 +325,14 @@
    shelf?.sync(reverse,watched,noraSpeaking);
    if(lampTrialState){
     const current={...lampTrialState,view:reverse,look:watched,dialogue:noraSpeaking};
-    noraClosing?.sync(current);noraEarly?.sync(current);lampTrial?.sync(current);noraLedger?.sync({...current,blocked:!!noraClosing?.hidden()});
+    if(!noraShiftLedger||current.actualMinute>=1440)noraClosing?.sync(current);
+    noraShiftLedger?.sync(current);noraEarly?.sync(current);lampTrial?.sync(current);noraLedger?.sync({...current,blocked:!!noraClosing?.hidden()});
    }
    const look=noraSpeaking?null:watched;
-   for(const [id,{i}] of Object.entries(noraSprites))i.hidden=look!==id||!!shelf?.active()||!!lampTrial?.active()||!!noraClosing?.hidden()||!!noraEarly?.hidden();
-   host.dataset.noraSceneLook=noraClosing?.hidden()||noraEarly?.hidden()?'off':look||'off';
+   for(const [id,{i}] of Object.entries(noraSprites))i.hidden=look!==id||!!shelf?.active()||!!lampTrial?.active()||!!noraClosing?.hidden()||!!noraEarly?.hidden()||!!noraShiftLedger?.active();
+   host.dataset.noraSceneLook=noraClosing?.hidden()||noraEarly?.hidden()||noraShiftLedger?.active()?'off':look||'off';
   }
-  doc.addEventListener('visibilitychange',()=>{if(doc.hidden){cancelNoraLook();lampTrial?.cancel();noraClosing?.cancel();noraEarly?.cancel();noraLedger?.stop();}});
+  doc.addEventListener('visibilitychange',()=>{if(doc.hidden){cancelNoraLook();lampTrial?.cancel();noraClosing?.cancel();noraEarly?.cancel();noraLedger?.stop();noraShiftLedger?.cancel();}});
   function setNoraDialogue(open){noraSpeaking=!!open;syncNora();}
   const overview=new Image();overview.src=outside;const streetImages=Object.fromEntries(Object.entries(streetArt).map(([k,v])=>{const i=new Image();i.src=v;return [k,i];}));
   let activeScene='', facing='front', reverse=false, angleNow=0, animateId=0;
@@ -426,7 +432,7 @@
     const noraBrightness=Math.min(1.02,.29+.88*rearAmbient);
     const noraFilter='brightness('+noraBrightness.toFixed(3)+') saturate('+(.73+.15*daylight).toFixed(3)+') sepia('+(warm*.10).toFixed(3)+')';
     for(const {i} of Object.values(noraSprites))i.style.filter=noraFilter;
-    shelf?.light(rearFilter,noraFilter);lampTrial?.filter(noraFilter);noraClosing?.filters(rearFilter,noraFilter);noraEarly?.filters(rearFilter,noraFilter);noraLedger?.filter(rearFilter);
+    shelf?.light(rearFilter,noraFilter);lampTrial?.filter(noraFilter);noraClosing?.filters(rearFilter,noraFilter);noraEarly?.filters(rearFilter,noraFilter);noraLedger?.filter(rearFilter);noraShiftLedger?.filters(rearFilter,noraFilter);
    }
    if(folded)folded.style.filter=reverse?rearFilter:roomFilter;
    if(wallLight&&leftLight&&oilLight){
@@ -510,7 +516,7 @@
    if(activeScene==='rental-street'&&facing==='back'&&nx>.63&&nx<.73&&ny>.60&&ny<.92)return 'return';
    return null;
   }
-  return {update,setNoraDialogue,queueNoraShelfBook:()=>shelf?.queue(),queueNoraLedgerCheck:()=>noraLedger?.queue(),noraLookForTalk,cancelNoraLook,thumbnail,hitTest,animateDoor,setDoor};
+  return {update,setNoraDialogue,queueNoraShelfBook:()=>shelf?.queue(),queueNoraLedgerCheck:()=>noraShiftLedger?noraShiftLedger.queue():noraLedger?.queue(),noraLookForTalk,cancelNoraLook,thumbnail,hitTest,animateDoor,setDoor};
  }
  window.DungeonResidenceLobbyV1=Object.freeze({mount});
 })();
