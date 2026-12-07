@@ -199,6 +199,9 @@
   }):[];
   // Keep the portrait on its own render layer. The approved desk+ledger contour
   // remains a scene-space cutout so neither clothes nor dialogue changes move it.
+  const noraParams=new URLSearchParams(doc.defaultView.location.search);
+  const seatedTrial=reverseArt&&noraParams.get('nora-seated-look-test')==='1'&&
+   !['nora-shelf-test','nora-lamp-test','nora-early-test','nora-ledger-test','nora-ledger-shift'].some(k=>noraParams.get(k)==='1');
   const noraSprites=reverseArt?Object.fromEntries(['braid-slate','bun-moss'].map(look=>{
    const i=doc.createElement('canvas');i.width=288;i.height=360;i.hidden=true;i.className='lobby-nora-sprite';i.dataset.noraLook=look;
    const x=627,y=397,k=W/1671;
@@ -214,6 +217,54 @@
    up.src=asset('nora-scene-'+look+'-eyes-up-v1.webp');
    island.append(i);return [look,record];
   })):null;
+  const seated=seatedTrial?(()=>{
+   const k=.149, left=312-373*k, top=263, w=765, h=887;
+   const px=(x,y)=>[257.27+x*.4448,126.65+y*.4457];
+   const place=(node,x,y,w,h,z)=>{
+    const [left,top]=px(x,y);
+    Object.assign(node.style,{position:'absolute',left:left+'px',top:top+'px',
+     width:(w*.4448)+'px',height:(h*.4457)+'px',pointerEvents:'none'});
+    if(z)node.style.zIndex=z;
+    node.hidden=true;return node;
+   };
+   const load=(name)=>{const i=new Image();i.alt='';i.src=asset(name);return i;};
+   const low=load('nora-seated-down-hd.webp'),high=load('nora-seated-up-hd.webp');
+   const blank=place(load('nora-closing-empty-ledger.webp'),275,359,138,36);
+   const book=place(load('nora-ledger-open-trial.webp'),275,372,83,13,'3');
+   const layer=place(doc.createElement('canvas'),left,top,w*k,h*k,'2');
+   layer.width=w;layer.height=h;layer.dataset.noraSeatedHd='true';
+   layer.style.clipPath='polygon(0 0,100% 0,100% 87.1%,0 87.1%)';
+   island.insertBefore(blank,oilLight);island.append(layer,book);
+   const ctx=layer.getContext('2d'),head=doc.createElement('canvas');
+   head.width=w;head.height=410;
+   const g=head.getContext('2d');
+   const lower=g.createLinearGradient(0,355,0,410);
+   lower.addColorStop(0,'rgba(0,0,0,0)');lower.addColorStop(1,'#000');
+   const frame={i:layer,loaded:false,raised:false,seated:true,
+    paint(p){
+     if(!frame.loaded)return;
+     const up=p>=.53, chosen=up?high:low, t=up?p-1:p;
+     ctx.clearRect(0,0,w,h);ctx.drawImage(low,0,0);
+     if(t===0){if(up){ctx.clearRect(0,0,w,h);ctx.drawImage(high,0,0);}return;}
+     g.clearRect(0,0,w,410);g.save();
+     g.translate(302-2*t,60-4*t);g.rotate(-2.5*t*Math.PI/180);g.translate(-302,-60);g.drawImage(chosen,0,0);g.restore();
+     // Replace the head pixels, including transparent silhouette, without mixing two faces.
+     g.globalCompositeOperation='destination-out';g.fillStyle=lower;g.fillRect(0,355,w,55);
+     g.globalCompositeOperation='source-over';
+     ctx.clearRect(0,0,w,355);
+     ctx.globalCompositeOperation='destination-out';
+     const upper=ctx.createLinearGradient(0,355,0,410);
+     upper.addColorStop(0,'#000');upper.addColorStop(1,'rgba(0,0,0,0)');
+     ctx.fillStyle=upper;ctx.fillRect(0,355,w,55);ctx.globalCompositeOperation='source-over';
+     ctx.drawImage(head,0,0);
+    }};
+   const ready=Promise.all([low,high,blank,book].map(i=>i.decode())).then(()=>{
+    frame.loaded=frame.raised=true;frame.paint(0);syncNora();return true;
+   },()=>false);
+   return {frame,ready,show(props,actor){blank.hidden=book.hidden=!props;layer.hidden=!actor;},
+    filter(rear,portrait){blank.style.filter=book.style.filter=rear;layer.style.filter=portrait;}};
+  })():null;
+  const noraFrame=look=>look==='braid-slate'&&seated?.frame.loaded?seated.frame:noraSprites?.[look];
   const shelf=reverseArt&&new URLSearchParams(doc.defaultView.location.search).get('nora-shelf-test')==='1'
    ?window.DungeonNoraShelfTrialV1?.mount({island,host,base:reverseArt,k:W/1671,reduced,
      idle:()=>!noraAnimation&&!noraTalkEnd&&noraGaze===0,refresh:()=>syncNora()})
@@ -251,6 +302,7 @@
   let lampTrialState=null;
   let noraPresent=null,noraSpeaking=false,noraWatched=null,noraAnimation=0,noraGaze=0,noraTalkEnd=null;
   function paintNora(frame,t){
+   if(frame.seated){frame.paint(t);return;}
    const {ctx,down,up,loaded,raised}=frame;
    if(!loaded)return;
    if(!raised)t=0;
@@ -272,13 +324,18 @@
    shelf?.cancel();stopNoraFrames();
    if(noraTalkEnd){const done=noraTalkEnd;noraTalkEnd=null;done('canceled');}
    noraGaze=0;
-   if(noraWatched&&noraSprites?.[noraWatched])paintNora(noraSprites[noraWatched],0);
+   if(noraFrame(noraWatched))paintNora(noraFrame(noraWatched),0);
    host.dataset.noraPose='ledger';
   }
   function noraLookForTalk(){
-   const look=noraWatched,frame=noraSprites?.[look];
+   const look=noraWatched,frame=noraFrame(look);
    if(noraClosing?.hidden()||noraEarly?.hidden()||noraShiftLedger?.active())return Promise.resolve('canceled');
-   if(!frame||noraSpeaking||reduced()||doc.hidden||!frame.loaded||!frame.raised)return Promise.resolve('skip');
+   if(!frame||noraSpeaking||reduced()||doc.hidden)return Promise.resolve('skip');
+   if(look==='braid-slate'&&seated&&!seated.frame.loaded)return seated.ready.then(ok=>{
+    if(noraWatched!==look||noraSpeaking||doc.hidden)return 'canceled';
+    return ok?noraLookForTalk():'skip';
+   });
+   if(!frame.loaded||!frame.raised)return Promise.resolve('skip');
    const finishing=(shelf||lampTrial)?.beforeTalk();
    if(finishing)return finishing.then(status=>status==='ready'?noraLookForTalk():status);
    // Keep her current angle if an ambient glance is already in progress.
@@ -286,7 +343,7 @@
    stopNoraFrames();
    const initial=noraGaze;
    if(initial>=.995){noraPose(frame,1,'looking-to-talk');return Promise.resolve('ready');}
-   const duration=Math.max(105,285*(1-initial)),start=performance.now();
+   const duration=Math.max(105,(frame.seated?520:285)*(1-initial)),start=performance.now();
    return new Promise(resolve=>{
     noraTalkEnd=resolve;
     const draw=now=>{
@@ -302,16 +359,19 @@
   }
   function lookUpOnce(look){
    if(reduced()||!look||doc.hidden)return;
-   const frame=noraSprites[look],requested=performance.now();let start=null;
+   const requested=performance.now();let start=null;
    const ease=u=>{u=clamp(u);return u*u*(3-2*u);};
    const draw=now=>{
     noraAnimation=0;
     if(noraWatched!==look||noraSpeaking||doc.hidden||reduced()){cancelNoraLook();return;}
-    if(!frame.loaded||!frame.raised){if(now-requested<2500)noraAnimation=requestAnimationFrame(draw);return;}
+    const frame=noraFrame(look);
+    if(!frame?.loaded||!frame.raised){if(now-requested<2500)noraAnimation=requestAnimationFrame(draw);return;}
     if(start===null)start=now;
     const dt=now-start,gaze=ease((dt-350)/320)*(1-ease((dt-1780)/350));
-    noraPose(frame,gaze,dt<350||dt>=2130?'ledger':dt<670?'raising':dt<1780?'attention':'lowering');
-    if(dt<2130)noraAnimation=requestAnimationFrame(draw);
+    const rise=frame.seated?520:320, end=frame.seated?2400:2130;
+    const pose=frame.seated?ease((dt-350)/rise)*(1-ease((dt-1780)/(end-1780))):gaze;
+    noraPose(frame,pose,dt<350||dt>=end?'ledger':dt<350+rise?'raising':dt<1780?'attention':'lowering');
+    if(dt<end)noraAnimation=requestAnimationFrame(draw);
    };
    noraAnimation=requestAnimationFrame(draw);
   }
@@ -329,7 +389,10 @@
     noraShiftLedger?.sync(current);noraEarly?.sync(current);lampTrial?.sync(current);noraLedger?.sync({...current,blocked:!!noraClosing?.hidden()});
    }
    const look=noraSpeaking?null:watched;
-   for(const [id,{i}] of Object.entries(noraSprites))i.hidden=look!==id||!!shelf?.active()||!!lampTrial?.active()||!!noraClosing?.hidden()||!!noraEarly?.hidden()||!!noraShiftLedger?.active();
+   const covered=!!shelf?.active()||!!lampTrial?.active()||!!noraClosing?.hidden()||!!noraEarly?.hidden()||!!noraShiftLedger?.active();
+   const seatedVisible=!!seated?.frame.loaded&&watched==='braid-slate'&&!covered;
+   seated?.show(seatedVisible,seatedVisible&&!!look);
+   for(const [id,{i}] of Object.entries(noraSprites))i.hidden=look!==id||covered||(seatedVisible&&id==='braid-slate');
    host.dataset.noraSceneLook=noraClosing?.hidden()||noraEarly?.hidden()||noraShiftLedger?.active()?'off':look||'off';
   }
   doc.addEventListener('visibilitychange',()=>{if(doc.hidden){cancelNoraLook();lampTrial?.cancel();noraClosing?.cancel();noraEarly?.cancel();noraLedger?.stop();noraShiftLedger?.cancel();}});
@@ -432,6 +495,7 @@
     const noraBrightness=Math.min(1.02,.29+.88*rearAmbient);
     const noraFilter='brightness('+noraBrightness.toFixed(3)+') saturate('+(.73+.15*daylight).toFixed(3)+') sepia('+(warm*.10).toFixed(3)+')';
     for(const {i} of Object.values(noraSprites))i.style.filter=noraFilter;
+    seated?.filter(rearFilter,noraFilter);
     shelf?.light(rearFilter,noraFilter);lampTrial?.filter(noraFilter);noraClosing?.filters(rearFilter,noraFilter);noraEarly?.filters(rearFilter,noraFilter);noraLedger?.filter(rearFilter);noraShiftLedger?.filters(rearFilter,noraFilter);
    }
    if(folded)folded.style.filter=reverse?rearFilter:roomFilter;
