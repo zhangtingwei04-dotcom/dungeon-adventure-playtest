@@ -288,11 +288,14 @@
     at(i,x,252+.45*(1-Math.cos(wave*2*Math.PI)),local);
    }
   }
-  let state,day=-1,mode='',began=0,raf=0,timeout=0,clock=-1,pageWaiter=null;
+  let state,day=-1,mode='',began=0,raf=0,timeout=0,clock=-1,ledgerWaiter=null;
   const pageDuration=formal?2200:1580;
-  const key=name=>formal&&name==='check'
-   ?'lantern:nora-live-page:v1:'+String(state?.seed??'city')+':'+day+':'+(clock<660?'morning':'afternoon')
-   :'lantern:nora-day-preview:v1:'+day+slice+':'+name;
+  const key=name=>{
+   const campaignDay=String(state?.seed??'city')+':'+day;
+   if(formal&&name==='check')return 'lantern:nora-live-page:v1:'+campaignDay+':'+(clock<660?'morning':'afternoon');
+   if(formal&&name==='morning')return 'lantern:nora-live-setup:v1:'+campaignDay;
+   return 'lantern:nora-day-preview:v1:'+day+slice+':'+name;
+  };
   // Tab-scoped visual checkpoints only, separate from campaign storage.
   const fallback=new Set();
   const seen=name=>{try{return fallback.has(key(name))||win.sessionStorage.getItem(key(name))==='1';}catch{return fallback.has(key(name));}};
@@ -304,7 +307,11 @@
   // Quiet portions of the existing shifts; not a new shift or a new event.
   // In the afternoon this ends before the 15:30 shelf routine can start.
   const pageWindow=()=>formal&&(clock>=485&&clock<645||clock>=860&&clock<925);
-  const cueName=()=>formal?(pageWindow()?'check':''):!formal&&clock>=480&&clock<484?'morning':!clockTrial&&clock>=1298&&clock<1300?'evening':'';
+  // Give a new 08:00 player time to walk downstairs. Occupancy still follows
+  // the real shift, so this does not create a recurring morning assignment.
+  const openingSetup=()=>formal&&clock>=480&&clock<495&&!seen('morning');
+  const cueName=()=>formal?(openingSetup()?'morning':pageWindow()?'check':''):
+   clock>=480&&clock<484?'morning':!clockTrial&&clock>=1298&&clock<1300?'evening':'';
   const isClosed=()=>clock>=1300||clock>=1298&&(clockTrial||seen('evening'))&&mode!=='evening';
   const blocked=()=>mode==='morning'||mode==='evening'||mode==='check'||!formal&&!!cueName()&&!seen(cueName())&&occupied()&&!state?.dialogue;
   function notify(k,v,event){if(host.dataset[k]!==v){host.dataset[k]=v;if(event)doc.dispatchEvent(new CustomEvent(event));}}
@@ -323,7 +330,7 @@
     if(isClosed())phase='shift-closed';
     else if(mode==='morning'){
      phase=t<.68?'place':'open';
-     ctx.translate(0,t<.68?5*(1-smooth(t/.68)):0);
+     ctx.translate(0,t<.68?(formal?-5:5)*(1-smooth(t/.68)):0);
      notebook(smooth((t-.68)/.96),0);
     }else if(mode==='evening'){
      if(animatedWalk()){
@@ -355,13 +362,13 @@
    win.clearTimeout(timeout);timeout=0;
    if(raf)win.cancelAnimationFrame(raf);raf=0;
    const changed=!!mode;mode='';render();
-   if(pageWaiter){const next=pageWaiter;pageWaiter=null;next(result);}
+   if(ledgerWaiter){const next=ledgerWaiter;ledgerWaiter=null;next(result);}
    if(changed)refreshSoon();
   }
   function beforeTalk(){
    if(!formal)return null;
-   if(mode==='check')return new Promise(resolve=>{pageWaiter=resolve;});
-   if(timeout&&pageWindow()){win.clearTimeout(timeout);timeout=0;}
+   if(mode==='check'||mode==='morning')return new Promise(resolve=>{ledgerWaiter=resolve;});
+   if(timeout&&cueName()){win.clearTimeout(timeout);timeout=0;}
    return null;
   }
   function tick(now){
@@ -384,9 +391,9 @@
     timeout=0;if(name!==cueName()||!canAnimate())return;
     if(!idle()||name==='evening'&&[lateSheet(),front].some(i=>i&&!i.complete)){schedule(name);return;}
     // In reduced motion, retain the bound book unchanged rather than flash a page.
-    if(formal&&reduced())return;
+    if(formal&&name==='check'&&reduced())return;
     start(name);
-   },formal?3600:480);
+   },formal?(name==='morning'?650:3600):480);
   }
   function sync(next){
    const nextDay=Math.floor(next.actualMinute/1440),nextClock=(next.actualMinute%1440+1440)%1440;

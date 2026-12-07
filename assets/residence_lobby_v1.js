@@ -348,8 +348,8 @@
    host.dataset.noraPose='ledger';
   }
   function noraLookForTalk(){
-   const turningPage=noraDay?.beforeTalk();
-   if(turningPage)return turningPage.then(status=>status==='ready'?noraLookForTalk():status);
+   const movingLedger=noraDay?.beforeTalk();
+   if(movingLedger)return movingLedger.then(status=>status==='ready'?noraLookForTalk():status);
    const look=noraWatched,frame=noraFrame(look);
    if(noraClosing?.hidden()||noraEarly?.hidden()||noraShiftLedger?.active()||noraDay?.active())return Promise.resolve('canceled');
    if(!frame||noraSpeaking||reduced()||doc.hidden)return Promise.resolve('skip');
