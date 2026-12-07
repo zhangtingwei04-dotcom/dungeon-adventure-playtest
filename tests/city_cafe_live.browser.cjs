@@ -41,9 +41,18 @@ const {chromium}=require('playwright'),A=require('node:assert/strict');
   light=await visit(1138,'clear');A(light.street>.7&&light.door>.35&&light.shop>.1);A.equal(light.home,0);
   if(process.env.CAFE_CAPTURE)await c.screenshot({path:process.env.CAFE_CAPTURE+'_evening.png'});
   light=await visit(1260,'clear');A(light.street>.7&&light.door>.35&&light.stars>.7);A.equal(light.shop,0);A(light.home>.8);
+  // Check rendered light, not just the star-opacity flag. The first bright star
+  // is on open sky and should stand out from adjoining pixels at phone scale.
+  const contrast=(el)=>{
+   const g=el.getContext('2d'),x=Math.floor(1215*1280/1671),y=Math.floor(17*720/941);
+   const l=(a,b)=>{const p=g.getImageData(a,b,1,1).data;return (p[0]+p[1]+p[2])/3;};
+   return l(x,y)-l(x+5,y);
+  };
+  A(await c.evaluate(contrast)>75);
   if(process.env.CAFE_CAPTURE)require('node:fs').writeFileSync(process.env.CAFE_CAPTURE+'_night.png',Buffer.from(await c.evaluate(el=>el.toDataURL('image/png').split(',')[1]),'base64'));
+  light=await visit(1260,'cloudy');A.equal(light.stars,0);A(await c.evaluate(contrast)<25);
   light=await visit(1260,'rain');A.equal(light.stars,0);A(light.wet>0&&light.street>.7);
-  light=await visit(1400,'clear');A.equal(light.home,0);A(light.street>.7);
+  light=await visit(1400,'clear');A.equal(light.home,0);A(light.street>.7&&light.stars>.7);
   A.deepEqual(errors,[]);console.log('PASS cafe: access from front only, time, save/reload, reverse arrival, day/open-evening/closed-night/rain rendering');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

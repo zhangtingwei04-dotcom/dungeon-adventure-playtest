@@ -71,12 +71,18 @@
     gr.addColorStop(0,'rgba('+rgb+','+power+')');gr.addColorStop(.48,'rgba('+rgb+','+power*.32+')');gr.addColorStop(1,'rgba('+rgb+',0)');
     g.fillStyle=gr;g.fillRect(-1,-1,2,2);g.restore();
    }
-   // Hand-picked fixed stars are limited to the open sky between silhouettes.
+   // Fixed in the unobstructed sky; larger cores remain visible in the phone-sized scene.
    if(level.stars>.004){
-    g.save();g.globalAlpha=level.stars;for(const [i,[x,y]] of [[1162,42],[1137,83],[1215,17],[1286,30],[1240,63],[1179,108],[1259,133],[1204,137],[1263,77],[1311,16],[1374,34],[1323,78],[1243,194],[1270,221],[1213,169],[1300,164],[1290,201],[1162,116],[1332,101],[1348,51],[1361,15],[1386,65],[1402,17],[1214,87],[1274,92],[1242,120]].entries()){
-     g.globalAlpha=level.stars*(i%4===0?.83:.52);
-     g.fillStyle=i%7===0?'#f8e8d1':'#d7e8ff';g.beginPath();g.arc(x,y,i%4===0?1.4:.9,0,2*Math.PI);g.fill();
-    }g.restore();
+    g.save();
+    for(const [i,[x,y,r]] of [[1215,17,2.8],[1286,30,1.7],[1240,63,2],[1179,108,2.6],[1259,133,1.6],[1204,137,1.7],[1263,77,1.6],[1311,16,1.5],[1374,34,2.5],[1323,78,2.4],[1243,194,2.7],[1270,221,1.6],[1213,169,1.6],[1290,201,1.6],[1162,116,1.5],[1332,101,1.5],[1348,51,1.6],[1361,15,1.8],[1386,65,1.6],[1402,17,1.7],[1214,87,1.6],[1274,92,1.6],[1242,120,1.6],[1433,28,1.6],[1411,54,1.5],[1311,128,1.7],[1260,260,1.6],[1298,246,1.9],[1201,20,1.6],[1154,57,1.6],[1307,55,1.6],[1233,100,1.9]].entries()){
+     const bright=r>=2.4;
+     if(bright)halo(x,y,6.3,6.3,'172,207,255',.29*level.stars);
+     g.globalAlpha=level.stars*(bright?1:.82);
+     g.fillStyle=i%7===0?'#fff3da':'#e4efff';
+     g.beginPath();g.arc(x,y,r,0,2*Math.PI);g.fill();
+     g.globalAlpha=1;
+    }
+    g.restore();
    }
    g.globalCompositeOperation='screen';
    // A slightly brighter ambient bounce helps retain the lane and the steps on a small screen.
@@ -149,7 +155,7 @@
    const home=ease(1195,1220,t)*(1-ease(1360,1385,t))*dayStrength;
    const overcast=({clear:0,cloudy:.38,fog:.48,drizzle:.53,rain:.73,storm:.95,snow:.63,blizzard:.83})[weather.kind]??0;
    const deep=t<720?1-ease(326,377,t):ease(1115,1190,t);
-   const next={dark,overcast,street:lamp,door:lamp*.52,shop:open*dayStrength,home,stars:deep*dark*(weather.kind==='clear'?1:weather.kind==='cloudy'?.23:0),
+   const next={dark,overcast,street:lamp,door:lamp*.52,shop:open*dayStrength,home,stars:weather.kind==='clear'?deep*ease(.25,.80,dark):0,
     wet:mode==='auto'?sat((actual.wet||0)*2.4):sat((weather.rain||0)*1.2)};
    const was=visible;visible=true;
    if(!base.getAttribute('src'))base.src=asset('cafe-unlit.webp');
