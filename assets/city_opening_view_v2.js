@@ -6,7 +6,7 @@
   const catalog = window.DungeonInteriorFurnitureV1;
   const layout = window.DungeonInteriorLayoutV1;
   const dayFixture=new URLSearchParams(location.search).get('nora-day-test')==='1';
-  const layoutFixture=dayFixture||new URLSearchParams(location.search).get('nora-mail-test')==='1';
+  const layoutFixture=dayFixture||['nora-mail-test','nora-shelf-test'].some(key=>new URLSearchParams(location.search).get(key)==='1');
   const storageKey = 'dungeon_rental_room_layout_v1';
   const get = id => document.getElementById(id);
   const editor = get('layoutEditor');
