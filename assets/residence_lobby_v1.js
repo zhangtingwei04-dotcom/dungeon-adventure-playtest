@@ -316,7 +316,7 @@
    refresh:()=>syncNora(),repaintOil:()=>showOil(lampTrialState?.counterLit)
   }):null;
   const noraDay=(dayTrial||formalClosing)?window.DungeonNoraLedgerShiftTrial?.mountDay({
-   island,host,oil:oilLight,reduced,formal:formalClosing,idle:()=>!noraTalkEnd&&!noraSpeaking,
+   island,host,oil:oilLight,reduced,formal:formalClosing,idle:()=>!noraTalkEnd&&!noraSpeaking&&(!formalClosing||(!noraAnimation&&noraGaze===0&&!shelf?.active()&&!lampTrial?.active()&&!!seatedFrames[noraWatched]?.frame.loaded)),
    refresh:()=>syncNora(),repaintOil:()=>showOil(lampTrialState?.counterLit)
   }):null;
   let lampTrialState=null;
@@ -348,6 +348,8 @@
    host.dataset.noraPose='ledger';
   }
   function noraLookForTalk(){
+   const turningPage=noraDay?.beforeTalk();
+   if(turningPage)return turningPage.then(status=>status==='ready'?noraLookForTalk():status);
    const look=noraWatched,frame=noraFrame(look);
    if(noraClosing?.hidden()||noraEarly?.hidden()||noraShiftLedger?.active()||noraDay?.active())return Promise.resolve('canceled');
    if(!frame||noraSpeaking||reduced()||doc.hidden)return Promise.resolve('skip');

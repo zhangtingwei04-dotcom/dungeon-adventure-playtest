@@ -288,8 +288,11 @@
     at(i,x,252+.45*(1-Math.cos(wave*2*Math.PI)),local);
    }
   }
-  let state,day=-1,mode='',began=0,raf=0,timeout=0,clock=-1;
-  const key=name=>'lantern:nora-day-preview:v1:'+day+slice+':'+name;
+  let state,day=-1,mode='',began=0,raf=0,timeout=0,clock=-1,pageWaiter=null;
+  const pageDuration=formal?2200:1580;
+  const key=name=>formal&&name==='check'
+   ?'lantern:nora-live-page:v1:'+String(state?.seed??'city')+':'+day+':'+(clock<660?'morning':'afternoon')
+   :'lantern:nora-day-preview:v1:'+day+slice+':'+name;
   // Tab-scoped visual checkpoints only, separate from campaign storage.
   const fallback=new Set();
   const seen=name=>{try{return fallback.has(key(name))||win.sessionStorage.getItem(key(name))==='1';}catch{return fallback.has(key(name));}};
@@ -298,9 +301,12 @@
   const viewing=()=>!!state?.view;
   const occupied=()=>!!state?.look;
   const canAnimate=()=>viewing()&&occupied()&&ready()&&!state.dialogue&&!doc.hidden&&state.minute===state.actualMinute;
-  const cueName=()=>!formal&&clock>=480&&clock<484?'morning':!clockTrial&&clock>=1298&&clock<1300?'evening':'';
+  // Quiet portions of the existing shifts; not a new shift or a new event.
+  // In the afternoon this ends before the 15:30 shelf routine can start.
+  const pageWindow=()=>formal&&(clock>=485&&clock<645||clock>=860&&clock<925);
+  const cueName=()=>formal?(pageWindow()?'check':''):!formal&&clock>=480&&clock<484?'morning':!clockTrial&&clock>=1298&&clock<1300?'evening':'';
   const isClosed=()=>clock>=1300||clock>=1298&&(clockTrial||seen('evening'))&&mode!=='evening';
-  const blocked=()=>mode==='morning'||mode==='evening'||mode==='check'||!!cueName()&&!seen(cueName())&&occupied()&&!state?.dialogue;
+  const blocked=()=>mode==='morning'||mode==='evening'||mode==='check'||!formal&&!!cueName()&&!seen(cueName())&&occupied()&&!state?.dialogue;
   function notify(k,v,event){if(host.dataset[k]!==v){host.dataset[k]=v;if(event)doc.dispatchEvent(new CustomEvent(event));}}
   function render(now=win.performance.now()){
    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,414,144);
@@ -335,26 +341,34 @@
      }
      }
     }else if(mode==='check'){
-     phase='consult-turn';notebook(1,smooth(t/1.58));
+     phase='consult-turn';notebook(1,smooth(t*1000/pageDuration));
     }else if(clock<480||cueName()==='morning'&&!seen('morning'))phase='waiting-for-shift';
     else{phase=occupied()?'ledger-on-desk':'ledger-closed-midday';notebook(occupied()?1:0,seen('check')?1:0);}
    }
    host.dataset.noraLedgerCycle=phase;
    notify('noraLedgerState',phase==='consult-turn'?'turning':phase==='ledger-on-desk'&&!blocked()&&!state.dialogue?(seen('check')?'turned':'ready'):'off','lantern:nora-ledger');
-   notify('noraClosingUnavailable',viewing()&&(blocked()||isClosed())?'1':'0','lantern:nora-close');
+   notify('noraClosingUnavailable',viewing()&&((!formal&&blocked())||mode==='evening'||isClosed())?'1':'0','lantern:nora-close');
    repaintOil?.();
   }
   const refreshSoon=()=>win.queueMicrotask(refresh);
-  function cancel(){
+  function cancel(result='canceled'){
    win.clearTimeout(timeout);timeout=0;
    if(raf)win.cancelAnimationFrame(raf);raf=0;
    const changed=!!mode;mode='';render();
+   if(pageWaiter){const next=pageWaiter;pageWaiter=null;next(result);}
    if(changed)refreshSoon();
+  }
+  function beforeTalk(){
+   if(!formal)return null;
+   if(mode==='check')return new Promise(resolve=>{pageWaiter=resolve;});
+   if(timeout&&pageWindow()){win.clearTimeout(timeout);timeout=0;}
+   return null;
   }
   function tick(now){
    raf=0;
-   const limit=mode==='morning'?1750:mode==='evening'?(animatedWalk()?8440:2650):1580;
-   if(now-began>=limit||!canAnimate()){cancel();return;}
+   const limit=mode==='morning'?1750:mode==='evening'?(animatedWalk()?8440:2650):pageDuration;
+   if(!canAnimate()){cancel();return;}
+   if(now-began>=limit){cancel('ready');return;}
    render(now);raf=win.requestAnimationFrame(tick);
   }
   function start(name){
@@ -366,7 +380,13 @@
   }
   function schedule(name){
    if(timeout||mode||!name||seen(name)||!canAnimate())return;
-   timeout=win.setTimeout(()=>{timeout=0;if(name!==cueName()||!canAnimate())return;if(!idle()||name==='evening'&&[lateSheet(),front].some(i=>i&&!i.complete)){schedule(name);return;}start(name);},480);
+   timeout=win.setTimeout(()=>{
+    timeout=0;if(name!==cueName()||!canAnimate())return;
+    if(!idle()||name==='evening'&&[lateSheet(),front].some(i=>i&&!i.complete)){schedule(name);return;}
+    // In reduced motion, retain the bound book unchanged rather than flash a page.
+    if(formal&&reduced())return;
+    start(name);
+   },formal?3600:480);
   }
   function sync(next){
    const nextDay=Math.floor(next.actualMinute/1440),nextClock=(next.actualMinute%1440+1440)%1440;
@@ -385,7 +405,7 @@
    schedule(cueName());
   }
   for(const i of [blank,closed,open])i.addEventListener('load',refreshSoon);
-  return {sync,cancel,active:blocked,closed:isClosed,replacesSeat:()=>replacing,
+  return {sync,cancel,beforeTalk,active:blocked,closed:isClosed,replacesSeat:()=>replacing,
    queue:()=>!formal&&clock>=484&&clock<1298&&start('check'),
    dark:()=>isClosed()||mode==='evening'&&win.performance.now()-began>=(animatedWalk()?2790:1550),
    filter(value,nora){blank.style.filter=book.style.filter=value;if(moving){moving.style.filter=nora;grip.style.filter=front.style.filter=value;}}};
