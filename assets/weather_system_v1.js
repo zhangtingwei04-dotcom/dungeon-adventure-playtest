@@ -57,7 +57,7 @@ window.DungeonWeatherV1=(function(){
   guild:{rain:.95,snow:.85,wind:.72,dry:1.1,drain:1.55,melt:1.15},
   home:{rain:.95,snow:.85,wind:.72,dry:1.1,drain:1.55,melt:1.15}
  }).map(([id,p])=>[id,Object.freeze({...BASE,...p})])));
- const cityScenes=new Set(['rental-room','rental-corridor','rental-lobby','rental-street','rental-washroom']);
+ const cityScenes=new Set(['rental-room','rental-corridor','rental-lobby','rental-street','rental-cafe','rental-washroom']);
  const indoorScenes=new Set(['inn','lobby','guild','home','rental-room','rental-corridor','rental-lobby','rental-washroom','rental-washroom-entry']);
  const isIndoor=id=>indoorScenes.has(id);
  const profileFor=id=>profiles[cityScenes.has(id)?'home':id]||BASE;

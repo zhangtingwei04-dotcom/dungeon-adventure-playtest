@@ -18,7 +18,7 @@
   return e;
  }
  function valid(a){
-  if(!map(a)||!['rental-room','rental-corridor','rental-lobby','rental-street','rental-washroom','rental-washroom-entry'].includes(a.scene)||!Number.isSafeInteger(a.worldMinutes)||a.worldMinutes<0||
+  if(!map(a)||!['rental-room','rental-corridor','rental-lobby','rental-street','rental-cafe','rental-washroom','rental-washroom-entry'].includes(a.scene)||!Number.isSafeInteger(a.worldMinutes)||a.worldMinutes<0||
    !map(a.flags)||!map(a.flags.furnitureOpen)||!map(a.equipmentV1)||!map(a.storageV1?.locations)||!map(a.reportV1)||
    !['desk','carried','delivered'].includes(a.reportV1.notice)||!Array.isArray(a.items)||!Array.isArray(a.travelLog)||!Array.isArray(a.notes)||!Array.isArray(a.seen))return false;
   if(a.noraMailV1!==undefined&&!root.DungeonNoraCounterMailV1?.valid(a.noraMailV1))return false;

@@ -1,0 +1,48 @@
+const {chromium}=require('playwright'),A=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/tmp/nora-chrome/chrome',args:['--no-sandbox','--disable-dev-shm-usage']});
+ const page=await browser.newPage({viewport:{width:932,height:430},deviceScaleFactor:1,hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+ const base=(process.env.CAFE_TEST_URL||'http://127.0.0.1:8992/game.html')+'?campaign=city';
+ const f=page.frameLocator('#citySceneRenderer'),c=f.locator('.cafe-scene-live'),host=f.locator('#residenceLobbyLive');
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const button=(r)=>page.getByRole('button',{name:r});
+ const dest=()=>page.evaluate(()=>{const s=DungeonCityCampaignSaveV1.load(localStorage).state;return [s.scene,s.worldMinutes,s.flags.residentialEntryV1];});
+ async function seed(t,kind){
+  await page.evaluate(({t,kind})=>{
+   const C=DungeonCityOpeningV1,S=DungeonCityCampaignSaveV1,W=DungeonWeatherV1;
+   const s=C.create();
+   for(const a of [['door','leave'],['stairs','downstairs'],['street-door','exit-lobby']])if(!C.act(s,...a).ok)throw Error('Failed to set up street');
+   s.worldMinutes=t;
+   for(let i=1;i<10000;i++){s.seed=i*281657;if(W.at(W.seedFor(s),t+2,s.scene).kind===kind)break;}
+   if(W.at(W.seedFor(s),t+2,s.scene).kind!==kind||!S.write(localStorage,s,{replace:true}))throw Error('fixture failed '+W.at(W.seedFor(s),t+2,s.scene).kind+' '+S.valid(s));
+  },{t,kind});
+  await page.goto(base,{waitUntil:'domcontentloaded'});
+ }
+ async function visit(t,kind){
+  await seed(t,kind);
+  await button(/沿對街巷口前往咖啡廳/).tap();
+  await c.waitFor({state:'visible'});
+  A.deepEqual(await dest(),['rental-cafe',t+2,'cafe-bend']);
+  const v=await c.evaluate(el=>Object.fromEntries(Object.entries(el.dataset).map(([k,v])=>[k,+v])));
+  return v;
+ }
+ try{
+  await page.goto(base,{waitUntil:'domcontentloaded'});
+  let light=await visit(540,'clear');A.equal(light.street,0);A.equal(light.door,0);A.equal(light.shop,0);A.equal(light.stars,0);
+  if(process.env.CAFE_CAPTURE)await c.screenshot({path:process.env.CAFE_CAPTURE+'_day.png'});
+  await page.reload({waitUntil:'domcontentloaded'});await c.waitFor({state:'visible'});A.deepEqual(await dest(),['rental-cafe',542,'cafe-bend']);
+  await button(/沿原路返回對街/).tap();await host.waitFor({state:'visible'});await c.waitFor({state:'hidden'});
+  A.deepEqual(await dest(),['rental-street',544,'street-cafe-return']);A.equal(await host.getAttribute('data-facing'),'front');
+  // Let the preceding travel transition finish before giving another navigation input.
+  await page.waitForTimeout(750);
+  await button('轉向左側街道').click();
+  await f.locator('#residenceLobbyLive[data-facing=left]').waitFor({state:'visible'});
+  await button(/沿對街巷口前往咖啡廳/).waitFor({state:'hidden'});
+  light=await visit(1138,'clear');A(light.street>.7&&light.door>.35&&light.shop>.1);
+  if(process.env.CAFE_CAPTURE)await c.screenshot({path:process.env.CAFE_CAPTURE+'_evening.png'});
+  light=await visit(1260,'clear');A(light.street>.7&&light.door>.35&&light.stars>.7);A.equal(light.shop,0);
+  if(process.env.CAFE_CAPTURE)await c.screenshot({path:process.env.CAFE_CAPTURE+'_night.png'});
+  light=await visit(1260,'rain');A.equal(light.stars,0);A(light.wet>0&&light.street>.7);
+  A.deepEqual(errors,[]);console.log('PASS cafe: access from front only, time, save/reload, reverse arrival, day/open-evening/closed-night/rain rendering');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

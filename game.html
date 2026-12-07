@@ -5546,7 +5546,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <script src="./assets/clothing_state_v1.js?v=1"></script>
 <script src="./assets/character_environment_v1.js?v=5"></script>
 <script src="./assets/character_environment_effects_v1.js?v=1"></script>
-<script src="./assets/weather_system_v1.js?v=37-storm-overflow"></script>
+<script src="./assets/weather_system_v1.js?v=38-cafe-bend"></script>
 <script src="./assets/city_exterior_v1.js?v=13-shared-pane"></script>
 <script>window.DungeonRenderResourcesV1.insertForestArt(document,location.search,'trail');</script>
 <script src="./assets/scene_objects_v1.js?v=20261125-winter"></script>
@@ -5597,7 +5597,7 @@ window.DUNGEON_FOREST_V4_LAYOUT=window.DUNGEON_WRECK_CURRENT_LAYOUT;
 <script src="./assets/battle_scene_layers_v1.js?v=ground-depth-v124"></script>
 <script src="./assets/encounter_motion_v1.js?v=rest-front-v125"></script>
 <script src="./assets/battle_playtest_v1.js?v=single-wreck-v122"></script>
-<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=13-shared-light-controls"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/npc_core_v1.js?v=9-personal-items"></script><script src="./assets/npc_catalog_v1.js?v=2-unknown"></script><script src="./assets/washroom_npc_props_v1.js?v=3-shared-resident"></script><script src="./assets/life_traces_v2.js?v=13-drying"></script><script src="./assets/city_opening_v1.js?v=134-nora-calendar"></script><script src="./assets/interior_furniture_v1.js?v=24-washroom"></script><script src="./assets/nora_counter_mail_v1.js?v=1"></script><script src="./assets/city_campaign_save_v1.js?v=23-nora-mail"></script><script src="./assets/journal_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=14-umbrella-stand"></script><script src="./assets/city_transitions_v1.js?v=14-lobby-umbrella"></script><script src="./assets/minimap_atlas_v1.js?v=11-align-entry"></script>
+<script src="./assets/furniture_storage_v1.js?v=1"></script><script src="./assets/timed_tasks_v1.js?v=1"></script><script src="./assets/life_actions_v1.js?v=13-shared-light-controls"></script><script src="./assets/interaction_core_v1.js?v=2-item-catalog"></script><script src="./assets/character_location_core_v1.js?v=1"></script><script src="./assets/npc_core_v1.js?v=9-personal-items"></script><script src="./assets/npc_catalog_v1.js?v=2-unknown"></script><script src="./assets/washroom_npc_props_v1.js?v=3-shared-resident"></script><script src="./assets/life_traces_v2.js?v=13-drying"></script><script src="./assets/city_opening_v1.js?v=135-cafe-bend"></script><script src="./assets/interior_furniture_v1.js?v=24-washroom"></script><script src="./assets/nora_counter_mail_v1.js?v=1"></script><script src="./assets/city_campaign_save_v1.js?v=24-cafe-bend"></script><script src="./assets/journal_save_v1.js?v=1"></script><script src="./assets/route_visibility_v1.js?v=1"></script><script src="./assets/city_investigation_v1.js?v=15-cafe-bend"></script><script src="./assets/city_transitions_v1.js?v=14-lobby-umbrella"></script><script src="./assets/minimap_atlas_v1.js?v=11-align-entry"></script>
 <script>
 (()=>{'use strict';
 // Fixed design canvas: use the approved screenshot's exact 1536×707 ratio,
@@ -6452,7 +6452,8 @@ const LOCATION_CARD_META=Object.freeze({
  'rental-corridor':{area:'住宅區',kind:'公共走廊',description:'連接私人房間與一樓大廳的木造走廊。'},
  'rental-lobby':{area:'住宅區',kind:'一樓入口',description:'樓梯通往二樓，街門外是住宅區的石板街。'},
  'rental-washroom-entry':{area:'住宅區',kind:'公共設施・前室'},
- 'rental-street':{area:'住宅區',kind:'城鎮街道',description:'住宅外的街道，燈火會正式場景仍待製作。'},
+ 'rental-street':{area:'住宅區',kind:'城鎮街道',description:'住宅外的石板路，對街有條往內彎的巷子。'},
+ 'rental-cafe':{area:'住宅區',kind:'街角咖啡廳',description:'窗邊擺著幾張小桌，右側的石板巷還能繼續往前。'},
  wreck:{area:'森林邊緣',kind:'事件地點',description:'一輛破損的馬車倒在林間，車篷撕裂、木材腐朽；附近仍可能找到一些可用的物品。'},
  trail:{area:'森林內部',kind:'林間道路',description:'陽光穿過林冠灑落在舊路上，樹根與落葉之間留著動物活動的痕跡。'},
  clearing:{area:'森林內部',kind:'自然地點',description:'樹冠在這裡稍微開展，草葉與泥地留下不同生物活動過的線索。'},
@@ -8328,7 +8329,7 @@ function captureCityWashroomEnvironment(){
 function syncCityScene(){
  cityApplyArrivalView();
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=385-left-stars-live'+(!CITY_TRANSIENT&&lobbyTurnEnabled&&!noraShelfTest&&!noraLampTest&&!noraEarlyTest&&!noraLedgerTest?'&nora-live-closing=1':'')+(noraDayTest?'&nora-day-test=1':'')+(noraClockTest?'&nora-clock-test=1':'')+(noraDayClosing?'&nora-day-start=closing':'')+((noraMossTest||noraShelfMoss)?'&nora-outfit=moss':'')+(noraMailTest?'&nora-mail-test=1':'')+(noraSeatedLookTest?'&nora-seated-look-test=1':'')+(noraShelfTest?'&nora-shelf-test=1':'')+(noraLampTest?'&nora-lamp-test=1':'')+(noraEarlyTest?'&nora-early-test=1':'')+(noraShiftLedgerTest?'&nora-ledger-shift=1':noraLedgerTest&&!noraDayTest?'&nora-ledger-test=1':'')+(lobbyTurnEnabled?'&lobby-turn=1':'')+(['1','inbound','mixed','left-return','all'].includes(new URLSearchParams(location.search).get('passerby-trial'))?'&passerby-trial='+new URLSearchParams(location.search).get('passerby-trial'):'')+(new URLSearchParams(location.search).get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(rightActionsTrialEnabled?'&window-twilight=1':'')+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=()=>{cityFrame.contentDocument?.addEventListener('lantern:lobby-oil',()=>queueMicrotask(cityRefreshLobbyStatus));cityFrame.contentDocument?.addEventListener('lantern:nora-close',()=>queueMicrotask(cityRefreshNoraAvailability));cityFrame.contentDocument?.addEventListener('lantern:nora-early',()=>queueMicrotask(cityRefreshNoraAvailability));cityFrame.contentDocument?.addEventListener('lantern:nora-ledger',()=>queueMicrotask(cityRefreshNoraLedger));syncCityScene();};stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=386-cafe-bend'+(!CITY_TRANSIENT&&lobbyTurnEnabled&&!noraShelfTest&&!noraLampTest&&!noraEarlyTest&&!noraLedgerTest?'&nora-live-closing=1':'')+(noraDayTest?'&nora-day-test=1':'')+(noraClockTest?'&nora-clock-test=1':'')+(noraDayClosing?'&nora-day-start=closing':'')+((noraMossTest||noraShelfMoss)?'&nora-outfit=moss':'')+(noraMailTest?'&nora-mail-test=1':'')+(noraSeatedLookTest?'&nora-seated-look-test=1':'')+(noraShelfTest?'&nora-shelf-test=1':'')+(noraLampTest?'&nora-lamp-test=1':'')+(noraEarlyTest?'&nora-early-test=1':'')+(noraShiftLedgerTest?'&nora-ledger-shift=1':noraLedgerTest&&!noraDayTest?'&nora-ledger-test=1':'')+(lobbyTurnEnabled?'&lobby-turn=1':'')+(['1','inbound','mixed','left-return','all'].includes(new URLSearchParams(location.search).get('passerby-trial'))?'&passerby-trial='+new URLSearchParams(location.search).get('passerby-trial'):'')+(new URLSearchParams(location.search).get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(rightActionsTrialEnabled?'&window-twilight=1':'')+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=()=>{cityFrame.contentDocument?.addEventListener('lantern:lobby-oil',()=>queueMicrotask(cityRefreshLobbyStatus));cityFrame.contentDocument?.addEventListener('lantern:nora-close',()=>queueMicrotask(cityRefreshNoraAvailability));cityFrame.contentDocument?.addEventListener('lantern:nora-early',()=>queueMicrotask(cityRefreshNoraAvailability));cityFrame.contentDocument?.addEventListener('lantern:nora-ledger',()=>queueMicrotask(cityRefreshNoraLedger));syncCityScene();};stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
  if(noraMailLive||noraMailTest)syncNoraMail();
 }
@@ -9192,9 +9193,10 @@ function renderSceneActionDock(host){
   add(next[1],()=>{cityStreetFacing=next[0];render();},'turn');
  }
  if(CITY_NATIVE)for(const route of cityInvest.routes(s,cityCore)){
+  if(route.action==='visit-cafe'&&cityStreetFacing!=='front')continue;
   const minutes=route.minutes+(route.action==='leave'?(cityCore.departurePrep(s)?.minutes||0):0);
   const duration=minutes===0?'':' · '+minutes+'分鐘';
-  add('前往'+names[route.to][0]+duration,()=>{if(!route.allowed){inspectInScene(['downstairs','exit-lobby'].includes(route.action)?'請先換上外出衣物及鞋子。':'房門已上鎖，需要對應的鑰匙。',[{label:'知道了',fn:()=>{}}]);return;}cityAction(route.id,route.action);},'route');
+  add((route.action==='visit-cafe'?'沿對街巷口前往咖啡廳':route.action==='return-cafe'?'沿原路返回對街':'前往'+names[route.to][0])+duration,()=>{if(!route.allowed){inspectInScene(['downstairs','exit-lobby'].includes(route.action)?'請先換上外出衣物及鞋子。':'房門已上鎖，需要對應的鑰匙。',[{label:'知道了',fn:()=>{}}]);return;}cityAction(route.id,route.action);},'route');
  }
  for(const item of actions.filter(a=>a.routeTo))add(item.title,item.fn,'route');
  if(s.scene==='wreck'&&!s.flags.inBattle&&new URLSearchParams(location.search).get('combat-trial')==='1')add('測試苔棘鬃獸戰鬥 · V3',openOpeningCombatTrial,'investigation');
@@ -9419,7 +9421,7 @@ function ainoTrialLinks(host){
 // The opt-in city preview shares the washroom's action blocks without changing routes or discoveries.
 const rightActionsTrialEnabled=CITY_NATIVE&&document.documentElement.hasAttribute('data-clean-ui-backdrop');
 function usesCityActionBlocks(scene=s.scene){
- return rightActionsTrialEnabled&&['rental-room','rental-corridor','rental-washroom-entry','rental-washroom','rental-lobby','rental-street'].includes(scene);
+ return rightActionsTrialEnabled&&['rental-room','rental-corridor','rental-washroom-entry','rental-washroom','rental-lobby','rental-street','rental-cafe'].includes(scene);
 }
 function locationPreviewFigure(previewId,previewTitle,retainedPreview){
   const preview=retainedPreview?.dataset.scene===previewId?retainedPreview:document.createElement('figure');
@@ -9445,7 +9447,7 @@ function renderRightActionsList(out,retainedPreview,previousListScroll){
  const objects=(inWashroom?cityInvest.visible(s,cityCore):cityInvest.objects(cityCore,s.scene))
   .filter(object=>!['return','stairs'].includes(object.id)&&!cityCore.isDrawer(object.id));
  about.className='washroom-summary-about';facilities.className='washroom-summary-facilities';count.className='washroom-summary-count';
- name.textContent=names[s.scene][0];meta.textContent=s.scene==='rental-street'?'住宅區・街道':s.scene==='rental-lobby'?'住宅區・一樓':'住宅區・二樓';
+ name.textContent=names[s.scene][0];meta.textContent=['rental-street','rental-cafe'].includes(s.scene)?'住宅區・街道':s.scene==='rental-lobby'?'住宅區・一樓':'住宅區・二樓';
  for(const [id,label] of inWashroom?[['washbasin','洗手台'],['wash-area','淋浴間']]:[]){
   if(!objects.some(item=>item.id===id))continue;
   const slots=cityCore.facilitySlots(s,id);if(!slots.length)continue;
@@ -11018,7 +11020,7 @@ function renderSceneInfoBar(){
    const el=document.createElement('span');el.textContent=value;senseRoot.appendChild(el);
   }
  }
- if(CITY_NATIVE&&s.scene==='rental-street'){
+ if(CITY_NATIVE&&['rental-street','rental-cafe'].includes(s.scene)){
   const umbrella=cityCore.umbrellaStatus(s);
   if(umbrella.carried){
    const el=document.createElement('span');el.textContent=umbrella.open?'撐著雨傘':'攜帶雨傘';senseRoot.appendChild(el);

@@ -768,8 +768,8 @@
     const previewMinute=parentPreview?.lightMinute??previewTimes[lightPreview.value];
     const outside = exterior.sample(weather, game.worldMinutes, preview,game,{lightMinute:previewMinute,wind:parentPreview?.wind,windDir:parentPreview?.windDir});
     const {actual, visible,light} = outside;
-    const isLobby=game.scene==='rental-lobby',isStreet=game.scene==='rental-street';
-    if((isLobby||isStreet)&&!liveLobby&&window.DungeonResidenceLobbyV1)liveLobby=window.DungeonResidenceLobbyV1.mount(get('scene'));
+    const isLobby=game.scene==='rental-lobby',isStreet=game.scene==='rental-street',isCafe=game.scene==='rental-cafe';
+    if((isLobby||isStreet||isCafe)&&!liveLobby&&window.DungeonResidenceLobbyV1)liveLobby=window.DungeonResidenceLobbyV1.mount(get('scene'));
     const lampPlan=city.lobbyLighting(game,{minute:previewMinute,brightness:light.outsideBrightness});
     // Look ahead only to the next natural transition; changing the preview does not alter that history.
     let streetApproach=0;
@@ -817,7 +817,7 @@
     if (status.textContent !== label) status.textContent = label;
 
     const audioVisible = !portrait.matches && !document.hidden &&
-      (room || isLobby || game.scene === 'rental-corridor' || game.scene === 'rental-street' || game.scene === 'rental-washroom' || game.scene === 'rental-washroom-entry');
+      (room || isLobby || game.scene === 'rental-corridor' || isStreet || isCafe || game.scene === 'rental-washroom' || game.scene === 'rental-washroom-entry');
     const active = room && audioVisible && visible.kind !== 'clear';
     const stormActive=audioVisible&&visible.kind==='storm'&&!reduceMotion.matches;
     const hallWeatherActive=audioVisible&&!!hallPrecipitation&&!reduceMotion.matches;
@@ -1317,7 +1317,7 @@
       const local=weather.environmentAt(weather.seedFor(game),game.worldMinutes,game.scene,weather.microControls(game)).local;
       get('description').textContent+=' · '+local.temperature+'°C · 濕度 '+local.humidity+'%';
     }
-    reportButton.style.display=game.scene==='rental-street'?'':'none';
+    reportButton.style.display='none';
     reportButton.setAttribute('aria-pressed',String(selected==='report-office'));
     const report=city.reportStatus(game);
     const notice=get('notice');
@@ -1638,7 +1638,7 @@
           }finally{g.restore();}
         }
       };
-      if(['rental-lobby','rental-street'].includes(game.scene)&&liveLobby?.thumbnail(g,width,height))return mark();
+      if(['rental-lobby','rental-street','rental-cafe'].includes(game.scene)&&liveLobby?.thumbnail(g,width,height))return mark();
       if(game.scene==='rental-corridor')return corridorThumbnail(g,width,height)&&mark();
       if(game.scene==='rental-washroom-entry'){const room=get('entryRoom'),base=room?.querySelector('.entry-base'),dark=room?.querySelector('.entry-dark');if(!base?.complete||!base.naturalWidth)return false;g.clearRect(0,0,width,height);draw(base);if(dark?.complete&&dark.naturalWidth)draw(dark);for(const prop of room.querySelectorAll('.entry-prop'))draw(prop);for(const node of entryTraceLayer?.layers()||[])draw(node);const opening=room.querySelector('.entry-opening'),live=opening?.querySelector('.entry-live-room');
         if(live){
@@ -1822,7 +1822,6 @@
           const r=get('street').getBoundingClientRect();if(!r.width||!r.height)return null;
           const px=(x-r.left)*960/r.width,py=(y-r.top)*540/r.height;
           if(px>=126&&px<=211&&py>=235&&py<=390)return 'return';
-          if(px>=814&&px<=904&&py>=245&&py<=392)return 'report-office';
           return null;
         }
         if(game.scene==='rental-washroom-entry'){
