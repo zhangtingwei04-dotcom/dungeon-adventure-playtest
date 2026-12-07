@@ -46,7 +46,7 @@
   const [a,b,c,d,e,f,g,h]=m.map(row=>row[8]);
   return 'matrix3d('+[a,d,0,g,b,e,0,h,0,0,1,0,c,f,0,1].join(',')+')';
  }
- // Layers sit over the approved unlit artwork; none alters the base or house windows.
+ // Layers sit over the approved unlit artwork; the upstairs home is independent from the shop.
  function cafePanel(island){
   const doc=island.ownerDocument,win=doc.defaultView,layer=doc.createElement('canvas');
   layer.width=1280;layer.height=720;layer.hidden=true;layer.className='cafe-scene-live';
@@ -62,7 +62,7 @@
    if(!visible||!base.naturalWidth||!g)return;
    g.clearRect(0,0,1280,720);g.save();g.scale(1280/1671,720/941);
    g.drawImage(base,0,0,1671,941);
-   g.fillStyle='rgba(8,18,40,'+(level.dark*.70)+')';g.fillRect(0,0,1671,941);
+   g.fillStyle='rgba(8,18,40,'+(level.dark*.615)+')';g.fillRect(0,0,1671,941);
    g.fillStyle='rgba(35,45,62,'+(level.overcast*.18)+')';g.fillRect(0,0,1671,941);
    const poly=pts=>{g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();};
    function halo(x,y,w,h,rgb,power){
@@ -79,6 +79,23 @@
     }g.restore();
    }
    g.globalCompositeOperation='screen';
+   // A slightly brighter ambient bounce helps retain the lane and the steps on a small screen.
+   halo(1045,792,690,178,'129,153,191',.065*level.dark);
+   // The owner's right upstairs window. Warm only the individual panes, keeping
+   // the sash, curtains' edges, flower box, and the other upstairs window intact.
+   if(level.home>.004){
+    const light=g.createLinearGradient(976,224,998,340);
+    light.addColorStop(0,'rgba(255,210,132,'+(.73*level.home)+')');
+    light.addColorStop(.56,'rgba(255,182,92,'+(.61*level.home)+')');
+    light.addColorStop(1,'rgba(241,138,65,'+(.36*level.home)+')');
+    g.fillStyle=light;
+    for(const pane of [
+     [[951,230],[976,233],[975,271],[951,268]],[[991,236],[1019,241],[1018,274],[991,271]],
+     [[951,273],[975,276],[975,307],[951,304]],[[991,276],[1018,279],[1018,313],[991,309]],
+     [[952,310],[974,313],[973,337],[952,337]],[[991,314],[1017,318],[1017,338],[991,338]]
+    ]){poly(pane);g.fill();}
+    halo(984,282,91,95,'255,180,91',.10*level.home);
+   }
    if(level.shop>.005){
     g.save();
     poly([[371,461],[629,460],[629,658],[371,667]]);
@@ -113,7 +130,7 @@
     halo(754,822,140,27,'242,145,61',.20*level.wet*level.shop);
    }
    g.restore();layer.hidden=false;
-   ['dark','stars','street','door','shop','wet'].forEach(k=>{layer.dataset[k]=level[k].toFixed(3);});
+   ['dark','stars','street','door','shop','home','wet'].forEach(k=>{layer.dataset[k]=level[k].toFixed(3);});
   }
   function tick(now){
    raf=0;if(!visible||!current)return;
@@ -129,9 +146,10 @@
    const lamp=win.DungeonResidenceStreetWeatherV1?.frontLevels(minute,weather.kind).lamp??0;
    const open=ease(400,430,t)*(1-ease(1170,1200,t));
    const dayStrength=ease(.20,.80,dark);
+   const home=ease(1195,1220,t)*(1-ease(1360,1385,t))*dayStrength;
    const overcast=({clear:0,cloudy:.38,fog:.48,drizzle:.53,rain:.73,storm:.95,snow:.63,blizzard:.83})[weather.kind]??0;
    const deep=t<720?1-ease(326,377,t):ease(1115,1190,t);
-   const next={dark,overcast,street:lamp,door:lamp*.52,shop:open*dayStrength,stars:deep*dark*(weather.kind==='clear'?1:weather.kind==='cloudy'?.23:0),
+   const next={dark,overcast,street:lamp,door:lamp*.52,shop:open*dayStrength,home,stars:deep*dark*(weather.kind==='clear'?1:weather.kind==='cloudy'?.23:0),
     wet:mode==='auto'?sat((actual.wet||0)*2.4):sat((weather.rain||0)*1.2)};
    const was=visible;visible=true;
    if(!base.getAttribute('src'))base.src=asset('cafe-unlit.webp');

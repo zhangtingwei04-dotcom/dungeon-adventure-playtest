@@ -28,7 +28,7 @@ const {chromium}=require('playwright'),A=require('node:assert/strict');
  }
  try{
   await page.goto(base,{waitUntil:'domcontentloaded'});
-  let light=await visit(540,'clear');A.equal(light.street,0);A.equal(light.door,0);A.equal(light.shop,0);A.equal(light.stars,0);
+  let light=await visit(540,'clear');A.equal(light.street,0);A.equal(light.door,0);A.equal(light.shop,0);A.equal(light.stars,0);A.equal(light.home,0);
   if(process.env.CAFE_CAPTURE)await c.screenshot({path:process.env.CAFE_CAPTURE+'_day.png'});
   await page.reload({waitUntil:'domcontentloaded'});await c.waitFor({state:'visible'});A.deepEqual(await dest(),['rental-cafe',542,'cafe-bend']);
   await button(/沿原路返回對街/).tap();await host.waitFor({state:'visible'});await c.waitFor({state:'hidden'});
@@ -38,11 +38,12 @@ const {chromium}=require('playwright'),A=require('node:assert/strict');
   await button('轉向左側街道').click();
   await f.locator('#residenceLobbyLive[data-facing=left]').waitFor({state:'visible'});
   await button(/沿對街巷口前往咖啡廳/).waitFor({state:'hidden'});
-  light=await visit(1138,'clear');A(light.street>.7&&light.door>.35&&light.shop>.1);
+  light=await visit(1138,'clear');A(light.street>.7&&light.door>.35&&light.shop>.1);A.equal(light.home,0);
   if(process.env.CAFE_CAPTURE)await c.screenshot({path:process.env.CAFE_CAPTURE+'_evening.png'});
-  light=await visit(1260,'clear');A(light.street>.7&&light.door>.35&&light.stars>.7);A.equal(light.shop,0);
-  if(process.env.CAFE_CAPTURE)await c.screenshot({path:process.env.CAFE_CAPTURE+'_night.png'});
+  light=await visit(1260,'clear');A(light.street>.7&&light.door>.35&&light.stars>.7);A.equal(light.shop,0);A(light.home>.8);
+  if(process.env.CAFE_CAPTURE)require('node:fs').writeFileSync(process.env.CAFE_CAPTURE+'_night.png',Buffer.from(await c.evaluate(el=>el.toDataURL('image/png').split(',')[1]),'base64'));
   light=await visit(1260,'rain');A.equal(light.stars,0);A(light.wet>0&&light.street>.7);
+  light=await visit(1400,'clear');A.equal(light.home,0);A(light.street>.7);
   A.deepEqual(errors,[]);console.log('PASS cafe: access from front only, time, save/reload, reverse arrival, day/open-evening/closed-night/rain rendering');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
