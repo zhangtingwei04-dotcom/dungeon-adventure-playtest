@@ -64,17 +64,22 @@
    if(opts.deskCut){
     // Omit only the closed book baked in this pose, leaving the sleeve and
     // wrist silhouettes attached. The visible book is the independent layer.
-    path(a,[[72,132],[426,132],[426,396],[px+92,396],[px+91,py+156],
-     [px+85,py+154.5],[px+56,py+154.5],[px+47,py+155.6],[px+44,396],[72,396]]);
+    const contour=opts.moss
+     ?[[px+113,396],[px+113,py+152],[px+102,py+150],[px+80,py+149],[px+62,py+149],[px+47,py+152],[px+46,396]]
+     :[[px+92,396],[px+91,py+156],[px+85,py+154.5],[px+56,py+154.5],[px+47,py+155.6],[px+44,396]];
+    path(a,[[72,132],[426,132],[426,396],...contour,[72,396]]);
     a.clip();
    }
    a.drawImage(sheet,sx,sy,136,173,px,py,136,173);a.restore();
    if(opts.bookInHands){
     // Only the held ledger and the original gripping fingers are allowed
     // in front of the counter at the handoff. The body stays behind it.
-    const handoff=[[30,147],[42,147],[46,149],[81,149],[86,147],[97,147],
-     [94,154],[93,159],[90,164],[86,168],[82,169],[78,168],[75,166],
-     [47,165],[45,168],[42,169],[38,167],[35,164],[33,160]];
+    const handoff=opts.moss
+     ?[[30,142],[38,142],[46,145],[87,145],[94,141],[102,142],[100,153],[95,164],
+       [89,169],[83,169],[76,166],[51,166],[46,169],[38,170],[32,163]]
+     :[[30,147],[42,147],[46,149],[81,149],[86,147],[97,147],
+       [94,154],[93,159],[90,164],[86,168],[82,169],[78,168],[75,166],
+       [47,165],[45,168],[42,169],[38,167],[35,164],[33,160]];
     b.save();path(b,handoff.map(([a,c])=>[a+px,c+py]));b.clip();
     b.drawImage(sheet,sx,sy,136,173,px,py,136,173);b.restore();
    }
@@ -242,22 +247,24 @@
   Object.assign(book.style,pos(269,347,138,48),{zIndex:'3'});book.hidden=true;island.append(book);
   const notebook=ledgerPainter(ctx,closed,open);
   const params=new URLSearchParams(win.location.search);
-  const walk=params.get('nora-outfit')!=='moss';
+  const moss=params.get('nora-outfit')==='moss';
+  const wardrobe=moss?'bun-moss':'braid-slate';
   const slice=params.get('nora-day-start')==='closing'?':closing':'';
-  const late=walk?img('nora-closing-braid.webp'):null,front=walk?img('nora-closing-foreground-book.webp'):null;
+  const late=img(moss?'nora-closing-moss.webp':'nora-closing-braid.webp'),front=img('nora-closing-foreground-book.webp');
   const makeLayer=(name,z)=>{
    const layer=doc.createElement('canvas');layer.width=1062;layer.height=804;
    layer.dataset[name]='true';layer.hidden=true;Object.assign(layer.style,pos(72,132,354,268),{zIndex:z});
    island.append(layer);return layer;
   };
-  const moving=walk?makeLayer('noraDayWalk','2'):null,grip=walk?makeLayer('noraDayGrip','3'):null;
+  const moving=makeLayer('noraDayWalk','2'),grip=makeLayer('noraDayGrip','3');
+  moving.dataset.noraDayWalkWardrobe=wardrobe;
   const actorCtx=moving?.getContext('2d'),gripCtx=grip?.getContext('2d');
-  const acting=walk?clerkPainter(actorCtx,gripCtx):null;
+  const acting=clerkPainter(actorCtx,gripCtx);
   if(front){front.hidden=true;Object.assign(front.style,pos(175,359,91,32),{zIndex:'4'});island.append(front);}
   let replacing=false;
-  const animatedWalk=()=>!!late?.naturalWidth&&!!front?.naturalWidth&&state?.look==='braid-slate';
+  const animatedWalk=()=>!!late?.naturalWidth&&!!front?.naturalWidth&&state?.look===wardrobe;
   function driveExit(t){
-   const at=(i,x=316,y=252,opts)=>acting.pose(late,i,x,y,opts);
+   const at=(i,x=316,y=252,opts)=>acting.pose(late,i,x,y,moss?{...opts,moss:true}:opts);
    if(t<1.68)at(3,315,264-12*smooth((t-1)/.68),{deskCut:true});
    else if(t<2.13)at(4);
    else if(t<2.57)at(5,312);
@@ -354,7 +361,7 @@
   }
   function schedule(name){
    if(timeout||mode||!name||seen(name)||!canAnimate())return;
-   timeout=win.setTimeout(()=>{timeout=0;if(name!==cueName()||!canAnimate())return;if(!idle()||name==='evening'&&walk&&[late,front].some(i=>!i.complete)){schedule(name);return;}start(name);},480);
+   timeout=win.setTimeout(()=>{timeout=0;if(name!==cueName()||!canAnimate())return;if(!idle()||name==='evening'&&[late,front].some(i=>!i.complete)){schedule(name);return;}start(name);},480);
   }
   function sync(next){
    const nextDay=Math.floor(next.actualMinute/1440),nextClock=(next.actualMinute%1440+1440)%1440;
