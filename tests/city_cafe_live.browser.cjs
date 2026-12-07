@@ -46,13 +46,18 @@ const {chromium}=require('playwright'),A=require('node:assert/strict');
   // is on open sky and should stand out from adjoining pixels at phone scale.
   const skyColor=await c.evaluate(el=>[...el.getContext('2d').getImageData(1060,20,1,1).data]);
   A(skyColor[0]<27&&skyColor[1]<43&&skyColor[2]>45);
+  if(process.env.CAFE_CAPTURE)require('node:fs').writeFileSync(process.env.CAFE_CAPTURE+'_night.png',Buffer.from(await c.evaluate(el=>el.toDataURL('image/png').split(',')[1]),'base64'));
+  const edge=await c.evaluate(el=>{
+   const g=el.getContext('2d');
+   return [[632,16],[648,12]].map(([x,y])=>[...g.getImageData(x,y,1,1).data]);
+  });
+  A(edge.every(([r,g,b])=>r<40&&g<52&&b>38),'the small opening uses the same navy sky: '+JSON.stringify(edge));
   const contrast=(el)=>{
    const g=el.getContext('2d'),x=Math.floor(839*1280/1100),y=Math.floor(87*720/620);
    const l=(a,b)=>{const p=g.getImageData(a,b,1,1).data;return (p[0]+p[1]+p[2])/3;};
    return Math.max(l(x,y),l(x+1,y),l(x,y+1),l(x+1,y+1))-l(x+7,y);
   };
   A(await c.evaluate(contrast)>45);
-  if(process.env.CAFE_CAPTURE)require('node:fs').writeFileSync(process.env.CAFE_CAPTURE+'_night.png',Buffer.from(await c.evaluate(el=>el.toDataURL('image/png').split(',')[1]),'base64'));
   light=await visit(1260,'cloudy');A.equal(light.stars,0);A(await c.evaluate(contrast)<25);
   light=await visit(1260,'rain');A.equal(light.stars,0);A(light.wet>0&&light.street>.7);
   light=await visit(1400,'clear');A.equal(light.home,0);A(light.street>.7&&light.stars>.7);

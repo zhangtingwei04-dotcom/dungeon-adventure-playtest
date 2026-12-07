@@ -153,7 +153,7 @@
     wet:mode==='auto'?sat((actual.wet||0)*2.4):sat((weather.rain||0)*1.2)};
    const was=visible;visible=true;
    if(!base.getAttribute('src'))base.src=asset('cafe-unlit.webp');
-   if(next.stars>.004&&!skyMask.getAttribute('src'))skyMask.src=asset('cafe-sky-cut.png');
+   if(next.stars>.004&&!skyMask.getAttribute('src'))skyMask.src=asset('cafe-sky-cut.png?v=2');
    if(was&&current&&Object.keys(next).every(k=>next[k]===current[k]))return;
    previous=was&&committed?committed:next;current=next;at=win.performance.now();
    if(!raf)tick(at);
