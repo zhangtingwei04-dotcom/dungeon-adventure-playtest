@@ -1721,7 +1721,7 @@
       cv.getContext('2d').drawImage(objectPreviewSource,x,y,w,h,0,0,cv.width,cv.height);
       try{const src=cv.toDataURL('image/png');objectPreviewCache.set(id,src);return src;}catch{return null;}
     }
-    window.DungeonCitySceneRendererV1=Object.freeze({objectThumbnail,lookAtNoraForTalk(){return liveLobby?.noraLookForTalk();},cancelNoraLook(){liveLobby?.cancelNoraLook();},queueNoraShelfBook(){return liveLobby?.queueNoraShelfBook();},setNoraDialogue(open){if(parentPreview)parentPreview={...parentPreview,noraSpeaking:!!open};liveLobby?.setNoraDialogue(open);},animateLobbyDoor(to){return liveLobby?.animateDoor(to);},setLobbyDoor(n){liveLobby?.setDoor(n);},update(state,observe=false,options={}){
+    window.DungeonCitySceneRendererV1=Object.freeze({objectThumbnail,lookAtNoraForTalk(){return liveLobby?.noraLookForTalk();},cancelNoraLook(){liveLobby?.cancelNoraLook();},queueNoraShelfBook(){return liveLobby?.queueNoraShelfBook();},queueNoraLedgerCheck(){return liveLobby?.queueNoraLedgerCheck();},setNoraDialogue(open){if(parentPreview)parentPreview={...parentPreview,noraSpeaking:!!open};liveLobby?.setNoraDialogue(open);},animateLobbyDoor(to){return liveLobby?.animateDoor(to);},setLobbyDoor(n){liveLobby?.setDoor(n);},update(state,observe=false,options={}){
       const next=window.DungeonCityTransitionsV1.visualState(state,observe,options),key=JSON.stringify(next);
       if(key===lastVisualKey)return false;
       const previous = lastRoomState;

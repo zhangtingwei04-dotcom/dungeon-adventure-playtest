@@ -240,6 +240,9 @@
   const noraEarly=reverseArt&&!shelf&&!lampTest&&new URLSearchParams(doc.defaultView.location.search).get('nora-early-test')==='1'
    ?window.DungeonNoraEarlyTrialV1?.mount({island,host,oil:oilLight,reduced,refresh:()=>syncNora()})
    :null;
+  const noraLedger=reverseArt&&!shelf&&!lampTest&&!noraEarly&&new URLSearchParams(doc.defaultView.location.search).get('nora-ledger-test')==='1'
+   ?window.DungeonNoraLedgerTrialV1?.mount({island,host,oil:oilLight,reduced,idle:()=>!noraAnimation&&!noraTalkEnd&&noraGaze===0})
+   :null;
   let lampTrialState=null;
   let noraPresent=null,noraSpeaking=false,noraWatched=null,noraAnimation=0,noraGaze=0,noraTalkEnd=null;
   function paintNora(frame,t){
@@ -317,13 +320,13 @@
    shelf?.sync(reverse,watched,noraSpeaking);
    if(lampTrialState){
     const current={...lampTrialState,view:reverse,look:watched,dialogue:noraSpeaking};
-    noraClosing?.sync(current);noraEarly?.sync(current);lampTrial?.sync(current);
+    noraClosing?.sync(current);noraEarly?.sync(current);lampTrial?.sync(current);noraLedger?.sync({...current,blocked:!!noraClosing?.hidden()});
    }
    const look=noraSpeaking?null:watched;
    for(const [id,{i}] of Object.entries(noraSprites))i.hidden=look!==id||!!shelf?.active()||!!lampTrial?.active()||!!noraClosing?.hidden()||!!noraEarly?.hidden();
    host.dataset.noraSceneLook=noraClosing?.hidden()||noraEarly?.hidden()?'off':look||'off';
   }
-  doc.addEventListener('visibilitychange',()=>{if(doc.hidden){cancelNoraLook();lampTrial?.cancel();noraClosing?.cancel();noraEarly?.cancel();}});
+  doc.addEventListener('visibilitychange',()=>{if(doc.hidden){cancelNoraLook();lampTrial?.cancel();noraClosing?.cancel();noraEarly?.cancel();noraLedger?.stop();}});
   function setNoraDialogue(open){noraSpeaking=!!open;syncNora();}
   const overview=new Image();overview.src=outside;const streetImages=Object.fromEntries(Object.entries(streetArt).map(([k,v])=>{const i=new Image();i.src=v;return [k,i];}));
   let activeScene='', facing='front', reverse=false, angleNow=0, animateId=0;
@@ -423,7 +426,7 @@
     const noraBrightness=Math.min(1.02,.29+.88*rearAmbient);
     const noraFilter='brightness('+noraBrightness.toFixed(3)+') saturate('+(.73+.15*daylight).toFixed(3)+') sepia('+(warm*.10).toFixed(3)+')';
     for(const {i} of Object.values(noraSprites))i.style.filter=noraFilter;
-    shelf?.light(rearFilter,noraFilter);lampTrial?.filter(noraFilter);noraClosing?.filters(rearFilter,noraFilter);noraEarly?.filters(rearFilter,noraFilter);
+    shelf?.light(rearFilter,noraFilter);lampTrial?.filter(noraFilter);noraClosing?.filters(rearFilter,noraFilter);noraEarly?.filters(rearFilter,noraFilter);noraLedger?.filter(rearFilter);
    }
    if(folded)folded.style.filter=reverse?rearFilter:roomFilter;
    if(wallLight&&leftLight&&oilLight){
@@ -507,7 +510,7 @@
    if(activeScene==='rental-street'&&facing==='back'&&nx>.63&&nx<.73&&ny>.60&&ny<.92)return 'return';
    return null;
   }
-  return {update,setNoraDialogue,queueNoraShelfBook:()=>shelf?.queue(),noraLookForTalk,cancelNoraLook,thumbnail,hitTest,animateDoor,setDoor};
+  return {update,setNoraDialogue,queueNoraShelfBook:()=>shelf?.queue(),queueNoraLedgerCheck:()=>noraLedger?.queue(),noraLookForTalk,cancelNoraLook,thumbnail,hitTest,animateDoor,setDoor};
  }
  window.DungeonResidenceLobbyV1=Object.freeze({mount});
 })();
