@@ -425,7 +425,31 @@ try{
  actor.worldMinutes=1085;ck(c.noraCounter(actor).backRoom&&!c.noraCounter(actor).available,'back room absence');
  actor.worldMinutes=1140;ck(c.noraCounter(actor).available&&c.lobbyLighting(actor).counterOil,'regular shift still owns the oil lamp');
  actor.worldMinutes=1395;ck(!c.noraCounter(actor).available,'no overnight clerk');
- actor.worldMinutes=1440+480;ck(!c.noraCounter(actor).available,'opening morning is not a regular morning shift');
+ actor.worldMinutes=1440+480;ck(c.noraCounter(actor).available,'weekdays have a regular morning shift');
+}
+
+// The schedule uses the in-game week, is shared by both lobby views, and keeps wall lamps independent.
+{
+ const actor=c.create(),at=(day,hour,minute=0)=>(day-1)*1440+hour*60+minute;
+ actor.scene='rental-lobby';
+ const status=(day,hour,minute=0)=>c.noraCounter(actor,at(day,hour,minute));
+ ck(!status(1,6,59).onDuty&&status(1,7).shift==='morning'&&status(1,7).weekday===0,'opening Monday retains 07:00 exception');
+ ck(!status(2,7,59).onDuty&&status(2,8).available&&status(2,10,59).shift==='morning'&&!status(2,11).onDuty,'weekday morning boundaries');
+ ck(status(2,14).shift==='afternoon'&&status(2,14).backRoom&&!status(2,14).available&&status(2,14,12).available,'weekday afternoon starts in back room');
+ ck(status(2,18).backRoom&&status(2,18,20).available&&status(2,21,40).backRoom&&!status(2,22).onDuty,'weekday back room and closing edges');
+ ck(status(6,8).available&&status(6,8).weekend&&status(6,8).weekday===5&&status(6,8).morningEnd===660&&!status(6,11).onDuty&&!status(6,14).hasAfternoon&&!status(6,18).onDuty,'Saturday has only a morning shift');
+ ck(!status(7,8).hasMorning&&!status(7,8).onDuty&&!status(7,18).hasAfternoon&&status(7,18).weekday===6,'Sunday has no scheduled duty');
+ ck(status(8,8).available&&!status(8,7,59).available&&status(8,8).weekday===0,'subsequent Mondays use the normal opening time');
+ ck(actor.worldMinutes===480,'schedule queries do not advance game time');
+ actor.worldMinutes=at(6,18);
+ let light=c.lobbyLighting(actor,{brightness:.2});
+ ck(light.wallOn&&!light.counterOil&&!light.backRoomOn&&!light.clerkOnDuty,'Saturday public lamps are not tied to Nora');
+ actor.worldMinutes=at(7,18);
+ light=c.lobbyLighting(actor,{minute:1085,brightness:.2});
+ ck(light.wallOn&&!light.counterOil&&!light.backRoomOn&&!light.clerkOnDuty,'Sunday light preview keeps public lamps but no Nora activity');
+ actor.noraDayPreview=true;
+ ck(status(6,8).available&&status(7,8).available&&status(7,18).backRoom&&!status(6,7,59).onDuty,'both appearance fixtures can preview a full schedule without weekend restrictions');
+ ck(c.lobbyLighting(actor,{minute:1085,brightness:.2}).counterOil,'Nora fixture light follows the simulated shift');
 }
 
 // Appearance is a pure function of actual calendar time, not view, forecast or save mutations.

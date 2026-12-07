@@ -781,8 +781,9 @@
       }
     }
     const streetSample={minute:previewMinute??game.worldMinutes,actual,light,weather:visible,mode:preview,approach:streetApproach};
-    const nora=isLobby&&city.noraCounter?.(game).available?city.noraLook(game.worldMinutes):null;
-    liveLobby?.update(game.scene,parentPreview?.streetFacing,{light,visible,minute:previewMinute??game.worldMinutes,actualMinute:game.worldMinutes,seed:game.seed,lampPlan,nora,noraMail:!!parentPreview?.noraMail,noraSpeaking:!!parentPreview?.noraSpeaking,lobbyFacing:parentPreview?.lobbyFacing,keys:parentPreview?.lobbyKeys,umbrellaPlaced:isLobby&&city.umbrellaStatus(game).inStand,streetSample});
+    const noraDuty=city.noraCounter(game);
+    const nora=isLobby&&noraDuty.available?city.noraLook(game.worldMinutes):null;
+    liveLobby?.update(game.scene,parentPreview?.streetFacing,{light,visible,minute:previewMinute??game.worldMinutes,actualMinute:game.worldMinutes,seed:game.seed,lampPlan,nora,noraDuty,noraMail:!!parentPreview?.noraMail,noraSpeaking:!!parentPreview?.noraSpeaking,lobbyFacing:parentPreview?.lobbyFacing,keys:parentPreview?.lobbyKeys,umbrellaPlaced:isLobby&&city.umbrellaStatus(game).inStand,streetSample});
     const portal=corridorLighting(light,previewMinute??game.worldMinutes);
     renderRoomLighting(light,portal);
     renderDoorAmbient(portal);

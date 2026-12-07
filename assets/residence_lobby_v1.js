@@ -274,7 +274,7 @@
   const seatedFrames=(formalClosing||mailTrial)?{'braid-slate':makeSeated('braid-slate'),'bun-moss':makeSeated('bun-moss')}:
    (seatedTrial||shelfMode)?{[seatedWardrobe]:makeSeated(seatedWardrobe)}:{};
   const noraFrame=look=>seatedFrames[look]?.frame.loaded?seatedFrames[look].frame:noraSprites?.[look];
-  const noraMailProp=mailTrial?(()=>{
+  const noraMailProp=(mailTrial||formalClosing)?(()=>{
    const node=new Image();node.alt='';node.hidden=true;node.dataset.noraMailProp='true';
    const envelope='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76 32"><path fill="#432b22" opacity=".34" d="m3 26 60 4 12-15-61-2Z"/><path fill="#e4c492" stroke="#664c34" stroke-width="1.3" d="m3 24 60 4 10-17L16 7Z"/><path fill="#e9cea4" stroke="#ad8759" stroke-width="1" d="M16 7l25 14L73 11Z"/><path stroke="#b28f62" fill="none" d="m3 24 29-8m31 12-14-10"/><ellipse cx="41" cy="20" rx="4.3" ry="2.5" fill="#784539"/></svg>';
    node.src='data:image/svg+xml,'+encodeURIComponent(envelope);
@@ -478,7 +478,7 @@
     requestAnimationFrame(step);
    });
   }
-  function update(scene,nextFacing,{light,visible,minute,actualMinute=minute,seed,lampPlan,lobbyFacing='stairs',keys=null,umbrellaPlaced=false,streetSample=null,nora=null,noraSpeaking:dialogue=false,noraMail=false}){
+  function update(scene,nextFacing,{light,visible,minute,actualMinute=minute,seed,lampPlan,lobbyFacing='stairs',keys=null,umbrellaPlaced=false,streetSample=null,nora=null,noraDuty=null,noraSpeaking:dialogue=false,noraMail=false}){
    const streetMode=scene==='rental-street',show=scene==='rental-lobby'||streetMode;
    const sameScene=scene===activeScene,wasReverse=reverse;
    if(!sameScene){animateId++;setDoor(0);activeScene=scene;}
@@ -490,7 +490,7 @@
    }
    leftWeather?.update(streetMode&&nextFacing==='left',streetSample&&{...streetSample,lobbyLampPlan:lampPlan});
    const counterLit=!!lampPlan?.counterOil;
-   if(lampTrial||noraClosing||noraDay)lampTrialState={minute,actualMinute,seed,counterLit};
+   if(lampTrial||noraClosing||noraDay)lampTrialState={minute,actualMinute,seed,counterLit,noraDuty};
    noraPresent=nora?.wardrobe||null;noraSpeaking=!!dialogue;syncNora();
    host.hidden=!show;if(!show)return;
    host.dataset.view=streetMode?'street':'lobby';layout();

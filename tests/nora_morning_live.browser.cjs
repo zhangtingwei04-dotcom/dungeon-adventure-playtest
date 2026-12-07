@@ -77,6 +77,6 @@ const {chromium}=require('playwright'),A=require('node:assert/strict'),fs=requir
   }finally{await p.close();}
  }
  try{if(process.env.RECORD==='1')await run({kind:'fresh'});
- else await Promise.all([run({kind:'fresh'}),run(),run({kind:'talk'}),run({kind:'later',minute:505}),run({kind:'next-day',minute:1930}),run({reduced:true})]);}
+ else await Promise.all([run({kind:'fresh'}),run(),run({kind:'talk'}),run({kind:'later',minute:505}),run({kind:'next-day',minute:6*1440+490}),run({reduced:true})]);}
  finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

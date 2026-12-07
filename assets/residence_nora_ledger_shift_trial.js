@@ -312,12 +312,14 @@
   const openingSetup=()=>formal&&clock>=480&&clock<495&&!seen('morning');
   const cueName=()=>formal?(openingSetup()?'morning':pageWindow()?'check':''):
    clock>=480&&clock<484?'morning':!clockTrial&&clock>=1298&&clock<1300?'evening':'';
-  const isClosed=()=>clock>=1300||clock>=1298&&(clockTrial||seen('evening'))&&mode!=='evening';
+  const isClosed=()=>!(formal&&state?.noraDuty?.hasAfternoon===false)&&(clock>=1300||clock>=1298&&(clockTrial||seen('evening'))&&mode!=='evening');
   const blocked=()=>mode==='morning'||mode==='evening'||mode==='check'||!formal&&!!cueName()&&!seen(cueName())&&occupied()&&!state?.dialogue;
   function notify(k,v,event){if(host.dataset[k]!==v){host.dataset[k]=v;if(event)doc.dispatchEvent(new CustomEvent(event));}}
   function render(now=win.performance.now()){
    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,414,144);
-   blank.hidden=book.hidden=!viewing()||!ready()||(formal&&!occupied()&&!isClosed());
+   const offDay=formal&&state?.noraDuty?.hasAfternoon===false&&!occupied();
+   blank.hidden=!viewing()||!ready()||(formal&&!occupied()&&!isClosed()&&!offDay);
+   book.hidden=blank.hidden||offDay;
    let phase='off',t=(now-began)/1000;
    const showWalk=!book.hidden&&mode==='evening'&&t>=1&&animatedWalk();
    if(moving){
@@ -407,7 +409,7 @@
    if(formal&&next.look&&Object.hasOwn({ 'braid-slate':1,'bun-moss':1 },next.look)&&!sheets[next.look]){
     sheets[next.look]=img(sheetName(next.look));
    }
-   if(crossing&&canAnimate()&&animatedWalk()&&start('evening'))return;
+   if(crossing&&(!formal||next.noraDuty?.hasAfternoon!==false)&&canAnimate()&&animatedWalk()&&start('evening'))return;
    if(changed||!canAnimate())cancel();else if(!mode)render();
    schedule(cueName());
   }

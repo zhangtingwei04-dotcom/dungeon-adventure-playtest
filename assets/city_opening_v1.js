@@ -109,14 +109,21 @@
   const day=Math.floor(Math.max(0,Number(minute)||0)/1440);
   return noraLooks[day%2];
  }
- // Nora is there for opening-day arrivals, then keeps the existing afternoon shift.
- // Only actual world state can enable an interaction; light previews are visual.
+ // Day 1 is Monday; weekends affect Nora, never the public lobby lights.
+ function noraSchedule(minute,{preview=false}={}){
+  minute=Math.max(0,Number(minute)||0);
+  const dayIndex=Math.floor(minute/1440),day=dayIndex+1,weekday=dayIndex%7,t=lightMinute(minute);
+  const weekend=weekday>=5,hasMorning=preview||weekday!==6,hasAfternoon=preview||!weekend;
+  const morningStart=hasMorning?(dayIndex===0&&!preview?420:480):null;
+  const morningEnd=hasMorning?660:null;
+  const afternoonStart=hasAfternoon?lobbyCounterShift.start:null,afternoonEnd=hasAfternoon?lobbyCounterShift.end:null;
+  const shift=hasMorning&&t>=morningStart&&t<morningEnd?'morning':hasAfternoon&&t>=afternoonStart&&t<afternoonEnd?'afternoon':null;
+  const backRoom=shift==='afternoon'&&backRoomVisits.some(([start,end])=>t>=start&&t<end);
+  return {day,weekday,weekend,hasMorning,hasAfternoon,morningStart,morningEnd,afternoonStart,afternoonEnd,shift,onDuty:shift!==null,backRoom};
+ }
  function noraCounter(a,minute=a.worldMinutes){
-  const t=lightMinute(minute),regular=t>=lobbyCounterShift.start&&t<lobbyCounterShift.end;
-  const preview=a.noraDayPreview===true;
-  const openingMorning=preview?t>=480&&t<660:minute>=420&&minute<660;
-  const backRoom=regular&&backRoomVisits.some(([start,end])=>t>=start&&t<end);
-  return {onDuty:regular||openingMorning,backRoom,available:a.scene==='rental-lobby'&&(regular||openingMorning)&&!backRoom,
+  const schedule=noraSchedule(minute,{preview:a.noraDayPreview===true});
+  return {...schedule,available:a.scene==='rental-lobby'&&schedule.onDuty&&!schedule.backRoom,
    introduced:a.flags?.noraIntroducedV1===true};
  }
  function introduceNora(a){
@@ -132,13 +139,11 @@
   const wallOn=wallManual?override.on:nightWallLights(t);
   const clamp=n=>Math.max(0,Math.min(1,n));
   const wallStrength=wallOn?wallManual?1:t>=1080?.56+.44*clamp((t-1080)/12):.35+.65*clamp((360-t)/10):0;
-  const regularShift=t>=lobbyCounterShift.start&&t<lobbyCounterShift.end;
   const sampleMinute=preview?actual-lightMinute(actual)+t:actual;
-  const clerkOnDuty=noraCounter(a,sampleMinute).onDuty;
-  // The prototype attendant owns this lamp; do not inherit the public wall switch.
-  const counterOil=regularShift&&(t>=1080||(Number.isFinite(brightness)&&brightness<.62));
-  const backRoomOn=clerkOnDuty&&backRoomVisits.some(([start,end])=>t>=start&&t<end);
-  return {wallOn,wallStrength,wallManual:!!wallManual,clerkOnDuty,counterOil,backRoomOn};
+  const schedule=noraSchedule(sampleMinute,{preview:a.noraDayPreview===true});
+  // The attendant owns this lamp; do not inherit the public wall switch.
+  const counterOil=schedule.shift==='afternoon'&&(t>=1080||(Number.isFinite(brightness)&&brightness<.62));
+  return {wallOn,wallStrength,wallManual:!!wallManual,clerkOnDuty:schedule.onDuty,counterOil,backRoomOn:schedule.backRoom};
  }
  function lightState(a,id,{minute,brightness,preview='auto',occupants=0,scene=a.scene}={}){
   const t=lightMinute(minute??a.worldMinutes);
@@ -605,5 +610,5 @@
    events.appendTravel(a,'daily',(storing?'將物品存入':'從'+target+'取出')+(storing?target+'：':'：')+moved.join('、')+'。','');
   }});
  }
- return Object.freeze({version:"1.29.1",noraLook,noraCounter,introduceNora,autoLobbyUmbrella,umbrellaStatus,lightState,lobbyLighting,lobbyNextLightSwitch,departurePrep,prepareDeparture,facilitySlots,objectOccupancy,washroomHours,washroomAccess,washroomStock,validWashroomStock,washroomCycle,scheduledAccess,itemCatalog,locationGraph,residentialEntry,sleepVisualPreparation,sleepVisualSteps,lightVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,entryBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,seatedAtDesk,deskContext,leaveDesk,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
+ return Object.freeze({version:"1.29.1",noraLook,noraSchedule,noraCounter,introduceNora,autoLobbyUmbrella,umbrellaStatus,lightState,lobbyLighting,lobbyNextLightSwitch,departurePrep,prepareDeparture,facilitySlots,objectOccupancy,washroomHours,washroomAccess,washroomStock,validWashroomStock,washroomCycle,scheduledAccess,itemCatalog,locationGraph,residentialEntry,sleepVisualPreparation,sleepVisualSteps,lightVisualSteps,autoDressOnWake,sleepPending,sleepBagsPending,hasSleepPending,bags,bagById,bedBag,entryBag,carriedBags,isBagId,addBag,ensureLocks,keys,hasKey,locked,canUnlock,setLock,keyDefs,lockDefs,objects,floor2,slots,outfits,create,inspect,interactionView,interactionEnds,act,ready,isOpen,seatedAtDesk,deskContext,leaveDesk,isWardrobeInteraction,leaveWardrobe,curtainState,wardrobeItems,wardrobeContents,roomSupplies,suppliesAt,drawerIds,isDrawer,closeDrawers,closeStorage,deskClaimPlan,quickClaimPlan,quickStorePlan,beginTransfer,inventoryEntries,containerSpace,carryStatus,carryLimits,itemLocation,wornNames,wearCarried,reportStatus,noticeText,academyReady});
 })(root.DungeonGameTimeV1,root.DungeonEventsV1,root.DungeonSceneActionTimeV1);root.DungeonEngineV1.register({id:'city.opening',version:'1.16.0',requires:['items.catalog','engine.time','engine.events','character.life-actions','items.containers','scene.object-interaction','scene.action-flow','character.equipment','world.access','world.locations'],available:()=>!!root.DungeonSceneActionTimeV1});})(window);

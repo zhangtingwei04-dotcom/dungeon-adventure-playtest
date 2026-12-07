@@ -21,6 +21,7 @@
   if(!map(a)||!['rental-room','rental-corridor','rental-lobby','rental-street','rental-washroom','rental-washroom-entry'].includes(a.scene)||!Number.isSafeInteger(a.worldMinutes)||a.worldMinutes<0||
    !map(a.flags)||!map(a.flags.furnitureOpen)||!map(a.equipmentV1)||!map(a.storageV1?.locations)||!map(a.reportV1)||
    !['desk','carried','delivered'].includes(a.reportV1.notice)||!Array.isArray(a.items)||!Array.isArray(a.travelLog)||!Array.isArray(a.notes)||!Array.isArray(a.seen))return false;
+  if(a.noraMailV1!==undefined&&!root.DungeonNoraCounterMailV1?.valid(a.noraMailV1))return false;
   if(a.keyringV1!==undefined&&(!Array.isArray(a.keyringV1)||a.keyringV1.some(k=>typeof k!=='string')||new Set(a.keyringV1).size!==a.keyringV1.length))return false;
   if(a.locksV1!==undefined&&(!map(a.locksV1)||Object.values(a.locksV1).some(v=>typeof v!=='boolean')||(a.locksV1.rental_room_door===true&&a.flags.furnitureOpen.door===true)))return false;
   // Verify registered supplies without rejecting legacy saves that have no location overrides.
