@@ -38,7 +38,7 @@
  let clearing=null;
  const stem=new URL('./',document.currentScript.src);
  const image=(name)=>{const im=new Image();im.src=new URL(name,stem).href;return im;};
- const bg=image('five-room.webp'),sheet=image('five-people.webp'),player=image('five-player.webp');
+ const bg=image('five-room.webp'),sheet=image('reference-seats.webp'),player=image('five-player.webp');
  // Seat pivots measured on the actual five-table empty plate (continuously aligned to the seat).
  const seats=[
   [{x:222,y:517,h:167,faces:1,pose:[0,3]},{x:391,y:511,h:173,faces:-1,pose:[2,1]}],
@@ -73,18 +73,22 @@
   rail.globalCompositeOperation='source-in';rail.drawImage(bg,0,0,W,H);
   g.drawImage(railLayer,0,0);
  }
- const pivots=[[0,0,237,430,0.216,0.693],[320,0,215,430,0.209,0.678],[0,440,229,430,0.192,0.685],[320,440,223,430,0.244,0.690]];
+ // One independently authored cutout per seat. No mirroring, re-coloring or substitution on this batch.
+ const pivots=[[0,0,187,350,0.18,0.69,1,0,1,1.0],[230,0,212,350,0.83,0.672,1,0,1,1.0],[460,0,180,350,0.177,0.675,1,0,1,1.02],[690,0,207,350,0.839,0.673,1,1,1,1.0],[920,0,183,350,0.209,0.68,1,-1,2,1.01],[0,360,193,350,0.827,0.672,1,2,1,1.02],[230,360,192,350,0.182,0.698,1,0,1,1.01],[460,360,186,350,0.823,0.667,1,1,0,1.0],[690,360,183,350,0.205,0.702,1,0,1,0.99],[920,360,178,350,0.797,0.686,1,0,1,1.0]];
  const ellipse=(x,y,rx,ry,color)=>{g.fillStyle=color;g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill();};
  function paintGuest(entry){
-  const slot=seats[entry.table][entry.chair],{x,y,h,faces}=slot;
-  const pivot=entry.player?[0,0,249,430,0.285,0.675]:pivots[slot.pose[entry.variant??entry.type]];
-  const [sx,sy,sw,sh,px,py]=pivot,scale=h/sh;
+  const {x,y,h,faces}=seats[entry.table][entry.chair];
+  const pivot=entry.player?[0,0,player.width,player.height,.286,.676]:pivots[entry.table*2+entry.chair];
+  const [sx,sy,sw,sh,px,py,direction=1,dx=0,dy=0,hm=1]=pivot;
+  const scale=h*hm/sh;
   g.save();g.globalAlpha=entry.opacity;
-  const under=1-py;
-  ellipse(x+faces*h*.28,y+h*under,h*.123,h*.022,'rgba(31,20,15,.26)');
-  g.translate(x,y);g.scale(faces*scale,scale);
-  g.filter=entry.player?'brightness(.89) saturate(.67) hue-rotate(15deg)':['brightness(.89) saturate(.83)','brightness(.94) saturate(.86)','brightness(.82) saturate(.74)'][entry.tonal];
-  g.drawImage(entry.player?player:sheet,sx,sy,sw,sh,-sw*px,-sh*py,sw,sh);g.restore();
+  ellipse(x+dx+faces*h*.215,y+dy+h*hm*(1-py),h*.105,h*.016,'rgba(32,20,14,.20)');
+  g.translate(x+dx,y+dy);g.scale((entry.player?faces:direction)*scale,scale);
+  if(entry.player)g.filter='brightness(.89) saturate(.67)';
+  const source=entry.player?player:sheet;
+  if(entry.player)g.drawImage(source,-source.width*px,-source.height*py);
+  else g.drawImage(source,sx,sy,sw,sh,-sw*px,-sh*py,sw,sh);
+  g.restore();
  }
  function paintMeal(x,y,person){
   const size=person.table===4?.75:person.table>=2?1:.52,tea=person.meal%2===1;
@@ -113,11 +117,6 @@
   for(const table of [0,1,4,2,3]){
    const people=visible.filter(p=>p.table===table);
    if(!people.length)continue;
-   if(people.length===2){
-    const a=people.find(p=>p.chair===0),i=people.findIndex(p=>p.chair===1),b=people[i];
-    if(a&&b&&seats[table][0].pose[a.type]===seats[table][1].pose[b.type])
-     people[i]={...b,variant:1-b.type};
-   }
    people.sort((a,b)=>seats[table][a.chair].y-seats[table][b.chair].y).forEach(paintGuest);
    g.save();g.clip(paths[table]);g.drawImage(bg,0,0,W,H);g.restore();
    people.forEach(p=>{if(p.food)paintMeal(...places[p.table][p.chair],p);});
@@ -133,6 +132,7 @@
   scene.dataset.occupants=String(guests.length);scene.dataset.orders=String(guests.filter(p=>p.food).length);
   scene.dataset.fifthGuests=String(guests.filter(p=>p.table===4).length);
   scene.dataset.fifthOrders=String(guests.filter(p=>p.table===4&&p.food).length);
+  scene.dataset.poseSlots=visible.filter(p=>!p.player).map(p=>p.table*2+p.chair).join(',');
   scene.dataset.seated=String(claim.seated&&!clearing);
   scene.dataset.signature=guests.map(p=>[p.table,p.chair,p.start,p.type,p.meal].join(':')).join('|');
   scene.dataset.otherTables=guests.filter(p=>p.table!==4).map(p=>[p.table,p.chair,p.start,p.type,p.meal,+p.food].join(':')).join('|');
