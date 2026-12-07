@@ -3,6 +3,45 @@
  const root=new URL('lobby-trial-v2/',document.currentScript.src);
  const pos=(x,y,w,h)=>({position:'absolute',left:(257.27+x*.4448)+'px',top:(126.65+y*.4457)+'px',width:w*.4448+'px',height:h*.4457+'px',pointerEvents:'none'});
  const clamp=t=>Math.max(0,Math.min(1,t)), smooth=t=>{t=clamp(t);return t*t*(3-2*t)};
+ function ledgerPainter(b,closed,open){
+  function poly(pts,color){b.beginPath();pts.forEach(([x,y],i)=>i?b.lineTo(x,y):b.moveTo(x,y));b.closePath();b.fillStyle=color;b.fill();}
+  // Front-facing scale: one closed cover is half the width of the open spread.
+  const spine=316.5,left=275,top=372,bw=83;
+  function notebook(op,turn){
+   const half=bw/2;
+   if(op<.003){b.drawImage(closed,spine,top,half,13);return;}
+   if(op>.997)b.drawImage(open,left,top,bw,13);
+   else{
+    b.drawImage(open,open.width/2,0,open.width/2,open.height,spine,top,half,13);
+    // Same hinge and paper block for opening and closing. The cover follows
+    // its projection, not an opacity blend or an unrelated second prop.
+    const rad=op*Math.PI,dx=half*Math.cos(rad),dy=-18*Math.sin(rad);
+    if(Math.abs(dx)>.3){
+     b.save();
+     b.transform(dx,dy,0,13,spine,top);
+     if(op<.5)b.drawImage(closed,0,0,1,1);
+     else{b.translate(1,0);b.scale(-1,1);b.drawImage(open,0,0,open.width/2,open.height,0,0,1,1);}
+     b.restore();
+    }
+    b.strokeStyle='#624333';b.lineWidth=.8;
+    b.beginPath();b.moveTo(spine,top+12);b.lineTo(spine+dx,top+12+dy);b.stroke();
+   }
+   if(!turn||op<.99)return;
+   b.strokeStyle='rgba(89,65,46,.22)';b.lineWidth=.32;
+   for(let j=0;j<3;j++)for(let side of [0,1]){
+    if(!side&&turn<.68)continue;
+    const x=side?spine+5:spine-32;
+    b.beginPath();b.moveTo(x,376+2*j);b.lineTo(x+23-2*(j%2),376+2*j);b.stroke();
+   }
+   if(turn===1)return;
+   const ang=Math.PI*turn;
+   function q(s,v){const d=ang-.27*Math.sin(ang)*s**1.6;return [spine+36*s*Math.cos(d)*(.92+.08*v),373+8.3*v-18*s*Math.sin(d)+.85*Math.sin(Math.PI*s)]}
+   for(let i=0;i<14;i++){const l=i/14,r=(i+1)/14,sh=Math.round(Math.cos(ang-.14*(l+r))*4-9*Math.sin(ang)*l);const color=(turn<.54?[195,166,130]:[185,155,119]).map(x=>x+sh);
+    poly([q(l,0),q(r,0),q(r,1),q(l,1)],'rgb('+color.join(',')+')');}
+   for(const v of [.30,.52,.69]){b.beginPath();[.17,.28,.39,.5,.62,.76,.85].forEach((s,i)=>i?b.lineTo(...q(s,v)):b.moveTo(...q(s,v)));b.stroke();}
+  }
+  return notebook;
+ }
  function mount({island,host,oil,refresh,reduced,idle,repaintOil}){
   const doc=host.ownerDocument,win=doc.defaultView;
   function img(file){const n=new win.Image();n.src=new URL(file,root);return n;}
@@ -52,42 +91,7 @@
     b.drawImage(sheet,sx,sy,136,173,px,py,136,173);b.restore();
    }
   }
-  function poly(pts,color){path(b,pts);b.fillStyle=color;b.fill();}
-  // Front-facing scale: one closed cover is half the width of the open spread.
-  const spine=316.5,left=275,top=372,bw=83;
-  function notebook(op,turn){
-   const half=bw/2;
-   if(op<.003){b.drawImage(closed,spine,top,half,13);return;}
-   if(op>.997)b.drawImage(open,left,top,bw,13);
-   else{
-    b.drawImage(open,open.width/2,0,open.width/2,open.height,spine,top,half,13);
-    // Same hinge and paper block for opening and closing. The cover follows
-    // its projection, not an opacity blend or an unrelated second prop.
-    const rad=op*Math.PI,dx=half*Math.cos(rad),dy=-18*Math.sin(rad);
-    if(Math.abs(dx)>.3){
-     b.save();
-     b.transform(dx,dy,0,13,spine,top);
-     if(op<.5)b.drawImage(closed,0,0,1,1);
-     else{b.translate(1,0);b.scale(-1,1);b.drawImage(open,0,0,open.width/2,open.height,0,0,1,1);}
-     b.restore();
-    }
-    b.strokeStyle='#624333';b.lineWidth=.8;
-    b.beginPath();b.moveTo(spine,top+12);b.lineTo(spine+dx,top+12+dy);b.stroke();
-   }
-   if(!turn||op<.99)return;
-   b.strokeStyle='rgba(89,65,46,.22)';b.lineWidth=.32;
-   for(let j=0;j<3;j++)for(let side of [0,1]){
-    if(!side&&turn<.68)continue;
-    const x=side?spine+5:spine-32;
-    b.beginPath();b.moveTo(x,376+2*j);b.lineTo(x+23-2*(j%2),376+2*j);b.stroke();
-   }
-   if(turn===1)return;
-   const ang=Math.PI*turn;
-   function q(s,v){const d=ang-.27*Math.sin(ang)*s**1.6;return [spine+36*s*Math.cos(d)*(.92+.08*v),373+8.3*v-18*s*Math.sin(d)+.85*Math.sin(Math.PI*s)]}
-   for(let i=0;i<14;i++){const l=i/14,r=(i+1)/14,sh=Math.round(Math.cos(ang-.14*(l+r))*4-9*Math.sin(ang)*l);const color=(turn<.54?[195,166,130]:[185,155,119]).map(x=>x+sh);
-    poly([q(l,0),q(r,0),q(r,1),q(l,1)],'rgb('+color.join(',')+')');}
-   for(const v of [.30,.52,.69]){b.beginPath();[.17,.28,.39,.5,.62,.76,.85].forEach((s,i)=>i?b.lineTo(...q(s,v)):b.moveTo(...q(s,v)));b.stroke();}
-  }
+  const notebook=ledgerPainter(b,closed,open);
   function paint(t){
    clear(a);clear(b);
    if(t<.48){set('ready');return;}
@@ -222,5 +226,95 @@
    cancel(){win.clearTimeout(timer);timer=0;if(mode)finish();},
    filters(rear,nora){blank.style.filter=front.style.filter=prop.style.filter=rear;actor.style.filter=nora;}};
  }
- window.DungeonNoraLedgerShiftTrial={mount};
+ // Independent two-wardrobe review. The seated sprite does not move; only
+ // the actual ledger is animated, in front of the fixed counter mask.
+ function mountDay({island,host,oil,reduced,idle,refresh,repaintOil}){
+  const doc=host.ownerDocument,win=doc.defaultView;
+  const img=(file)=>{const i=new win.Image();i.alt='';i.src=new URL(file,root);return i;};
+  const blank=img('nora-closing-empty-ledger.webp'),closed=img('nora-closing-ledger.webp'),open=img('nora-ledger-open-trial.webp');
+  const book=doc.createElement('canvas'),ctx=book.getContext('2d');
+  book.width=414;book.height=144;book.dataset.noraDayBook='true';
+  Object.assign(blank.style,pos(275,359,138,36));blank.hidden=true;island.insertBefore(blank,oil);
+  Object.assign(book.style,pos(269,347,138,48),{zIndex:'3'});book.hidden=true;island.append(book);
+  const notebook=ledgerPainter(ctx,closed,open);
+  let state,day=-1,mode='',began=0,raf=0,timeout=0,clock=-1;
+  const key=name=>'lantern:nora-day-preview:v1:'+day+':'+name;
+  // Tab-scoped visual checkpoints only, separate from campaign storage.
+  const fallback=new Set();
+  const seen=name=>{try{return fallback.has(key(name))||win.sessionStorage.getItem(key(name))==='1';}catch{return fallback.has(key(name));}};
+  function remember(name){fallback.add(key(name));try{win.sessionStorage.setItem(key(name),'1');}catch{}}
+  const ready=()=>[blank,closed,open].every(i=>i.naturalWidth>0);
+  const viewing=()=>!!state?.view;
+  const occupied=()=>!!state?.look;
+  const canAnimate=()=>viewing()&&occupied()&&ready()&&!state.dialogue&&!doc.hidden&&state.minute===state.actualMinute;
+  const cueName=()=>clock>=480&&clock<484?'morning':clock>=1298&&clock<1300?'evening':'';
+  const isClosed=()=>clock>=1300||clock>=1298&&seen('evening')&&mode!=='evening';
+  const blocked=()=>mode==='morning'||mode==='evening'||mode==='check'||!!cueName()&&!seen(cueName())&&occupied()&&!state?.dialogue;
+  function notify(k,v,event){if(host.dataset[k]!==v){host.dataset[k]=v;if(event)doc.dispatchEvent(new CustomEvent(event));}}
+  function render(now=win.performance.now()){
+   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,414,144);
+   blank.hidden=book.hidden=!viewing()||!ready();
+   let phase='off',t=(now-began)/1000;
+   if(!book.hidden){
+    ctx.setTransform(3,0,0,3,-807,-1041);
+    if(isClosed())phase='shift-closed';
+    else if(mode==='morning'){
+     phase=t<.68?'place':'open';
+     ctx.translate(0,t<.68?5*(1-smooth(t/.68)):0);
+     notebook(smooth((t-.68)/.96),0);
+    }else if(mode==='evening'){
+     phase=t<1?'close':t<2.05?'extinguish':'pick-up';
+     if(t<2.05)notebook(1-smooth(t),0);
+     else if(t<2.58){
+      ctx.translate(0,-5*smooth((t-2.05)/.53));ctx.globalAlpha=1-smooth((t-2.05)/.53);
+      notebook(0,0);ctx.globalAlpha=1;
+     }
+    }else if(mode==='check'){
+     phase='consult-turn';notebook(1,smooth(t/1.58));
+    }else if(clock<480||cueName()==='morning'&&!seen('morning'))phase='waiting-for-shift';
+    else{phase=occupied()?'ledger-on-desk':'ledger-closed-midday';notebook(occupied()?1:0,seen('check')?1:0);}
+   }
+   host.dataset.noraLedgerCycle=phase;
+   notify('noraLedgerState',phase==='consult-turn'?'turning':phase==='ledger-on-desk'&&!blocked()&&!state.dialogue?(seen('check')?'turned':'ready'):'off','lantern:nora-ledger');
+   notify('noraClosingUnavailable',viewing()&&(blocked()||isClosed())?'1':'0','lantern:nora-close');
+   repaintOil?.();
+  }
+  const refreshSoon=()=>win.queueMicrotask(refresh);
+  function cancel(){
+   win.clearTimeout(timeout);timeout=0;
+   if(raf)win.cancelAnimationFrame(raf);raf=0;
+   const changed=!!mode;mode='';render();
+   if(changed)refreshSoon();
+  }
+  function tick(now){
+   raf=0;
+   const limit=mode==='morning'?1750:mode==='evening'?2650:1580;
+   if(now-began>=limit||!canAnimate()){cancel();return;}
+   render(now);raf=win.requestAnimationFrame(tick);
+  }
+  function start(name){
+   if(mode||!canAnimate()||seen(name))return false;
+   remember(name);
+   if(!reduced()){mode=name;began=win.performance.now();tick(began);}
+   else render();
+   refreshSoon();return true;
+  }
+  function schedule(name){
+   if(timeout||mode||!name||seen(name)||!canAnimate())return;
+   timeout=win.setTimeout(()=>{timeout=0;if(name!==cueName()||!canAnimate())return;if(!idle()){schedule(name);return;}start(name);},480);
+  }
+  function sync(next){
+   const nextDay=Math.floor(next.actualMinute/1440),nextClock=(next.actualMinute%1440+1440)%1440;
+   const changed=day!==nextDay||clock!==nextClock;
+   state=next;day=nextDay;clock=nextClock;
+   if(changed||!canAnimate())cancel();else if(!mode)render();
+   schedule(cueName());
+  }
+  for(const i of [blank,closed,open])i.addEventListener('load',refreshSoon);
+  return {sync,cancel,active:blocked,closed:isClosed,
+   queue:()=>clock>=484&&clock<1298&&start('check'),
+   dark:()=>isClosed()||mode==='evening'&&win.performance.now()-began>=1550,
+   filter:value=>{blank.style.filter=book.style.filter=value;}};
+ }
+ window.DungeonNoraLedgerShiftTrial={mount,mountDay};
 })();

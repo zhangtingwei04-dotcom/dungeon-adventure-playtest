@@ -113,7 +113,8 @@
  // Only actual world state can enable an interaction; light previews are visual.
  function noraCounter(a,minute=a.worldMinutes){
   const t=lightMinute(minute),regular=t>=lobbyCounterShift.start&&t<lobbyCounterShift.end;
-  const openingMorning=minute>=420&&minute<660;
+  const preview=a.noraDayPreview===true;
+  const openingMorning=preview?t>=480&&t<660:minute>=420&&minute<660;
   const backRoom=regular&&backRoomVisits.some(([start,end])=>t>=start&&t<end);
   return {onDuty:regular||openingMorning,backRoom,available:a.scene==='rental-lobby'&&(regular||openingMorning)&&!backRoom,
    introduced:a.flags?.noraIntroducedV1===true};

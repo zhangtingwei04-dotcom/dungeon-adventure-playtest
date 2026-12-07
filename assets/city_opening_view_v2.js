@@ -5,6 +5,7 @@
   const time = window.DungeonGameTimeV1;
   const catalog = window.DungeonInteriorFurnitureV1;
   const layout = window.DungeonInteriorLayoutV1;
+  const dayFixture=new URLSearchParams(location.search).get('nora-day-test')==='1';
   const storageKey = 'dungeon_rental_room_layout_v1';
   const get = id => document.getElementById(id);
   const editor = get('layoutEditor');
@@ -139,13 +140,13 @@
   let externalPassage=false;
   let overrides = {};
 
-  try {
+  if(!dayFixture)try {
     overrides = JSON.parse(localStorage.getItem(storageKey)) || {};
   } catch {
     // The default room is usable when browser storage is unavailable.
   }
   // Restore the new front-facing chest defaults once, without resetting any other furniture.
-  try {
+  if(!dayFixture)try {
     const restoreKey = 'dungeon_rental_room_chest_front_v1';
     if (localStorage.getItem(restoreKey) !== '1') {
       if (overrides && typeof overrides === 'object') delete overrides.chest;
@@ -1500,6 +1501,7 @@
 
   function saveLayout(reset) {
     try {
+      if(dayFixture)return;
       if (reset) localStorage.removeItem(storageKey);
       else localStorage.setItem(storageKey, JSON.stringify(overrides));
       get('layoutStatus').textContent = reset ? '已恢復預設配置。' : '配置已儲存在這個瀏覽器。';
@@ -1748,7 +1750,7 @@
         }
       }
       if(next.sound&&previous?.sound&&previous.scene==='rental-room'&&next.scene==='rental-room'&&previous.flags?.bedMadeV1===false&&next.flags?.bedMadeV1!==false)void furnitureAudio?.playLife('bed-make');
-      game={scene:next.scene,seed:next.seed,worldMinutes:next.worldMinutes,washroomNpcCount:next.washroomNpcCount,entryNpcCount:next.entryNpcCount,flags:next.flags,storageV1:next.storageV1,items:next.items??[]};
+      game={scene:next.scene,seed:next.seed,worldMinutes:next.worldMinutes,noraDayPreview:dayFixture,washroomNpcCount:next.washroomNpcCount,entryNpcCount:next.entryNpcCount,flags:next.flags,storageV1:next.storageV1,items:next.items??[]};
       observingWindow=next.observe;curtainAnimating=next.curtainAnimating;thunderSound=next.sound;parentPreview=next.preview;selected=null;
       if(!previous||previous.seed!==next.seed||(previous.preview?.lifeTraces??'natural')!==(next.preview?.lifeTraces??'natural')){
         window.DungeonWashroomEffectsV1?.restoreEnvironment?.(next.flags.washroomEnvironmentV1,next.worldMinutes,next.scene==='rental-washroom');
