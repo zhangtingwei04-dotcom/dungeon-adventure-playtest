@@ -218,6 +218,15 @@
    ?window.DungeonNoraShelfTrialV1?.mount({island,host,base:reverseArt,k:W/1671,reduced,
      idle:()=>!noraAnimation&&!noraTalkEnd&&noraGaze===0,refresh:()=>syncNora()})
    :null;
+  function showOil(on){
+   if(oilLight)oilLight.style.opacity=on?'1':'0';
+   host.dataset.oilLamp=reverse&&on?'on':'off';
+  }
+  const lampTrial=reverseArt&&!shelf&&new URLSearchParams(doc.defaultView.location.search).get('nora-lamp-test')==='1'
+   ?window.DungeonNoraLampTrialV1?.mount({island,host,reduced,showLamp:showOil,
+     idle:()=>!noraAnimation&&!noraTalkEnd&&noraGaze===0,refresh:()=>syncNora()})
+   :null;
+  let lampTrialState=null;
   let noraPresent=null,noraSpeaking=false,noraWatched=null,noraAnimation=0,noraGaze=0,noraTalkEnd=null;
   function paintNora(frame,t){
    const {ctx,down,up,loaded,raised}=frame;
@@ -247,7 +256,7 @@
   function noraLookForTalk(){
    const look=noraWatched,frame=noraSprites?.[look];
    if(!frame||noraSpeaking||reduced()||doc.hidden||!frame.loaded||!frame.raised)return Promise.resolve('skip');
-   const finishing=shelf?.beforeTalk();
+   const finishing=(shelf||lampTrial)?.beforeTalk();
    if(finishing)return finishing.then(status=>status==='ready'?noraLookForTalk():status);
    // Keep her current angle if an ambient glance is already in progress.
    // Once she is looking at the player, hold that pose until dialogue opens.
@@ -291,11 +300,12 @@
    if(watched!==noraWatched){cancelNoraLook();noraWatched=watched;if(!noraSpeaking)lookUpOnce(watched);}
    if(noraSpeaking&&(noraAnimation||noraGaze>0))cancelNoraLook();
    shelf?.sync(reverse,watched,noraSpeaking);
+   if(lampTrialState)lampTrial?.sync({...lampTrialState,view:reverse,look:watched,dialogue:noraSpeaking});
    const look=noraSpeaking?null:watched;
-   for(const [id,{i}] of Object.entries(noraSprites))i.hidden=look!==id||!!shelf?.active();
+   for(const [id,{i}] of Object.entries(noraSprites))i.hidden=look!==id||!!shelf?.active()||!!lampTrial?.active();
    host.dataset.noraSceneLook=look||'off';
   }
-  doc.addEventListener('visibilitychange',()=>{if(doc.hidden)cancelNoraLook();});
+  doc.addEventListener('visibilitychange',()=>{if(doc.hidden){cancelNoraLook();lampTrial?.cancel();}});
   function setNoraDialogue(open){noraSpeaking=!!open;syncNora();}
   const overview=new Image();overview.src=outside;const streetImages=Object.fromEntries(Object.entries(streetArt).map(([k,v])=>{const i=new Image();i.src=v;return [k,i];}));
   let activeScene='', facing='front', reverse=false, angleNow=0, animateId=0;
@@ -332,12 +342,14 @@
     requestAnimationFrame(step);
    });
   }
-  function update(scene,nextFacing,{light,visible,minute,lampPlan,lobbyFacing='stairs',keys=null,umbrellaPlaced=false,streetSample=null,nora=null,noraSpeaking:dialogue=false}){
+  function update(scene,nextFacing,{light,visible,minute,actualMinute=minute,seed,lampPlan,lobbyFacing='stairs',keys=null,umbrellaPlaced=false,streetSample=null,nora=null,noraSpeaking:dialogue=false}){
    const streetMode=scene==='rental-street',show=scene==='rental-lobby'||streetMode;
    const sameScene=scene===activeScene,wasReverse=reverse;
    if(!sameScene){animateId++;setDoor(0);activeScene=scene;}
    reverse=!!reverseArt&&scene==='rental-lobby'&&lobbyFacing==='counter';
    leftWeather?.update(streetMode&&nextFacing==='left',streetSample&&{...streetSample,lobbyLampPlan:lampPlan});
+   const counterLit=!!lampPlan?.counterOil;
+   if(lampTrial)lampTrialState={minute,actualMinute,seed,counterLit};
    noraPresent=nora?.wardrobe||null;noraSpeaking=!!dialogue;syncNora();
    host.hidden=!show;if(!show)return;
    host.dataset.view=streetMode?'street':'lobby';layout();
@@ -374,7 +386,6 @@
    // Indoor surfaces receive ambient bounce; the pane layer is left independent.
    const level=clamp(lampPlan?.wallStrength??0);
    const lamp=!!lampPlan?.wallOn;
-   const counterLit=!!lampPlan?.counterOil;
    host.dataset.counterDuty=!streetMode&&lampPlan?.clerkOnDuty?'on':'off';
    const daylight=clamp((light.outsideBrightness-.10)/.98);
    const warm=Number(exterior.paneTwilight(minute,visible.kind).opacity);
@@ -394,13 +405,13 @@
     const noraBrightness=Math.min(1.02,.29+.88*rearAmbient);
     const noraFilter='brightness('+noraBrightness.toFixed(3)+') saturate('+(.73+.15*daylight).toFixed(3)+') sepia('+(warm*.10).toFixed(3)+')';
     for(const {i} of Object.values(noraSprites))i.style.filter=noraFilter;
-    shelf?.light(rearFilter,noraFilter);
+    shelf?.light(rearFilter,noraFilter);lampTrial?.filter(noraFilter);
    }
    if(folded)folded.style.filter=reverse?rearFilter:roomFilter;
    if(wallLight&&leftLight&&oilLight){
     wallLight.hidden=leftLight.hidden=oilLight.hidden=!reverse;
     wallLight.style.opacity=leftLight.style.opacity=level.toFixed(3);
-    oilLight.style.opacity=counterLit?'1':'0';
+    if(!lampTrial)showOil(counterLit);
    }
    const backRoomLit=reverse&&lampPlan?.backRoomOn;
    if(backRoomLight){
@@ -408,7 +419,7 @@
     backRoomLight.style.opacity=backRoomLit?(.67+.33*(1-daylight)).toFixed(3):'0';
    }
    host.dataset.backroomLight=backRoomLit?'on':'off';
-   host.dataset.oilLamp=reverse&&counterLit?'on':'off';
+   if(!oilLight)host.dataset.oilLamp=reverse&&counterLit?'on':'off';
    lampGlow.style.opacity=!streetMode?(level*(.80+.20*(1-daylight))).toFixed(3):'0';
    host.dataset.ambient=lit.toFixed(3);host.dataset.lamp=lamp?'on':'off';
    const weatherRay=({clear:1,cloudy:.10,fog:0,drizzle:0,rain:0,snow:0,storm:0,blizzard:0})[visible.kind]??0;
