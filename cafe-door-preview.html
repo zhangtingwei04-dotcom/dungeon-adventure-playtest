@@ -1,0 +1,73 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>咖啡廳正門｜動畫預覽</title><style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#151a22;color:#ece6d9;font:15px/1.45 system-ui,sans-serif;min-height:100dvh;display:grid;place-items:center;padding:8px}
+main{width:min(100%,1100px);display:grid;justify-items:center;gap:7px}h1{font-size:14px;letter-spacing:.07em;font-weight:600;margin:0;color:#dfc795}
+canvas{display:block;width:min(100%,calc((100dvh - 91px)*16/9));height:auto;aspect-ratio:16/9;border:1px solid #74664e;border-radius:5px;background:#191b1d}
+.controls{display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap}
+button{border:1px solid #7b6b51;border-radius:5px;background:#30343d;color:#f4eddc;font:inherit;padding:5px 14px;min-height:40px;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:2px solid #ead5a8}button:disabled{opacity:.65}output{min-width:4.5em;text-align:center;color:#cfc8ba;font-size:13px}
+</style></head><body><main><h1>咖啡廳正門・動畫預覽</h1><canvas id="scene" width="1280" height="720" role="img" aria-label="咖啡廳外觀，木門向店內開啟"></canvas><div class="controls"><button id="toggle" disabled>開門</button><button id="zoom" aria-pressed="false" disabled>看近一點</button><output id="state" aria-live="polite">載入中</output></div></main>
+<script>
+'use strict';
+const scene=document.querySelector('#scene'),g=scene.getContext('2d');
+const toggle=document.querySelector('#toggle'),zoom=document.querySelector('#zoom'),label=document.querySelector('#state');
+const img=new Image(),texture=document.createElement('canvas');texture.width=88;texture.height=192;
+const tex=texture.getContext('2d');let deg=0,target=0,closeUp=false,raf=0;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const mix=(a,b,t)=>a+(b-a)*t;
+const left=(u)=>mix(525,612,u),leafTop=(u)=>mix(381,383,u),bottom=(u)=>mix(572.5,569,u);
+function shape(ctx,pts){ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();}
+function project(u,theta){
+ const s=1/(1+.235*(1-u)*Math.sin(theta));const x=612-(612-left(u))*Math.cos(theta)*s;
+ return {x,top:421+(leafTop(u)-421)*s,bottom:421+(bottom(u)-421)*s};
+}
+function paintDoor(theta){
+ g.save();shape(g,[[524.5,380],[612.5,382],[612,569.5],[524.5,573]]);g.clip();
+ // The recess and threshold are independent of the moving leaf. Nothing is added as an interior destination.
+ const recess=g.createLinearGradient(525,444,611,432);
+ recess.addColorStop(0,'#1e1814');recess.addColorStop(.34,'#34281e');recess.addColorStop(1,'#1f1a16');
+ g.fillStyle=recess;g.fillRect(524,380,89,194);
+ const floor=g.createLinearGradient(0,510,0,573);
+ floor.addColorStop(0,'#241c16');floor.addColorStop(.84,'#534034');floor.addColorStop(1,'#725c47');
+ shape(g,[[546,509],[596,511],[612,570],[525,574]]);g.fillStyle=floor;g.fill();
+ for(const [x,far] of [[532,550],[552,561],[578,574],[603,588]]){
+  g.beginPath();g.moveTo(far,517);g.lineTo(x,572);g.strokeStyle='#23191364';g.lineWidth=.8;g.stroke();
+ }
+ shape(g,[[524,380],[531,385],[531,564],[524,573]]);g.fillStyle='#433024';g.fill();
+ shape(g,[[525,380],[612,382],[603,389],[531,388]]);g.fillStyle='#35281e';g.fill();
+ const free=project(0,theta),edge=4.6*Math.sin(theta);
+ shape(g,[[free.x-edge,free.top+edge*.40],[free.x,free.top],[free.x,free.bottom],[free.x-edge,free.bottom-edge*.43]]);
+ const wood=g.createLinearGradient(free.x-edge,0,free.x,0);wood.addColorStop(0,'#50341f');wood.addColorStop(.72,'#886442');wood.addColorStop(1,'#58402b');g.fillStyle=wood;g.fill();
+ for(let i=0;i<88;i++){
+  const a=project(i/88,theta),b=project((i+1)/88,theta);
+  g.drawImage(texture,i,0,1,192,a.x,a.top,b.x-a.x+.43,a.bottom-a.top);
+ }
+ const hinge=project(1,theta);
+ shape(g,[[free.x,free.top],[hinge.x,hinge.top],[hinge.x,hinge.bottom],[free.x,free.bottom]]);
+ g.fillStyle='rgba(22,16,15,'+(.24*Math.sin(theta))+')';g.fill();g.restore();
+}
+function render(degrees){
+ deg=degrees;scene.dataset.angle=deg.toFixed(2);g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,1280,720);
+ if(closeUp)g.setTransform(2.35,0,0,2.35,640-2.35*568,360-2.35*457);
+ g.drawImage(img,0,0,1280,720);
+ if(deg>.15)paintDoor(deg*Math.PI/180);
+}
+function setDoor(){
+ cancelAnimationFrame(raf);const from=deg;target=target?0:65;
+ toggle.textContent=target?'關門':'開門';label.textContent=target?'開門中':'關門中';
+ const end=()=>{render(target);label.textContent=target?'門已開啟':'門已關閉';};
+ if(reduced.matches){end();return;}
+ const start=performance.now(),duration=560*Math.abs(target-from)/65;
+ const step=now=>{const t=Math.min(1,(now-start)/Math.max(1,duration));render(mix(from,target,t*t*(3-2*t)));if(t<1)raf=requestAnimationFrame(step);else end();};
+ raf=requestAnimationFrame(step);
+}
+toggle.onclick=setDoor;
+zoom.onclick=()=>{closeUp=!closeUp;zoom.setAttribute('aria-pressed',String(closeUp));zoom.textContent=closeUp?'看全景':'看近一點';render(deg);};
+img.onload=()=>{
+ for(let i=0;i<88;i++){
+  const u=i/88,x=left(u),y=leafTop(u);
+  tex.drawImage(img,x,y,1,bottom(u)-y,i,0,1,192);
+ }
+ render(0);toggle.disabled=zoom.disabled=false;label.textContent='門已關閉';
+};
+img.onerror=()=>{label.textContent='素材未載入';};
+img.src='assets/lobby-trial-v2/cafe-unlit.webp';
+</script></body></html>
