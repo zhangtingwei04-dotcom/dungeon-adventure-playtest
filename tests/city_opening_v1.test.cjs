@@ -11,7 +11,7 @@ function batch(a,id,mode){const b=c.beginTransfer(a,id,mode);for(const x of b.pl
 const a=c.create();
 ck(c.autoDressOnWake(a)&&window.DungeonLifeActionsV1.preference(a,'autoSleepLights')&&window.DungeonLifeActionsV1.preference(a,'autoWakeCurtains'),'all routines enabled by default');
 a.flags.autoDressOnWake=false;
-ck(save.valid(a),'fresh save');ck(a.worldMinutes===420,'start time');
+ck(save.valid(a),'fresh save');ck(a.worldMinutes===8*60,'city starts at 08:00');ck(a.travelLog[0].worldMinute===8*60,'first entry uses the same clock');
 ck(c.bedBag(a).id==='travel-bag','initial bag');
 act(a,'wardrobe','open');act(a,'wardrobe','dress-academy');
 ck(c.academyReady(a),'academy outfit');
@@ -91,7 +91,7 @@ ck(c.carryStatus(d).free===0,'full pockets');const x=c.quickClaimPlan(d,'bed');c
 ck(save.valid(d),'batch save valid');
 const e=c.create();for(let i=2;i<=25;i++){const id=c.addBag(e);ck(c.isBagId(id),'valid generated bag ID '+id);}
 ck(c.inventoryEntries(e).filter(v=>v.kind==='bag').length===25,'all bags projected');
-const life=window.DungeonLifeActionsV1,f=c.create();ck(life.snapshot(f).vitality===100,'initial vitality');window.DungeonGameTimeV1.advance(f,120,{reason:'activity'});ck(life.snapshot(f).vitality===90,'activity consumes SP');act(f,'bed','rest');ck(life.snapshot(f).vitality===94,'rest restores SP');f.flags.autoSleepLights=true;f.flags.autoWakeCurtains=true;act(f,'window','curtain-close');act(f,'bed','sleep');ck(life.snapshot(f).vitality===100&&life.snapshot(f).lastSleep===f.worldMinutes,'sleep restores SP');ck(!c.isOpen(f,'lamp')&&!c.isOpen(f,'desk-lamp'),'optional lights');ck(c.curtainState(f)==='open','daylight wake curtains');ck(save.valid(f),'life save valid');
+const life=window.DungeonLifeActionsV1,f=c.create();f.worldMinutes=7*60;ck(life.snapshot(f).vitality===100,'initial vitality');window.DungeonGameTimeV1.advance(f,120,{reason:'activity'});ck(life.snapshot(f).vitality===90,'activity consumes SP');act(f,'bed','rest');ck(life.snapshot(f).vitality===94,'rest restores SP');f.flags.autoSleepLights=true;f.flags.autoWakeCurtains=true;act(f,'window','curtain-close');act(f,'bed','sleep');ck(life.snapshot(f).vitality===100&&life.snapshot(f).lastSleep===f.worldMinutes,'sleep restores SP');ck(!c.isOpen(f,'lamp')&&!c.isOpen(f,'desk-lamp'),'optional lights');ck(c.curtainState(f)==='open','daylight wake curtains');ck(save.valid(f),'life save valid');
 // Departure and arrival routines apply only to actual private-room travel.
 const homeActor=c.create();act(homeActor,'wardrobe','open');act(homeActor,'wardrobe','dress-academy');act(homeActor,'wardrobe','close');
 const bagId=c.bedBag(homeActor).id;act(homeActor,bagId,'bag-pick:'+bagId);
@@ -434,5 +434,5 @@ try{
  const original=[420,900,1300].map(c.noraLook);
  ck(original.every(x=>x===original[0])&&original[0].wardrobe==='braid-slate','Nora keeps the same look through day 1');
  ck(c.noraLook(1440+900).wardrobe==='bun-moss','Nora takes the bun and moss vest on day 2');
- ck(c.noraLook(2880+900)===original[0]&&actor.worldMinutes===420,'daily appearance lookup leaves the save untouched');
+ ck(c.noraLook(2880+900)===original[0]&&actor.worldMinutes===8*60,'daily appearance lookup leaves the save untouched');
 }
