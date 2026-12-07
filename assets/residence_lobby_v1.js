@@ -281,9 +281,9 @@
    Object.assign(node.style,{position:'absolute',left:'411.2px',top:'296.5px',width:'13.5px',height:'5.7px',zIndex:'4',pointerEvents:'none'});
    island.append(node);return node;
   })():null;
-  const shelf=shelfMode
-   ?window.DungeonNoraShelfTrialV1?.mount({island,host,base:reverseArt,k:W/1671,reduced,
-     idle:()=>!noraAnimation&&!noraTalkEnd&&noraGaze===0,refresh:()=>syncNora()})
+  const shelf=(shelfMode||formalClosing)
+   ?window.DungeonNoraShelfTrialV1?.mount({island,host,base:reverseArt,k:W/1671,reduced,formal:formalClosing,
+     idle:()=>!!seatedFrames[noraWatched]?.frame.loaded&&!noraAnimation&&!noraTalkEnd&&noraGaze===0,refresh:()=>syncNora()})
    :null;
   function showOil(on){
    on=on&&!noraClosing?.dark()&&!noraShiftLedger?.dark()&&!noraDay?.dark();
@@ -295,20 +295,20 @@
    }
   }
   const lampTest=new URLSearchParams(doc.defaultView.location.search).get('nora-lamp-test')==='1';
-  const lampTrial=reverseArt&&!shelf&&!dayTrial
+  const lampTrial=reverseArt&&!shelfMode&&!dayTrial
    ?window.DungeonNoraLampTrialV1?.mount({island,host,reduced,showLamp:showOil,trial:lampTest,
      idle:()=>!noraAnimation&&!noraTalkEnd&&noraGaze===0,refresh:()=>syncNora()})
    :null;
-  const shiftLedgerTest=reverseArt&&!shelf&&!lampTest&&new URLSearchParams(doc.defaultView.location.search).get('nora-ledger-shift')==='1';
-  const noraClosing=reverseArt&&!shelf&&!lampTest&&!dayTrial&&!formalClosing
+  const shiftLedgerTest=reverseArt&&!shelfMode&&!lampTest&&new URLSearchParams(doc.defaultView.location.search).get('nora-ledger-shift')==='1';
+  const noraClosing=reverseArt&&!shelfMode&&!lampTest&&!dayTrial&&!formalClosing
    ?window.DungeonNoraClosingV1?.mount({island,host,oil:oilLight,reduced,
      idle:()=>!noraAnimation&&!noraTalkEnd&&noraGaze===0,refresh:()=>syncNora(),
      repaintOil:()=>showOil(lampTrialState?.counterLit)})
    :null;
-  const noraEarly=reverseArt&&!shelf&&!lampTest&&new URLSearchParams(doc.defaultView.location.search).get('nora-early-test')==='1'
+  const noraEarly=reverseArt&&!shelfMode&&!lampTest&&new URLSearchParams(doc.defaultView.location.search).get('nora-early-test')==='1'
    ?window.DungeonNoraEarlyTrialV1?.mount({island,host,oil:oilLight,reduced,refresh:()=>syncNora()})
    :null;
-  const noraLedger=reverseArt&&!shelf&&!lampTest&&!noraEarly&&!shiftLedgerTest&&new URLSearchParams(doc.defaultView.location.search).get('nora-ledger-test')==='1'
+  const noraLedger=reverseArt&&!shelfMode&&!lampTest&&!noraEarly&&!shiftLedgerTest&&new URLSearchParams(doc.defaultView.location.search).get('nora-ledger-test')==='1'
    ?window.DungeonNoraLedgerTrialV1?.mount({island,host,oil:oilLight,reduced,idle:()=>!noraAnimation&&!noraTalkEnd&&noraGaze===0})
    :null;
   const noraShiftLedger=shiftLedgerTest?window.DungeonNoraLedgerShiftTrial?.mount({
@@ -357,7 +357,7 @@
     return ok?noraLookForTalk():'skip';
    });
    if(!frame.loaded||!frame.raised)return Promise.resolve('skip');
-   const finishing=(shelf||lampTrial)?.beforeTalk();
+   const finishing=shelf?.beforeTalk()||lampTrial?.beforeTalk();
    if(finishing)return finishing.then(status=>status==='ready'?noraLookForTalk():status);
    // Keep her current angle if an ambient glance is already in progress.
    // Once she is looking at the player, hold that pose until dialogue opens.
@@ -423,7 +423,7 @@
    // and closing dialogue are not fresh arrivals and never restart it.
    if(watched!==noraWatched){cancelNoraLook();noraWatched=watched;if(!noraSpeaking)lookUpOnce(watched);}
    if(noraSpeaking&&(noraAnimation||noraGaze>0))cancelNoraLook();
-   shelf?.sync(reverse,watched,noraSpeaking);
+   shelf?.sync(reverse,watched,noraSpeaking,lampTrialState);
    if(lampTrialState){
     const current={...lampTrialState,view:reverse,look:watched,dialogue:noraSpeaking};
     if(!noraShiftLedger||current.actualMinute>=1440)noraClosing?.sync(current);
