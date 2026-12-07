@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>咖啡廳顧客｜試玩</title>
+<style>
+:root{color-scheme:dark;font:15px/1.4 system-ui,sans-serif;background:#141820;color:#e9e3d9}
+*{box-sizing:border-box}body{margin:0;padding:7px;min-height:100dvh;display:grid;place-items:center}
+main{display:grid;justify-items:center;gap:6px;width:min(100%,1180px)}
+h1{font-size:14px;font-weight:620;letter-spacing:.06em;color:#e3cca1;margin:0}
+canvas{display:block;width:min(100%,calc((100dvh - 105px)*16/9));height:auto;aspect-ratio:16/9;border:1px solid #766750;border-radius:5px;background:#211d1a}
+.controls,.clock{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px}
+button{background:#303640;border:1px solid #807056;border-radius:5px;padding:3px 10px;min-height:35px;font:inherit;color:#f1e8d8;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:2px solid #ead5a8}input{width:clamp(90px,20vw,290px);accent-color:#cbad76}output{color:#cfcbc4;min-width:10em;text-align:center;font-size:13px}label{font-size:13px;color:#dfd1aa}
+@media(max-width:600px){canvas{width:100%}}
+</style>
+</head>
+<body><main><h1>咖啡廳・顧客與餐點試玩</h1><canvas id="scene" width="1672" height="941" role="img" aria-label="咖啡廳的顧客與餐點"></canvas>
+<div class="controls"><button data-time="490">早上</button><button data-time="752">午餐</button><button data-time="1060">傍晚</button><button data-time="1210">打烊後</button><button id="shuffle">換一批顧客</button></div>
+<div class="clock"><label for="time">試玩時鐘</label><input id="time" type="range" min="405" max="1230" value="752" step="1"><output id="summary" aria-live="polite">載入場景</output></div>
+</main><script src="assets/cafe-guests/preview.js?v=1"></script></body></html>
