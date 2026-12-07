@@ -8291,7 +8291,7 @@ function captureCityWashroomEnvironment(){
 function syncCityScene(){
  cityApplyArrivalView();
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=363-nora-lamp-evening'+(noraShelfTest?'&nora-shelf-test=1':'')+(noraLampTest?'&nora-lamp-test=1':'')+(lobbyTurnEnabled?'&lobby-turn=1':'')+(['1','inbound','mixed','left-return','all'].includes(new URLSearchParams(location.search).get('passerby-trial'))?'&passerby-trial='+new URLSearchParams(location.search).get('passerby-trial'):'')+(new URLSearchParams(location.search).get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(rightActionsTrialEnabled?'&window-twilight=1':'')+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=()=>{cityFrame.contentDocument?.addEventListener('lantern:lobby-oil',()=>queueMicrotask(cityRefreshLobbyStatus));syncCityScene();};stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=364-nora-closing'+(noraShelfTest?'&nora-shelf-test=1':'')+(noraLampTest?'&nora-lamp-test=1':'')+(lobbyTurnEnabled?'&lobby-turn=1':'')+(['1','inbound','mixed','left-return','all'].includes(new URLSearchParams(location.search).get('passerby-trial'))?'&passerby-trial='+new URLSearchParams(location.search).get('passerby-trial'):'')+(new URLSearchParams(location.search).get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(rightActionsTrialEnabled?'&window-twilight=1':'')+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=()=>{cityFrame.contentDocument?.addEventListener('lantern:lobby-oil',()=>queueMicrotask(cityRefreshLobbyStatus));cityFrame.contentDocument?.addEventListener('lantern:nora-close',()=>queueMicrotask(cityRefreshNoraAvailability));syncCityScene();};stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
 }
 $('sceneStage').addEventListener('click',event=>{
@@ -8312,9 +8312,17 @@ function loadNoraPortrait(){
  }).then(async api=>({api,compose:await api.create()})).catch(e=>{noraPortraitReady=null;throw e;});
  return noraPortraitReady;
 }
+function cityNoraClosingUnavailable(){
+ return cityFrame?.contentDocument?.querySelector('#residenceLobbyLive')?.dataset.noraClosingUnavailable==='1';
+}
+function cityRefreshNoraAvailability(){
+ const blocked=cityNoraClosingUnavailable();
+ for(const node of document.querySelectorAll('[data-city-npc="nora"]')){node.hidden=blocked;blocked?node.style.setProperty('display','none','important'):node.style.removeProperty('display');node.setAttribute('aria-hidden',String(blocked));}
+ cityRefreshLobbyStatus();
+}
 let noraTalkPending=false;
 async function cityTalkNora(){
- if(noraTalkPending||cityBusy||activeDialogueSurface()||!cityCore.noraCounter(s).available)return;
+ if(noraTalkPending||cityBusy||activeDialogueSurface()||cityNoraClosingUnavailable()||!cityCore.noraCounter(s).available)return;
  const actor=s;
  noraTalkPending=true;
  const sceneRenderer=cityFrame?.contentWindow?.DungeonCitySceneRendererV1;
@@ -9004,7 +9012,7 @@ function renderSceneActionDock(host){
  if(usesCityActionBlocks()&&(objectReturn||investigationReturn))investigationButton.dataset.washroomTrialBack=objectReturn?'object':'location';
 
  if(CITY_NATIVE&&s.scene==='rental-lobby'&&(!lobbyTurnEnabled||cityLobbyFacing==='counter')&&cityCore.noraCounter(s).available){
-  const talk=add('與櫃檯的諾拉交談',cityTalkNora,'primary');talk.dataset.cityNpc='nora';
+  const talk=add('與櫃檯的諾拉交談',cityTalkNora,'primary');talk.dataset.cityNpc='nora';talk.hidden=cityNoraClosingUnavailable();if(talk.hidden){talk.style.setProperty('display','none','important');talk.setAttribute('aria-hidden','true');}
  }
  if(noraShelfTest&&s.scene==='rental-lobby'&&cityLobbyFacing==='counter'&&cityCore.noraCounter(s).available&&cityCore.noraLook(s.worldMinutes).wardrobe==='braid-slate')add('測試：送來一本帳冊',()=>cityFrame?.contentWindow?.DungeonCitySceneRendererV1?.queueNoraShelfBook?.(),'event');
  if(CITY_NATIVE&&lobbyTurnEnabled&&s.scene==='rental-lobby')add(cityLobbyFacing==='counter'?'轉回樓梯口':'從樓梯口回望大廳',()=>{cityLobbyFacing=cityLobbyFacing==='counter'?'stairs':'counter';rememberLobbyFacing();render();},'turn');
@@ -9426,7 +9434,7 @@ function cityIndoorStatus(actor){
   const lights=cityCore.lobbyLighting(actor,{minute,brightness});
   const live=cityFrame?.contentDocument?.querySelector('#residenceLobbyLive[data-lobby-facing="counter"]:not([hidden])')?.dataset.oilLamp;
   const oil=live?live==='on':lights.counterOil;
-  return [lights.wallOn?'大廳壁燈亮著':'大廳壁燈已熄滅',...(lobbyTurnEnabled&&cityLobbyFacing==='counter'?[lights.clerkOnDuty?'櫃檯值班中':'櫃檯休息中',oil?'櫃檯油燈亮著':'櫃檯油燈已熄滅']:[])];
+  return [lights.wallOn?'大廳壁燈亮著':'大廳壁燈已熄滅',...(lobbyTurnEnabled&&cityLobbyFacing==='counter'?[cityNoraClosingUnavailable()?'櫃檯收班':lights.clerkOnDuty?'櫃檯值班中':'櫃檯休息中',oil?'櫃檯油燈亮著':'櫃檯油燈已熄滅']:[])];
  }
  if(actor.scene==='rental-corridor')return [cityCore.lightState(actor,'corridor-lamps',{minute:previewLightMinute()??actor.worldMinutes})?'走廊壁燈亮著':'走廊壁燈已熄滅'];
  if(actor.scene==='rental-washroom-entry')return [cityCore.objectOccupancy(actor,'entry-basin','wash-up').busy?'洗手台暫不可用':'洗手台可使用'];
