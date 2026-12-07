@@ -375,6 +375,26 @@
    };
    noraAnimation=requestAnimationFrame(draw);
   }
+  let seatedWasSpeaking=false;
+  function resumeSeatedLedger(){
+   const frame=seated.frame;
+   stopNoraFrames();
+   if(reduced()||doc.hidden){noraPose(frame,0,'ledger');return;}
+   // Paint the matching scene pose before revealing its layer, so the book
+   // and shoulders stay still as the dialogue portrait hands off to the scene.
+   noraPose(frame,1,'returning-from-talk');
+   const start=performance.now();
+   function lower(now){
+    noraAnimation=0;
+    if(noraWatched!=='braid-slate'||noraSpeaking||doc.hidden||reduced()||lampTrial?.active()||noraClosing?.hidden()){
+     cancelNoraLook();return;
+    }
+    const elapsed=now-start,p=clamp((elapsed-175)/620);
+    noraPose(frame,1-p*p*(3-2*p),p===0?'returning-from-talk':p<1?'lowering-after-talk':'ledger');
+    if(p<1)noraAnimation=requestAnimationFrame(lower);
+   }
+   noraAnimation=requestAnimationFrame(lower);
+  }
   function syncNora(){
    if(!noraSprites)return;
    const watched=reverse?noraPresent:null;
@@ -391,6 +411,9 @@
    const look=noraSpeaking?null:watched;
    const covered=!!shelf?.active()||!!lampTrial?.active()||!!noraClosing?.hidden()||!!noraEarly?.hidden()||!!noraShiftLedger?.active();
    const seatedVisible=!!seated?.frame.loaded&&watched==='braid-slate'&&!covered;
+   const returning=seatedWasSpeaking&&seatedVisible&&!noraSpeaking;
+   seatedWasSpeaking=seatedVisible&&noraSpeaking;
+   if(returning)resumeSeatedLedger();
    seated?.show(seatedVisible,seatedVisible&&!!look);
    for(const [id,{i}] of Object.entries(noraSprites))i.hidden=look!==id||covered||(seatedVisible&&id==='braid-slate');
    host.dataset.noraSceneLook=noraClosing?.hidden()||noraEarly?.hidden()||noraShiftLedger?.active()?'off':look||'off';
