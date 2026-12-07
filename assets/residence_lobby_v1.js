@@ -201,6 +201,7 @@
   // remains a scene-space cutout so neither clothes nor dialogue changes move it.
   const noraParams=new URLSearchParams(doc.defaultView.location.search);
   const dayTrial=reverseArt&&noraParams.get('nora-day-test')==='1';
+  const formalClosing=!!reverseArt&&noraParams.get('nora-live-closing')==='1'&&!dayTrial;
   const seatedTrial=reverseArt&&noraParams.get('nora-seated-look-test')==='1'&&
    !['nora-shelf-test','nora-lamp-test','nora-early-test','nora-ledger-test','nora-ledger-shift'].some(k=>noraParams.get(k)==='1');
   const noraSprites=reverseArt?Object.fromEntries(['braid-slate','bun-moss'].map(look=>{
@@ -220,7 +221,7 @@
   })):null;
   const seatedMoss=noraParams.get('nora-outfit')==='moss';
   const seatedWardrobe=seatedMoss?'bun-moss':'braid-slate';
-  const seated=seatedTrial?(()=>{
+  const makeSeated=look=>{
    const k=.149, left=312-373*k, top=263, w=765, h=887;
    const px=(x,y)=>[257.27+x*.4448,126.65+y*.4457];
    const place=(node,x,y,w,h,z)=>{
@@ -231,12 +232,12 @@
     node.hidden=true;return node;
    };
    const load=(name)=>{const i=new Image();i.alt='';i.src=asset(name);return i;};
-   const prefix=seatedMoss?'nora-seated-moss-':'nora-seated-';
+   const prefix=look==='bun-moss'?'nora-seated-moss-':'nora-seated-';
    const low=load(prefix+'down-hd.webp'),high=load(prefix+'up-hd.webp');
    const blank=place(load('nora-closing-empty-ledger.webp'),275,359,138,36);
    const book=place(load('nora-ledger-open-trial.webp'),275,372,83,13,'3');
    const layer=place(doc.createElement('canvas'),left,top,w*k,h*k,'2');
-   layer.width=w;layer.height=h;layer.dataset.noraSeatedHd='true';layer.dataset.noraSeatedWardrobe=seatedWardrobe;
+   layer.width=w;layer.height=h;layer.dataset.noraSeatedHd='true';layer.dataset.noraSeatedWardrobe=look;
    layer.style.clipPath='polygon(0 0,100% 0,100% 87.1%,0 87.1%)';
    island.insertBefore(blank,oilLight);island.append(layer,book);
    const ctx=layer.getContext('2d'),head=doc.createElement('canvas');
@@ -265,10 +266,13 @@
    const ready=Promise.all([low,high,blank,book].map(i=>i.decode())).then(()=>{
     frame.loaded=frame.raised=true;frame.paint(0);syncNora();return true;
    },()=>false);
-   return {frame,ready,show(props,actor){blank.hidden=book.hidden=dayTrial||!props;layer.hidden=!actor;},
+   return {frame,ready,show(props,actor){blank.hidden=book.hidden=dayTrial||formalClosing||!props;layer.hidden=!actor;},
     filter(rear,portrait){blank.style.filter=book.style.filter=rear;layer.style.filter=portrait;}};
-  })():null;
-  const noraFrame=look=>look===seatedWardrobe&&seated?.frame.loaded?seated.frame:noraSprites?.[look];
+  };
+  const seatedFrames=formalClosing?{'braid-slate':makeSeated('braid-slate'),'bun-moss':makeSeated('bun-moss')}:
+   seatedTrial?{[seatedWardrobe]:makeSeated(seatedWardrobe)}:{};
+  const seated=seatedFrames[seatedWardrobe];
+  const noraFrame=look=>seatedFrames[look]?.frame.loaded?seatedFrames[look].frame:noraSprites?.[look];
   const noraMailProp=seated&&noraParams.get('nora-mail-test')==='1'?(()=>{
    const node=new Image();node.alt='';node.hidden=true;node.dataset.noraMailProp='true';
    const envelope='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76 32"><path fill="#432b22" opacity=".34" d="m3 26 60 4 12-15-61-2Z"/><path fill="#e4c492" stroke="#664c34" stroke-width="1.3" d="m3 24 60 4 10-17L16 7Z"/><path fill="#e9cea4" stroke="#ad8759" stroke-width="1" d="M16 7l25 14L73 11Z"/><path stroke="#b28f62" fill="none" d="m3 24 29-8m31 12-14-10"/><ellipse cx="41" cy="20" rx="4.3" ry="2.5" fill="#784539"/></svg>';
@@ -295,7 +299,7 @@
      idle:()=>!noraAnimation&&!noraTalkEnd&&noraGaze===0,refresh:()=>syncNora()})
    :null;
   const shiftLedgerTest=reverseArt&&!shelf&&!lampTest&&new URLSearchParams(doc.defaultView.location.search).get('nora-ledger-shift')==='1';
-  const noraClosing=reverseArt&&!shelf&&!lampTest&&!dayTrial
+  const noraClosing=reverseArt&&!shelf&&!lampTest&&!dayTrial&&!formalClosing
    ?window.DungeonNoraClosingV1?.mount({island,host,oil:oilLight,reduced,
      idle:()=>!noraAnimation&&!noraTalkEnd&&noraGaze===0,refresh:()=>syncNora(),
      repaintOil:()=>showOil(lampTrialState?.counterLit)})
@@ -310,8 +314,8 @@
    island,host,oil:oilLight,reduced,idle:()=>!noraAnimation&&!noraTalkEnd&&noraGaze===0,
    refresh:()=>syncNora(),repaintOil:()=>showOil(lampTrialState?.counterLit)
   }):null;
-  const noraDay=dayTrial?window.DungeonNoraLedgerShiftTrial?.mountDay({
-   island,host,oil:oilLight,reduced,idle:()=>!noraTalkEnd&&!noraSpeaking,
+  const noraDay=(dayTrial||formalClosing)?window.DungeonNoraLedgerShiftTrial?.mountDay({
+   island,host,oil:oilLight,reduced,formal:formalClosing,idle:()=>!noraTalkEnd&&!noraSpeaking,
    refresh:()=>syncNora(),repaintOil:()=>showOil(lampTrialState?.counterLit)
   }):null;
   let lampTrialState=null;
@@ -346,7 +350,8 @@
    const look=noraWatched,frame=noraFrame(look);
    if(noraClosing?.hidden()||noraEarly?.hidden()||noraShiftLedger?.active()||noraDay?.active())return Promise.resolve('canceled');
    if(!frame||noraSpeaking||reduced()||doc.hidden)return Promise.resolve('skip');
-   if(look===seatedWardrobe&&seated&&!seated.frame.loaded)return seated.ready.then(ok=>{
+   const actorSeat=seatedFrames[look];
+   if(actorSeat&&!actorSeat.frame.loaded)return actorSeat.ready.then(ok=>{
     if(noraWatched!==look||noraSpeaking||doc.hidden)return 'canceled';
     return ok?noraLookForTalk():'skip';
    });
@@ -391,8 +396,8 @@
    noraAnimation=requestAnimationFrame(draw);
   }
   let seatedWasSpeaking=false;
-  function resumeSeatedLedger(){
-   const frame=seated.frame;
+  function resumeSeatedLedger(seatedLook){
+   const frame=seatedFrames[seatedLook].frame;
    stopNoraFrames();
    if(reduced()||doc.hidden){noraPose(frame,0,'ledger');return;}
    // Paint the matching scene pose before revealing its layer, so the book
@@ -401,7 +406,7 @@
    const start=performance.now();
    function lower(now){
     noraAnimation=0;
-    if(noraWatched!==seatedWardrobe||noraSpeaking||doc.hidden||reduced()||lampTrial?.active()||noraClosing?.hidden()){
+    if(noraWatched!==seatedLook||noraSpeaking||doc.hidden||reduced()||lampTrial?.active()||noraClosing?.hidden()){
      cancelNoraLook();return;
     }
     const elapsed=now-start,p=clamp((elapsed-175)/620);
@@ -425,12 +430,12 @@
    }
    const look=noraSpeaking?null:watched;
    const covered=!!shelf?.active()||!!lampTrial?.active()||!!noraClosing?.hidden()||!!noraEarly?.hidden()||!!noraShiftLedger?.active()||!!noraDay?.closed()||!!noraDay?.replacesSeat();
-   const seatedVisible=!!seated?.frame.loaded&&watched===seatedWardrobe&&!covered;
+   const seatedVisible=!!seatedFrames[watched]?.frame.loaded&&!covered;
    const returning=seatedWasSpeaking&&seatedVisible&&!noraSpeaking;
    seatedWasSpeaking=seatedVisible&&noraSpeaking;
-   if(returning)resumeSeatedLedger();
-   seated?.show(seatedVisible,seatedVisible&&!!look);
-   for(const [id,{i}] of Object.entries(noraSprites))i.hidden=look!==id||covered||(seatedVisible&&id===seatedWardrobe);
+   if(returning)resumeSeatedLedger(watched);
+   for(const [id,layer] of Object.entries(seatedFrames))layer.show(seatedVisible&&id===watched,seatedVisible&&id===look);
+   for(const [id,{i}] of Object.entries(noraSprites))i.hidden=look!==id||covered||(seatedVisible&&id===watched);
    host.dataset.noraSceneLook=noraClosing?.hidden()||noraEarly?.hidden()||noraShiftLedger?.active()||noraDay?.closed()?'off':look||'off';
   }
   doc.addEventListener('visibilitychange',()=>{if(doc.hidden){cancelNoraLook();lampTrial?.cancel();noraClosing?.cancel();noraEarly?.cancel();noraLedger?.stop();noraShiftLedger?.cancel();noraDay?.cancel();}});
@@ -538,7 +543,7 @@
     const noraBrightness=Math.min(1.02,.29+.88*rearAmbient);
     const noraFilter='brightness('+noraBrightness.toFixed(3)+') saturate('+(.73+.15*daylight).toFixed(3)+') sepia('+(warm*.10).toFixed(3)+')';
     for(const {i} of Object.values(noraSprites))i.style.filter=noraFilter;
-    seated?.filter(rearFilter,noraFilter);if(noraMailProp)noraMailProp.style.filter=rearFilter;
+    for(const layer of Object.values(seatedFrames))layer.filter(rearFilter,noraFilter);if(noraMailProp)noraMailProp.style.filter=rearFilter;
     shelf?.light(rearFilter,noraFilter);lampTrial?.filter(noraFilter);noraClosing?.filters(rearFilter,noraFilter);noraEarly?.filters(rearFilter,noraFilter);noraLedger?.filter(rearFilter);noraShiftLedger?.filters(rearFilter,noraFilter);noraDay?.filter(rearFilter,noraFilter);
    }
    if(folded)folded.style.filter=reverse?rearFilter:roomFilter;

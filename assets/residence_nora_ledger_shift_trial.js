@@ -237,7 +237,7 @@
  }
  // Independent two-wardrobe review. The seated sprite does not move; only
  // the actual ledger is animated, in front of the fixed counter mask.
- function mountDay({island,host,oil,reduced,idle,refresh,repaintOil}){
+ function mountDay({island,host,oil,reduced,idle,refresh,repaintOil,formal=false}){
   const doc=host.ownerDocument,win=doc.defaultView;
   const img=(file)=>{const i=new win.Image();i.alt='';i.src=new URL(file,root);return i;};
   const blank=img('nora-closing-empty-ledger.webp'),closed=img('nora-closing-ledger.webp'),open=img('nora-ledger-open-trial.webp');
@@ -249,9 +249,11 @@
   const params=new URLSearchParams(win.location.search);
   const moss=params.get('nora-outfit')==='moss';
   const wardrobe=moss?'bun-moss':'braid-slate';
-  const clockTrial=params.get('nora-clock-test')==='1';
+  const clockTrial=formal||params.get('nora-clock-test')==='1';
   const slice=params.get('nora-day-start')==='closing'?':closing':'';
-  const late=img(moss?'nora-closing-moss.webp':'nora-closing-braid.webp'),front=img('nora-closing-foreground-book.webp');
+  const sheetName=look=>look==='bun-moss'?'nora-closing-moss.webp':'nora-closing-braid.webp';
+  const sheets=formal?{}:{[wardrobe]:img(sheetName(wardrobe))};
+  const front=img('nora-closing-foreground-book.webp');
   const makeLayer=(name,z)=>{
    const layer=doc.createElement('canvas');layer.width=1062;layer.height=804;
    layer.dataset[name]='true';layer.hidden=true;Object.assign(layer.style,pos(72,132,354,268),{zIndex:z});
@@ -263,9 +265,11 @@
   const acting=clerkPainter(actorCtx,gripCtx);
   if(front){front.hidden=true;Object.assign(front.style,pos(175,359,91,32),{zIndex:'4'});island.append(front);}
   let replacing=false;
-  const animatedWalk=()=>!!late?.naturalWidth&&!!front?.naturalWidth&&state?.look===wardrobe;
+  const lateSheet=()=>sheets[state?.look];
+  const animatedWalk=()=>!!lateSheet()?.naturalWidth&&!!front?.naturalWidth;
   function driveExit(t){
-   const at=(i,x=316,y=252,opts)=>acting.pose(late,i,x,y,moss?{...opts,moss:true}:opts);
+   moving.dataset.noraDayWalkWardrobe=state.look;
+   const at=(i,x=316,y=252,opts)=>acting.pose(lateSheet(),i,x,y,state.look==='bun-moss'?{...opts,moss:true}:opts);
    if(t<1.68)at(3,315,264-12*smooth((t-1)/.68),{deskCut:true});
    else if(t<2.13)at(4);
    else if(t<2.57)at(5,312);
@@ -294,13 +298,13 @@
   const viewing=()=>!!state?.view;
   const occupied=()=>!!state?.look;
   const canAnimate=()=>viewing()&&occupied()&&ready()&&!state.dialogue&&!doc.hidden&&state.minute===state.actualMinute;
-  const cueName=()=>clock>=480&&clock<484?'morning':!clockTrial&&clock>=1298&&clock<1300?'evening':'';
+  const cueName=()=>!formal&&clock>=480&&clock<484?'morning':!clockTrial&&clock>=1298&&clock<1300?'evening':'';
   const isClosed=()=>clock>=1300||clock>=1298&&(clockTrial||seen('evening'))&&mode!=='evening';
   const blocked=()=>mode==='morning'||mode==='evening'||mode==='check'||!!cueName()&&!seen(cueName())&&occupied()&&!state?.dialogue;
   function notify(k,v,event){if(host.dataset[k]!==v){host.dataset[k]=v;if(event)doc.dispatchEvent(new CustomEvent(event));}}
   function render(now=win.performance.now()){
    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,414,144);
-   blank.hidden=book.hidden=!viewing()||!ready();
+   blank.hidden=book.hidden=!viewing()||!ready()||(formal&&!occupied()&&!isClosed());
    let phase='off',t=(now-began)/1000;
    const showWalk=!book.hidden&&mode==='evening'&&t>=1&&animatedWalk();
    if(moving){
@@ -362,23 +366,27 @@
   }
   function schedule(name){
    if(timeout||mode||!name||seen(name)||!canAnimate())return;
-   timeout=win.setTimeout(()=>{timeout=0;if(name!==cueName()||!canAnimate())return;if(!idle()||name==='evening'&&[late,front].some(i=>!i.complete)){schedule(name);return;}start(name);},480);
+   timeout=win.setTimeout(()=>{timeout=0;if(name!==cueName()||!canAnimate())return;if(!idle()||name==='evening'&&[lateSheet(),front].some(i=>i&&!i.complete)){schedule(name);return;}start(name);},480);
   }
   function sync(next){
    const nextDay=Math.floor(next.actualMinute/1440),nextClock=(next.actualMinute%1440+1440)%1440;
    const changed=day!==nextDay||clock!==nextClock;
    // A fresh mount or a return to the counter after closing must show
    // the settled scene, not offer the animation just because it is 21:38.
-   const crossing=clockTrial&&day===nextDay&&clock===1297&&nextClock===1298&&
+   const atEdge=formal?clock>=0&&clock<1298&&nextClock>=1298&&nextClock<1300:clock===1297&&nextClock===1298;
+   const crossing=clockTrial&&day===nextDay&&atEdge&&state?.seed===next.seed&&
     state?.view&&state.look&&!state.dialogue&&state.minute===state.actualMinute;
    state=next;day=nextDay;clock=nextClock;
+   if(formal&&next.look&&Object.hasOwn({ 'braid-slate':1,'bun-moss':1 },next.look)&&!sheets[next.look]){
+    sheets[next.look]=img(sheetName(next.look));
+   }
    if(crossing&&canAnimate()&&animatedWalk()&&start('evening'))return;
    if(changed||!canAnimate())cancel();else if(!mode)render();
    schedule(cueName());
   }
   for(const i of [blank,closed,open])i.addEventListener('load',refreshSoon);
   return {sync,cancel,active:blocked,closed:isClosed,replacesSeat:()=>replacing,
-   queue:()=>clock>=484&&clock<1298&&start('check'),
+   queue:()=>!formal&&clock>=484&&clock<1298&&start('check'),
    dark:()=>isClosed()||mode==='evening'&&win.performance.now()-began>=(animatedWalk()?2790:1550),
    filter(value,nora){blank.style.filter=book.style.filter=value;if(moving){moving.style.filter=nora;grip.style.filter=front.style.filter=value;}}};
  }

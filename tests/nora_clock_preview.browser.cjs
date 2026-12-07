@@ -33,7 +33,7 @@ async function run(caseName,moss,reduce=false){
    await scene.waitFor({state:'attached'});
    A.doesNotMatch(await scene.getAttribute('src'),/nora-(day|clock)-test/);
    await step(9500);
-   A.equal(await actor.count(),0);A.equal(await p.evaluate(()=>Object.keys(sessionStorage).filter(k=>k.includes('nora-clock')).length),0);A.deepEqual(errors,[]);console.log('formal route isolated');return;
+   A.equal(await actor.isVisible(),false);A.equal(await p.evaluate(()=>Object.keys(sessionStorage).filter(k=>k.includes('nora-clock')).length),0);A.deepEqual(errors,[]);console.log('formal route isolated');return;
   }
   await host.waitFor({state:'visible'});await step(400);
   await until('ledger-on-desk',2500);A.equal(await oil(),'on');A.match(p.url(),/nora-clock-test=1/);
