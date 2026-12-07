@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>左側街景・星空試看｜迷宮盡頭的燈火</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;background:#0e1521;color:#e8e5dc;font:16px/1.5 system-ui,sans-serif;padding:12px 14px}main{width:min(1100px,100%)}header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:7px}h1{margin:0;font-size:clamp(17px,3vw,23px);font-weight:650;letter-spacing:.07em}small{color:#aeb9cf}#street{position:relative;aspect-ratio:1100/620;max-height:calc(100svh - 106px);max-width:100%;width:auto;margin:auto;background:#131d30;border:1px solid #65748a;border-radius:6px;overflow:hidden}nav{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;margin-top:9px}button{min-height:36px;min-width:70px;padding:5px 12px;border:1px solid #607289;border-radius:6px;color:#e8e5dc;background:#182235;font:inherit;cursor:pointer}button[aria-pressed=true]{color:#131b29;background:#d2daea;border-color:#d2daea}button:focus-visible{outline:2px solid #eebd79;outline-offset:2px}#load{position:absolute;inset:0;display:grid;place-items:center;color:#c2ccdc}#load[hidden]{display:none}@media(orientation:portrait){#street{width:100%;max-height:none}header{align-items:center}}@media(max-height:540px) and (orientation:landscape){main{width:min(1100px,100%,calc((100svh - 104px) * 1100 / 620))}}
+</style>
+<main>
+<header><h1>左側街景・星空試看</h1><small>獨立測試</small></header>
+<div id="street" aria-label="出門左側的石板街道"><span id="load" role="status">載入街景中…</span></div>
+<nav aria-label="天氣與時段">
+ <button type="button" data-mode="clear" aria-pressed="true">晴夜</button>
+ <button type="button" data-mode="cloudy" aria-pressed="false">多雲</button>
+ <button type="button" data-mode="rain" aria-pressed="false">雨夜</button>
+ <button type="button" data-mode="day" aria-pressed="false">白天</button>
+</nav>
+</main>
+<script src="assets/residence_street_weather_v1.js?v=23-left-stars-preview"></script>
+<script>
+(() => {
+ const host=document.getElementById('street'),load=document.getElementById('load');
+ const scene=DungeonResidenceStreetWeatherV1.mount(host,{stars:true});
+ const canvas=host.querySelector('canvas'),buttons=[...document.querySelectorAll('button[data-mode]')];
+ const ready=new MutationObserver(()=>{if(!canvas.hidden){load.hidden=true;ready.disconnect();}});
+ ready.observe(canvas,{attributes:true,attributeFilter:['hidden']});
+ const view=(mode)=>{
+  const day=mode==='day',rain=mode==='rain';
+  const weather={kind:day?'clear':mode,rain:rain?.64:0,wind:rain?.30:.07,windDir:-1};
+  scene.update(true,{minute:day?840:1245,weather,light:{outsideBrightness:day?.88:.09},mode:'auto',
+   actual:{...weather,wet:rain?.40:0,puddles:rain?.17:0},lobbyLampPlan:{wallOn:!day,wallStrength:.53}});
+  buttons.forEach((button)=>button.setAttribute('aria-pressed',String(button.dataset.mode===mode)));
+ };
+ buttons.forEach(button=>button.addEventListener('click',()=>view(button.dataset.mode)));
+ view('clear');
+})();
+</script>
+</html>

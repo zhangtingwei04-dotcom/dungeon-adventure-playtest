@@ -130,3 +130,15 @@ test('rental arch follows the actual lobby wall lamp, not the counter or a house
  assert(lobbyWindowLevel({wallOn:true,wallStrength:1},0)<.25);
  assert.equal(lobbyWindowLevel(null,1),0);
 });
+
+test('preview stars follow the night clock and cloud cover, regardless of street lamp schedule',()=>{
+ const {starVisibility}=require('../assets/residence_street_weather_v1.js');
+ const v=(t,kind='clear',cover=0,night=1)=>starVisibility({t,kind,cover,night});
+ assert.equal(v(840),0);assert.equal(v(440),0);assert.equal(v(1100),0);
+ assert(v(1150)>0&&v(1150)<1);assert.equal(v(1245),1);assert.equal(v(30),1);
+ assert(v(350)>0&&v(350)<1);
+ assert(v(1245,'cloudy',.64)>0&&v(1245,'cloudy',.64)<.5);
+ assert.equal(v(1245,'cloudy',1),0);
+ for(const kind of ['rain','drizzle','storm','snow','blizzard','fog'])assert.equal(v(1245,kind,0),0);
+ assert.equal(v(1245,'clear',0,0),0);
+});

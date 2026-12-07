@@ -249,7 +249,13 @@
   return base;
  }
  function fullSnowGroundAlpha(depth){return smooth(.68,.98,depth);}
- function mount(parent){
+ // Visibility uses the same game clock and sky cover as the existing weather layers.
+ function starVisibility({t,kind,cover,night}){
+  if(kind!=='clear'&&kind!=='cloudy')return 0;
+  const dark=t<720?1-smooth(326,377,t):smooth(1115,1190,t);
+  return dark*night*(1-smooth(.20,.90,cover));
+ }
+ function mount(parent,{stars=false}={}){
   const doc=parent.ownerDocument,win=doc.defaultView;
   const canvas=doc.createElement('canvas');canvas.width=W;canvas.height=H;
   canvas.className='street-weather-live';canvas.hidden=true;canvas.setAttribute('aria-hidden','true');
@@ -268,6 +274,41 @@
   }
   const make=(w,h)=>{const o=doc.createElement('canvas');o.width=w;o.height=h;return o.getContext('2d');};
   const winterSky=make(W,368),sky=make(W,368),lowBank=make(W,368),pool=make(240,96);
+  const astronomy=stars?make(W,368):null;
+  let astronomyReady=false;
+  function paintStars(starsOpacity){
+   if(!astronomy||starsOpacity<.004)return;
+   const a=astronomy;
+   if(!astronomyReady){
+    const color=a.createLinearGradient(0,0,0,284);
+    color.addColorStop(0,'#0a1735');
+    color.addColorStop(.59,'#142b4e');
+    color.addColorStop(1,'#30486a');
+    a.fillStyle=color;a.fillRect(0,0,W,368);
+    // Stable irregular pattern, brightest above the roofs; no conspicuous sparkle or grid.
+    let seed=53177;
+    const random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
+    const dot=(x,y,r,alpha,rgb)=>{
+     a.fillStyle='rgba('+rgb+','+alpha+')';a.beginPath();a.arc(x,y,r,0,2*Math.PI);a.fill();
+    };
+    for(let i=0;i<190;i++){
+     const x=224+random()*660,y=13+Math.pow(random(),1.4)*264,b=random();
+     dot(x,y,.45+b*.62,(.35+b*.56)*(1-.68*smooth(95,260,y)),i%7===0?'255,229,192':'208,226,255');
+    }
+    for(const [x,y,r,rgb] of [[343,46,1.53,'229,239,255'],[449,87,1.20,'216,235,255'],[518,34,1.15,'255,232,196'],[577,101,1.38,'225,239,255'],[633,52,1.55,'229,242,255'],[405,128,1.22,'242,235,222'],[352,168,1.10,'214,232,255']]){
+     radial(a,x,y,5.4,5.4,.35,rgb);
+     dot(x,y,r,.99,rgb);
+    }
+    const mask=make(W,368);
+    mask.drawImage(imgs['sky-cut'],0,0,W,H);
+    // Small isolated gap inside open sky, not touching any silhouette.
+    // Keep the original shared cutout unchanged for the other weather layers.
+    mask.fillStyle='white';mask.fillRect(608,73,18,15);
+    a.save();a.globalCompositeOperation='destination-in';a.drawImage(mask.canvas,0,0);a.restore();
+    astronomyReady=true;
+   }
+   g.save();g.globalAlpha=starsOpacity;g.drawImage(a.canvas,0,0);g.restore();
+  }
   const bankExtension=190,bankWidth=580+bankExtension;
   const bankMask=make(bankWidth,440),bankPaint=make(bankWidth,440);
   // Overlapping densities are flattened into one mask before adding colour.
@@ -326,7 +367,7 @@
   function schedule(){if(shown&&ready&&!doc.hidden&&!raf)raf=win.requestAnimationFrame(draw);}
   function rememberAtmosphere(now){
    const prior=stateAt(m);
-   return {at:now,light:m.light,cloud:lastSky?.cloud??prior.cloud,
+   return {at:now,light:m.light,starsOpacity:lastSky?.starsOpacity??0,cloud:lastSky?.cloud??prior.cloud,
     cover:lastSky?.cover??prior.cover,bank:lastSky?.bank??prior.bank,snowCloud:lastSky?.snowCloud??prior.snowCloud,blizzard:lastSky?.blizzard??prior.blizzard,
     windowLevels:lastSky?.windowLevels??windows.map(w=>windowAt(w,prior.t)),lobbyWindow:lastSky?.lobbyWindow??lobbyWindowLevel(m.lobbyLampPlan,prior.night),mist:lastSky?.mist??prior.mist,frontMist:lastSky?.frontMist??prior.frontMist,washFog:lastSky?.washFog??prior.washFog};
   }
@@ -533,8 +574,10 @@
    s.windowLevels=windows.map(w=>windowAt(w,s.t));
    s.lobbyWindow=lobbyWindowLevel(m.lobbyLampPlan,s.night);
    let settling=false;
+   let starsOpacity=stars?starVisibility({...s,kind:m.weather.kind}):0;
    if(animFrom&&mv){
     const f=smooth(0,1150,now-animFrom.at),fSky=smooth(0,1900,now-animFrom.at);settling=fSky<.999;
+    if(stars)starsOpacity=mix(animFrom.starsOpacity,starsOpacity,fSky);
     s.windowLevels=s.windowLevels.map((v,i)=>mix(animFrom.windowLevels[i],v,f));
     s.lobbyWindow=mix(animFrom.lobbyWindow,s.lobbyWindow,f);
     s.brightness=mix(animFrom.light?.outsideBrightness??s.brightness,s.brightness,f);
@@ -546,14 +589,14 @@
     s.washFog=mix(animFrom.washFog,s.washFog,fSky);
     if(!settling)animFrom=null;
    }
-   lastSky={lobbyWindow:s.lobbyWindow,windowLevels:s.windowLevels,cloud:s.cloud,cover:s.cover,bank:s.bank,snowCloud:s.snowCloud,blizzard:s.blizzard,mist:s.mist,frontMist:s.frontMist,washFog:s.washFog};
+   lastSky={starsOpacity,lobbyWindow:s.lobbyWindow,windowLevels:s.windowLevels,cloud:s.cloud,cover:s.cover,bank:s.bank,snowCloud:s.snowCloud,blizzard:s.blizzard,mist:s.mist,frontMist:s.frontMist,washFog:s.washFog};
    g.clearRect(0,0,W,H);
    const shade=.40+s.brightness*.57;
    g.save();if('filter' in g)g.filter='brightness('+shade.toFixed(3)+') saturate('+(1-s.night*.29).toFixed(3)+')';
    g.drawImage(imgs['street-day'],0,0,W,H);
    g.globalAlpha=s.cloud*.93;g.drawImage(imgs['street-soft'],0,0,W,H);
    g.restore();
-   paintLayeredSky(s,sec,shade);paintSnowSky(s);
+   paintStars(starsOpacity);paintLayeredSky(s,sec,shade);paintSnowSky(s);
    if(!('filter' in g)){g.fillStyle='rgba(6,9,18,'+(1-shade)+')';g.fillRect(0,0,W,H);}
    const twilight=win.DungeonCityExteriorV1?.paneTwilight(m.minute,m.weather.kind);
    if(twilight&&Number(twilight.opacity)>.005){
@@ -574,6 +617,7 @@
    lobbyWindowLight(g,s.lobbyWindow);canvas.dataset.lobbyWindowLight=s.lobbyWindow.toFixed(3);
    canvas.dataset.litWindows=String(windowLights(g,s));lights(g,s);drawPrecip(s,sec,mv);
    canvas.hidden=false;
+   if(stars)canvas.dataset.stars=starsOpacity.toFixed(3);
    canvas.dataset.weather=m.weather.kind;canvas.dataset.snowCover=s.snowCover.toFixed(3);canvas.dataset.blizzard=s.blizzard.toFixed(3);canvas.dataset.cloudCover=s.cover.toFixed(2);canvas.dataset.cloudBank=s.bank.toFixed(2);canvas.dataset.streetMist=s.mist.toFixed(2);canvas.dataset.streetMistNear=s.frontMist.toFixed(2);
    canvas.dataset.sun=s.castStrength>.015?'on':'off';
    canvas.dataset.lamps=s.lamp>.1?'on':'off';
@@ -586,6 +630,6 @@
   reduce.addEventListener?.('change',schedule);
   return {update,thumbnail:g2=>!canvas.hidden&&g2(canvas)};
  }
- const api=Object.freeze({stateAt,frontLevels,mount,...(typeof module==='object'&&module.exports?{castShadow,lobbyWindowLevel,windowAt,windows,rightCurbReflection,mistLamp,rightMistBank,fullSnowGroundAlpha,snowReviewCover,previewSnowCover}:{})});
+ const api=Object.freeze({stateAt,frontLevels,mount,...(typeof module==='object'&&module.exports?{starVisibility,castShadow,lobbyWindowLevel,windowAt,windows,rightCurbReflection,mistLamp,rightMistBank,fullSnowGroundAlpha,snowReviewCover,previewSnowCover}:{})});
  if(typeof module==='object'&&module.exports)module.exports=api;else root.DungeonResidenceStreetWeatherV1=api;
 })(typeof window==='object'?window:globalThis);
