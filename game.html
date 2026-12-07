@@ -5685,6 +5685,8 @@ const noraSeatedLookTest=CITY_NATIVE&&new URLSearchParams(location.search).get('
  ['nora-seated-look-test','nora-mail-test'].some(k=>new URLSearchParams(location.search).get(k)==='1')&&
  !['nora-shelf-test','nora-lamp-test','nora-early-test','nora-ledger-test','nora-ledger-shift','aino-trial','bag-trial'].some(k=>new URLSearchParams(location.search).has(k));
 const noraMailTest=noraSeatedLookTest&&new URLSearchParams(location.search).get('nora-mail-test')==='1';
+const noraMossTest=noraSeatedLookTest&&new URLSearchParams(location.search).get('nora-outfit')==='moss';
+const noraTrialWardrobe=noraMossTest?'bun-moss':'braid-slate';
 const CITY_TRANSIENT=BAG_TRIAL||AINO_TRIAL||noraSeatedLookTest;
 const cityCore=window.DungeonCityOpeningV1,cityInvest=window.DungeonCityInvestigationV1,citySlot=window.DungeonCityCampaignSaveV1;
 const cityJournal=window.DungeonJournalSaveV1.create({key:citySlot.key+'_journal_v1',valid:citySlot.valid,capacity:5});
@@ -8298,7 +8300,7 @@ function captureCityWashroomEnvironment(){
 function syncCityScene(){
  cityApplyArrivalView();
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=370-nora-mail'+(noraMailTest?'&nora-mail-test=1':'')+(noraSeatedLookTest?'&nora-seated-look-test=1':'')+(noraShelfTest?'&nora-shelf-test=1':'')+(noraLampTest?'&nora-lamp-test=1':'')+(noraEarlyTest?'&nora-early-test=1':'')+(noraShiftLedgerTest?'&nora-ledger-shift=1':noraLedgerTest?'&nora-ledger-test=1':'')+(lobbyTurnEnabled?'&lobby-turn=1':'')+(['1','inbound','mixed','left-return','all'].includes(new URLSearchParams(location.search).get('passerby-trial'))?'&passerby-trial='+new URLSearchParams(location.search).get('passerby-trial'):'')+(new URLSearchParams(location.search).get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(rightActionsTrialEnabled?'&window-twilight=1':'')+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=()=>{cityFrame.contentDocument?.addEventListener('lantern:lobby-oil',()=>queueMicrotask(cityRefreshLobbyStatus));cityFrame.contentDocument?.addEventListener('lantern:nora-close',()=>queueMicrotask(cityRefreshNoraAvailability));cityFrame.contentDocument?.addEventListener('lantern:nora-early',()=>queueMicrotask(cityRefreshNoraAvailability));cityFrame.contentDocument?.addEventListener('lantern:nora-ledger',()=>queueMicrotask(cityRefreshNoraLedger));syncCityScene();};stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=371-nora-moss'+(noraMossTest?'&nora-outfit=moss':'')+(noraMailTest?'&nora-mail-test=1':'')+(noraSeatedLookTest?'&nora-seated-look-test=1':'')+(noraShelfTest?'&nora-shelf-test=1':'')+(noraLampTest?'&nora-lamp-test=1':'')+(noraEarlyTest?'&nora-early-test=1':'')+(noraShiftLedgerTest?'&nora-ledger-shift=1':noraLedgerTest?'&nora-ledger-test=1':'')+(lobbyTurnEnabled?'&lobby-turn=1':'')+(['1','inbound','mixed','left-return','all'].includes(new URLSearchParams(location.search).get('passerby-trial'))?'&passerby-trial='+new URLSearchParams(location.search).get('passerby-trial'):'')+(new URLSearchParams(location.search).get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(rightActionsTrialEnabled?'&window-twilight=1':'')+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=()=>{cityFrame.contentDocument?.addEventListener('lantern:lobby-oil',()=>queueMicrotask(cityRefreshLobbyStatus));cityFrame.contentDocument?.addEventListener('lantern:nora-close',()=>queueMicrotask(cityRefreshNoraAvailability));cityFrame.contentDocument?.addEventListener('lantern:nora-early',()=>queueMicrotask(cityRefreshNoraAvailability));cityFrame.contentDocument?.addEventListener('lantern:nora-ledger',()=>queueMicrotask(cityRefreshNoraLedger));syncCityScene();};stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
  if(noraMailTest)syncNoraMailTrial();
 }
@@ -8340,7 +8342,7 @@ const noraMailName='未拆封的信';
 let noraMailPhase='waiting',noraMailInLobby=false,noraMailOffered=false,noraMailBusy=false;
 let noraMailTimer=0,noraMailVisit=0,noraMailCueFacing=null;
 const noraMailAvailable=()=>s.scene==='rental-lobby'&&cityCore.noraCounter(s).available&&
- cityCore.noraLook(s.worldMinutes).wardrobe==='braid-slate'&&!cityNoraClosingUnavailable()&&!cityNoraEarlyUnavailable();
+ cityCore.noraLook(s.worldMinutes).wardrobe===noraTrialWardrobe&&!cityNoraClosingUnavailable()&&!cityNoraEarlyUnavailable();
 function syncNoraMailTrial(){
  const here=s.scene==='rental-lobby';
  if(here!==noraMailInLobby){
@@ -9893,7 +9895,8 @@ function loadCityNative(){
   cityCore.act(actor,'door','leave');
   cityCore.act(actor,'stairs','downstairs');
   const clock=window.DungeonGameTimeV1;
-  clock.advance(actor,490-actor.worldMinutes,{reason:'nora-seated-test'});
+  const minute=noraMossTest?1440+14*60+30:490;
+  clock.advance(actor,minute-actor.worldMinutes,{reason:'nora-seated-test'});
   return actor;
  }
  let slot;try{slot=citySlot.load(localStorage);}catch{slot={status:'unavailable'};}
@@ -12549,7 +12552,7 @@ function frame(ms){
   const fullHalf=params.get('portrait-full-half')==='1';
   const aligned=params.get('portrait-aligned')==='1';
   const resumePortrait=params.get('portrait-layers')==='1'&&(fullHalf||concept||params.get('portrait-system')==='1');
-  history.replaceState(null,'',location.pathname+'?campaign=city'+(noraMailTest?'&nora-mail-test=1':noraSeatedLookTest?'&nora-seated-look-test=1':'')+(noraShelfTest?'&nora-shelf-test=1':'')+(noraLampTest?'&nora-lamp-test=1':'')+(noraEarlyTest?'&nora-early-test=1':'')+(noraShiftLedgerTest?'&nora-ledger-shift=1':noraLedgerTest?'&nora-ledger-test=1':'')+(params.get('lobby-trial')==='1'?'&lobby-trial=1':'')+(params.get('lobby-turn')==='0'?'&lobby-turn=0':'')+(['1','inbound','mixed','left-return','all'].includes(params.get('passerby-trial'))?'&passerby-trial='+params.get('passerby-trial'):'')+(params.get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:'')+(params.get('nora-portrait-test')==='1'?'&nora-portrait-test=1':'')+(aligned?'&portrait-aligned=1'+(params.get('portrait-hair-test')==='1'?'&portrait-hair-test=1':'')+(params.get('portrait-pendant-test')==='1'?'&portrait-pendant-test=1':'')+(params.get('portrait-bureau-test')==='1'?'&portrait-bureau-test=1':'')+(params.get('portrait-outfit-test')==='1'?'&portrait-outfit-test=1'+(params.get('portrait-neck-fit')==='1'?'&portrait-neck-fit=1':''):''):'')+(resumePortrait?'&portrait-layers=1&'+(fullHalf?'portrait-full-half=1':concept?'portrait-concept=1':'portrait-system=1'):''));
+  history.replaceState(null,'',location.pathname+'?campaign=city'+(noraMossTest?'&nora-outfit=moss':'')+(noraMailTest?'&nora-mail-test=1':noraSeatedLookTest?'&nora-seated-look-test=1':'')+(noraShelfTest?'&nora-shelf-test=1':'')+(noraLampTest?'&nora-lamp-test=1':'')+(noraEarlyTest?'&nora-early-test=1':'')+(noraShiftLedgerTest?'&nora-ledger-shift=1':noraLedgerTest?'&nora-ledger-test=1':'')+(params.get('lobby-trial')==='1'?'&lobby-trial=1':'')+(params.get('lobby-turn')==='0'?'&lobby-turn=0':'')+(['1','inbound','mixed','left-return','all'].includes(params.get('passerby-trial'))?'&passerby-trial='+params.get('passerby-trial'):'')+(params.get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:'')+(params.get('nora-portrait-test')==='1'?'&nora-portrait-test=1':'')+(aligned?'&portrait-aligned=1'+(params.get('portrait-hair-test')==='1'?'&portrait-hair-test=1':'')+(params.get('portrait-pendant-test')==='1'?'&portrait-pendant-test=1':'')+(params.get('portrait-bureau-test')==='1'?'&portrait-bureau-test=1':'')+(params.get('portrait-outfit-test')==='1'?'&portrait-outfit-test=1'+(params.get('portrait-neck-fit')==='1'?'&portrait-neck-fit=1':''):''):'')+(resumePortrait?'&portrait-layers=1&'+(fullHalf?'portrait-full-half=1':concept?'portrait-concept=1':'portrait-system=1'):''));
  }catch{}
 }
 requestAnimationFrame(frame);render();

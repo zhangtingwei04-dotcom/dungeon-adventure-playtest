@@ -217,6 +217,8 @@
    up.src=asset('nora-scene-'+look+'-eyes-up-v1.webp');
    island.append(i);return [look,record];
   })):null;
+  const seatedMoss=noraParams.get('nora-outfit')==='moss';
+  const seatedWardrobe=seatedMoss?'bun-moss':'braid-slate';
   const seated=seatedTrial?(()=>{
    const k=.149, left=312-373*k, top=263, w=765, h=887;
    const px=(x,y)=>[257.27+x*.4448,126.65+y*.4457];
@@ -228,11 +230,12 @@
     node.hidden=true;return node;
    };
    const load=(name)=>{const i=new Image();i.alt='';i.src=asset(name);return i;};
-   const low=load('nora-seated-down-hd.webp'),high=load('nora-seated-up-hd.webp');
+   const prefix=seatedMoss?'nora-seated-moss-':'nora-seated-';
+   const low=load(prefix+'down-hd.webp'),high=load(prefix+'up-hd.webp');
    const blank=place(load('nora-closing-empty-ledger.webp'),275,359,138,36);
    const book=place(load('nora-ledger-open-trial.webp'),275,372,83,13,'3');
    const layer=place(doc.createElement('canvas'),left,top,w*k,h*k,'2');
-   layer.width=w;layer.height=h;layer.dataset.noraSeatedHd='true';
+   layer.width=w;layer.height=h;layer.dataset.noraSeatedHd='true';layer.dataset.noraSeatedWardrobe=seatedWardrobe;
    layer.style.clipPath='polygon(0 0,100% 0,100% 87.1%,0 87.1%)';
    island.insertBefore(blank,oilLight);island.append(layer,book);
    const ctx=layer.getContext('2d'),head=doc.createElement('canvas');
@@ -264,7 +267,7 @@
    return {frame,ready,show(props,actor){blank.hidden=book.hidden=!props;layer.hidden=!actor;},
     filter(rear,portrait){blank.style.filter=book.style.filter=rear;layer.style.filter=portrait;}};
   })():null;
-  const noraFrame=look=>look==='braid-slate'&&seated?.frame.loaded?seated.frame:noraSprites?.[look];
+  const noraFrame=look=>look===seatedWardrobe&&seated?.frame.loaded?seated.frame:noraSprites?.[look];
   const noraMailProp=seated&&noraParams.get('nora-mail-test')==='1'?(()=>{
    const node=new Image();node.alt='';node.hidden=true;node.dataset.noraMailProp='true';
    const envelope='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76 32"><path fill="#432b22" opacity=".34" d="m3 26 60 4 12-15-61-2Z"/><path fill="#e4c492" stroke="#664c34" stroke-width="1.3" d="m3 24 60 4 10-17L16 7Z"/><path fill="#e9cea4" stroke="#ad8759" stroke-width="1" d="M16 7l25 14L73 11Z"/><path stroke="#b28f62" fill="none" d="m3 24 29-8m31 12-14-10"/><ellipse cx="41" cy="20" rx="4.3" ry="2.5" fill="#784539"/></svg>';
@@ -338,7 +341,7 @@
    const look=noraWatched,frame=noraFrame(look);
    if(noraClosing?.hidden()||noraEarly?.hidden()||noraShiftLedger?.active())return Promise.resolve('canceled');
    if(!frame||noraSpeaking||reduced()||doc.hidden)return Promise.resolve('skip');
-   if(look==='braid-slate'&&seated&&!seated.frame.loaded)return seated.ready.then(ok=>{
+   if(look===seatedWardrobe&&seated&&!seated.frame.loaded)return seated.ready.then(ok=>{
     if(noraWatched!==look||noraSpeaking||doc.hidden)return 'canceled';
     return ok?noraLookForTalk():'skip';
    });
@@ -393,7 +396,7 @@
    const start=performance.now();
    function lower(now){
     noraAnimation=0;
-    if(noraWatched!=='braid-slate'||noraSpeaking||doc.hidden||reduced()||lampTrial?.active()||noraClosing?.hidden()){
+    if(noraWatched!==seatedWardrobe||noraSpeaking||doc.hidden||reduced()||lampTrial?.active()||noraClosing?.hidden()){
      cancelNoraLook();return;
     }
     const elapsed=now-start,p=clamp((elapsed-175)/620);
@@ -417,12 +420,12 @@
    }
    const look=noraSpeaking?null:watched;
    const covered=!!shelf?.active()||!!lampTrial?.active()||!!noraClosing?.hidden()||!!noraEarly?.hidden()||!!noraShiftLedger?.active();
-   const seatedVisible=!!seated?.frame.loaded&&watched==='braid-slate'&&!covered;
+   const seatedVisible=!!seated?.frame.loaded&&watched===seatedWardrobe&&!covered;
    const returning=seatedWasSpeaking&&seatedVisible&&!noraSpeaking;
    seatedWasSpeaking=seatedVisible&&noraSpeaking;
    if(returning)resumeSeatedLedger();
    seated?.show(seatedVisible,seatedVisible&&!!look);
-   for(const [id,{i}] of Object.entries(noraSprites))i.hidden=look!==id||covered||(seatedVisible&&id==='braid-slate');
+   for(const [id,{i}] of Object.entries(noraSprites))i.hidden=look!==id||covered||(seatedVisible&&id===seatedWardrobe);
    host.dataset.noraSceneLook=noraClosing?.hidden()||noraEarly?.hidden()||noraShiftLedger?.active()?'off':look||'off';
   }
   doc.addEventListener('visibilitychange',()=>{if(doc.hidden){cancelNoraLook();lampTrial?.cancel();noraClosing?.cancel();noraEarly?.cancel();noraLedger?.stop();noraShiftLedger?.cancel();}});
@@ -468,7 +471,7 @@
    if(!sameScene){animateId++;setDoor(0);activeScene=scene;}
    reverse=!!reverseArt&&scene==='rental-lobby'&&lobbyFacing==='counter';
    if(noraMailProp){
-    const showMail=reverse&&noraMail&&nora?.wardrobe==='braid-slate';
+    const showMail=reverse&&noraMail&&nora?.wardrobe===seatedWardrobe;
     if(showMail&&noraMailProp.hidden&&!reduced())noraMailProp.animate?.([{transform:'translate(4px,-4px)'},{transform:'translate(0,0)'}],{duration:400,easing:'ease-out'});
     noraMailProp.hidden=!showMail;
    }
