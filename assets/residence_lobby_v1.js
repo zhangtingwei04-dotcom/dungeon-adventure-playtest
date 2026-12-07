@@ -424,7 +424,7 @@
     noraDay?.sync(current);noraShiftLedger?.sync(current);noraEarly?.sync(current);lampTrial?.sync(current);noraLedger?.sync({...current,blocked:!!noraClosing?.hidden()});
    }
    const look=noraSpeaking?null:watched;
-   const covered=!!shelf?.active()||!!lampTrial?.active()||!!noraClosing?.hidden()||!!noraEarly?.hidden()||!!noraShiftLedger?.active()||!!noraDay?.closed();
+   const covered=!!shelf?.active()||!!lampTrial?.active()||!!noraClosing?.hidden()||!!noraEarly?.hidden()||!!noraShiftLedger?.active()||!!noraDay?.closed()||!!noraDay?.replacesSeat();
    const seatedVisible=!!seated?.frame.loaded&&watched===seatedWardrobe&&!covered;
    const returning=seatedWasSpeaking&&seatedVisible&&!noraSpeaking;
    seatedWasSpeaking=seatedVisible&&noraSpeaking;
@@ -539,7 +539,7 @@
     const noraFilter='brightness('+noraBrightness.toFixed(3)+') saturate('+(.73+.15*daylight).toFixed(3)+') sepia('+(warm*.10).toFixed(3)+')';
     for(const {i} of Object.values(noraSprites))i.style.filter=noraFilter;
     seated?.filter(rearFilter,noraFilter);if(noraMailProp)noraMailProp.style.filter=rearFilter;
-    shelf?.light(rearFilter,noraFilter);lampTrial?.filter(noraFilter);noraClosing?.filters(rearFilter,noraFilter);noraEarly?.filters(rearFilter,noraFilter);noraLedger?.filter(rearFilter);noraShiftLedger?.filters(rearFilter,noraFilter);noraDay?.filter(rearFilter);
+    shelf?.light(rearFilter,noraFilter);lampTrial?.filter(noraFilter);noraClosing?.filters(rearFilter,noraFilter);noraEarly?.filters(rearFilter,noraFilter);noraLedger?.filter(rearFilter);noraShiftLedger?.filters(rearFilter,noraFilter);noraDay?.filter(rearFilter,noraFilter);
    }
    if(folded)folded.style.filter=reverse?rearFilter:roomFilter;
    if(wallLight&&leftLight&&oilLight){

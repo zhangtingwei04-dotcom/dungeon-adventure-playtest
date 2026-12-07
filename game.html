@@ -5686,8 +5686,10 @@ const noraDayTest=CITY_NATIVE&&new URLSearchParams(location.search).get('nora-da
  !['nora-shelf-test','nora-lamp-test','nora-early-test','nora-ledger-test','nora-ledger-shift','aino-trial','bag-trial'].some(k=>new URLSearchParams(location.search).has(k));
 const noraDayStages=Object.freeze([[480,'開班'],[490,'早班'],[720,'午休'],[870,'午後值班'],[1298,'收班'],[1302,'下班後']]);
 const noraDayStart=new URLSearchParams(location.search).get('nora-outfit')==='moss'?1440:0;
-const noraDayStageKey='lantern:nora-day-preview:v1:stage:'+noraDayStart;
-let noraDayStage=0;
+const noraDayClosing=noraDayTest&&noraDayStart===0&&new URLSearchParams(location.search).get('nora-day-start')==='closing';
+const noraDaySlice=noraDayClosing?':closing':'';
+const noraDayStageKey='lantern:nora-day-preview:v1:stage:'+noraDayStart+noraDaySlice;
+let noraDayStage=noraDayClosing?4:0;
 const noraSeatedLookTest=noraDayTest||CITY_NATIVE&&new URLSearchParams(location.search).get('lobby-turn')!=='0'&&
  ['nora-seated-look-test','nora-mail-test'].some(k=>new URLSearchParams(location.search).get(k)==='1')&&
  !['nora-shelf-test','nora-lamp-test','nora-early-test','nora-ledger-test','nora-ledger-shift','aino-trial','bag-trial'].some(k=>new URLSearchParams(location.search).has(k));
@@ -8307,7 +8309,7 @@ function captureCityWashroomEnvironment(){
 function syncCityScene(){
  cityApplyArrivalView();
  const stage=$('sceneStage');$('app').dataset.cityNative='true';
- if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=372-nora-day'+(noraDayTest?'&nora-day-test=1':'')+(noraMossTest?'&nora-outfit=moss':'')+(noraMailTest?'&nora-mail-test=1':'')+(noraSeatedLookTest?'&nora-seated-look-test=1':'')+(noraShelfTest?'&nora-shelf-test=1':'')+(noraLampTest?'&nora-lamp-test=1':'')+(noraEarlyTest?'&nora-early-test=1':'')+(noraShiftLedgerTest?'&nora-ledger-shift=1':noraLedgerTest&&!noraDayTest?'&nora-ledger-test=1':'')+(lobbyTurnEnabled?'&lobby-turn=1':'')+(['1','inbound','mixed','left-return','all'].includes(new URLSearchParams(location.search).get('passerby-trial'))?'&passerby-trial='+new URLSearchParams(location.search).get('passerby-trial'):'')+(new URLSearchParams(location.search).get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(rightActionsTrialEnabled?'&window-twilight=1':'')+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=()=>{cityFrame.contentDocument?.addEventListener('lantern:lobby-oil',()=>queueMicrotask(cityRefreshLobbyStatus));cityFrame.contentDocument?.addEventListener('lantern:nora-close',()=>queueMicrotask(cityRefreshNoraAvailability));cityFrame.contentDocument?.addEventListener('lantern:nora-early',()=>queueMicrotask(cityRefreshNoraAvailability));cityFrame.contentDocument?.addEventListener('lantern:nora-ledger',()=>queueMicrotask(cityRefreshNoraLedger));syncCityScene();};stage.appendChild(cityFrame);}
+ if(!cityFrame){cityFrame=document.createElement('iframe');cityFrame.id='citySceneRenderer';cityFrame.title='城鎮場景';cityFrame.tabIndex=-1;cityFrame.setAttribute('aria-hidden','true');cityFrame.src='city-opening-playtest.html?mode=scene&v=373-nora-walk'+(noraDayTest?'&nora-day-test=1':'')+(noraDayClosing?'&nora-day-start=closing':'')+(noraMossTest?'&nora-outfit=moss':'')+(noraMailTest?'&nora-mail-test=1':'')+(noraSeatedLookTest?'&nora-seated-look-test=1':'')+(noraShelfTest?'&nora-shelf-test=1':'')+(noraLampTest?'&nora-lamp-test=1':'')+(noraEarlyTest?'&nora-early-test=1':'')+(noraShiftLedgerTest?'&nora-ledger-shift=1':noraLedgerTest&&!noraDayTest?'&nora-ledger-test=1':'')+(lobbyTurnEnabled?'&lobby-turn=1':'')+(['1','inbound','mixed','left-return','all'].includes(new URLSearchParams(location.search).get('passerby-trial'))?'&passerby-trial='+new URLSearchParams(location.search).get('passerby-trial'):'')+(new URLSearchParams(location.search).get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(rightActionsTrialEnabled?'&window-twilight=1':'')+(new URLSearchParams(location.search).get('washroom-art')==='prototype'?'&washroom-art=prototype':'');cityFrame.onload=()=>{cityFrame.contentDocument?.addEventListener('lantern:lobby-oil',()=>queueMicrotask(cityRefreshLobbyStatus));cityFrame.contentDocument?.addEventListener('lantern:nora-close',()=>queueMicrotask(cityRefreshNoraAvailability));cityFrame.contentDocument?.addEventListener('lantern:nora-early',()=>queueMicrotask(cityRefreshNoraAvailability));cityFrame.contentDocument?.addEventListener('lantern:nora-ledger',()=>queueMicrotask(cityRefreshNoraLedger));syncCityScene();};stage.appendChild(cityFrame);}
  try{cityFrame.contentWindow?.DungeonCitySceneRendererV1?.update(citySleepVisualOverride||s,citySleepVisualOverride?false:cityObserving,{curtainAnimating:cityCurtainAnimating,sound:!!s.sound,preview:cityEnvironmentPreview()});}catch(error){console.warn('City scene update',error);}
  if(noraMailTest)syncNoraMailTrial();
 }
@@ -9119,10 +9121,10 @@ function renderSceneActionDock(host){
    cityLobbyFacing='counter';render();
   },'event');
  }else if(noraDayTest&&s.scene==='rental-lobby'){
-  add('測試：重看一日值班',()=>{
+  add(noraDayClosing?'測試：重看收班':'測試：重看一日值班',()=>{
    try{
     sessionStorage.removeItem(noraDayStageKey);
-    for(const cue of ['morning','check','evening'])sessionStorage.removeItem('lantern:nora-day-preview:v1:'+(noraDayStart/1440)+':'+cue);
+    for(const cue of ['morning','check','evening'])sessionStorage.removeItem('lantern:nora-day-preview:v1:'+(noraDayStart/1440)+noraDaySlice+':'+cue);
    }catch{}
    location.reload();
   },'event');
@@ -9923,7 +9925,7 @@ function loadCityNative(){
   const clock=window.DungeonGameTimeV1;
   if(noraDayTest){
    actor.noraDayPreview=true;
-   try{const saved=Number(sessionStorage.getItem(noraDayStageKey));if(Number.isInteger(saved)&&noraDayStages[saved])noraDayStage=saved;}catch{}
+   try{const stored=sessionStorage.getItem(noraDayStageKey),saved=Number(stored);if(stored!==null&&Number.isInteger(saved)&&noraDayStages[saved])noraDayStage=saved;}catch{}
   }
   const minute=noraDayTest?noraDayStart+noraDayStages[noraDayStage][0]:noraMossTest?1440+14*60+30:490;
   clock.advance(actor,minute-actor.worldMinutes,{reason:'nora-seated-test'});
@@ -12582,7 +12584,7 @@ function frame(ms){
   const fullHalf=params.get('portrait-full-half')==='1';
   const aligned=params.get('portrait-aligned')==='1';
   const resumePortrait=params.get('portrait-layers')==='1'&&(fullHalf||concept||params.get('portrait-system')==='1');
-  history.replaceState(null,'',location.pathname+'?campaign=city'+(noraDayTest?'&nora-day-test=1':'')+(noraMossTest?'&nora-outfit=moss':'')+(noraMailTest?'&nora-mail-test=1':noraSeatedLookTest&&!noraDayTest?'&nora-seated-look-test=1':'')+(noraShelfTest?'&nora-shelf-test=1':'')+(noraLampTest?'&nora-lamp-test=1':'')+(noraEarlyTest?'&nora-early-test=1':'')+(noraShiftLedgerTest?'&nora-ledger-shift=1':noraLedgerTest&&!noraDayTest?'&nora-ledger-test=1':'')+(params.get('lobby-trial')==='1'?'&lobby-trial=1':'')+(params.get('lobby-turn')==='0'?'&lobby-turn=0':'')+(['1','inbound','mixed','left-return','all'].includes(params.get('passerby-trial'))?'&passerby-trial='+params.get('passerby-trial'):'')+(params.get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:'')+(params.get('nora-portrait-test')==='1'?'&nora-portrait-test=1':'')+(aligned?'&portrait-aligned=1'+(params.get('portrait-hair-test')==='1'?'&portrait-hair-test=1':'')+(params.get('portrait-pendant-test')==='1'?'&portrait-pendant-test=1':'')+(params.get('portrait-bureau-test')==='1'?'&portrait-bureau-test=1':'')+(params.get('portrait-outfit-test')==='1'?'&portrait-outfit-test=1'+(params.get('portrait-neck-fit')==='1'?'&portrait-neck-fit=1':''):''):'')+(resumePortrait?'&portrait-layers=1&'+(fullHalf?'portrait-full-half=1':concept?'portrait-concept=1':'portrait-system=1'):''));
+  history.replaceState(null,'',location.pathname+'?campaign=city'+(noraDayTest?'&nora-day-test=1':'')+(noraDayClosing?'&nora-day-start=closing':'')+(noraMossTest?'&nora-outfit=moss':'')+(noraMailTest?'&nora-mail-test=1':noraSeatedLookTest&&!noraDayTest?'&nora-seated-look-test=1':'')+(noraShelfTest?'&nora-shelf-test=1':'')+(noraLampTest?'&nora-lamp-test=1':'')+(noraEarlyTest?'&nora-early-test=1':'')+(noraShiftLedgerTest?'&nora-ledger-shift=1':noraLedgerTest&&!noraDayTest?'&nora-ledger-test=1':'')+(params.get('lobby-trial')==='1'?'&lobby-trial=1':'')+(params.get('lobby-turn')==='0'?'&lobby-turn=0':'')+(['1','inbound','mixed','left-return','all'].includes(params.get('passerby-trial'))?'&passerby-trial='+params.get('passerby-trial'):'')+(params.get('street-snow-trial')==='1'?'&street-snow-trial=1':'')+(AINO_TRIAL?'&aino-trial='+AINO_TRIAL_MODE:'')+(params.get('nora-portrait-test')==='1'?'&nora-portrait-test=1':'')+(aligned?'&portrait-aligned=1'+(params.get('portrait-hair-test')==='1'?'&portrait-hair-test=1':'')+(params.get('portrait-pendant-test')==='1'?'&portrait-pendant-test=1':'')+(params.get('portrait-bureau-test')==='1'?'&portrait-bureau-test=1':'')+(params.get('portrait-outfit-test')==='1'?'&portrait-outfit-test=1'+(params.get('portrait-neck-fit')==='1'?'&portrait-neck-fit=1':''):''):'')+(resumePortrait?'&portrait-layers=1&'+(fullHalf?'portrait-full-half=1':concept?'portrait-concept=1':'portrait-system=1'):''));
  }catch{}
 }
 requestAnimationFrame(frame);render();

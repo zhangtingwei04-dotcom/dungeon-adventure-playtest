@@ -42,19 +42,7 @@
   }
   return notebook;
  }
- function mount({island,host,oil,refresh,reduced,idle,repaintOil}){
-  const doc=host.ownerDocument,win=doc.defaultView;
-  function img(file){const n=new win.Image();n.src=new URL(file,root);return n;}
-  const early=img('nora-early-braid.webp'),late=img('nora-closing-braid.webp'),closed=img('nora-closing-ledger.webp'),open=img('nora-ledger-open-trial.webp');
-  const blank=img('nora-closing-empty-ledger.webp'),front=img('nora-closing-foreground-book.webp');
-  Object.assign(blank.style,pos(275,359,138,36));island.insertBefore(blank,oil);
-  Object.assign(front.style,pos(175,359,91,32),{zIndex:'4'});island.appendChild(front);
-  function layer(z){const n=doc.createElement('canvas');n.width=1062;n.height=804;Object.assign(n.style,pos(72,132,354,268),{zIndex:z});island.appendChild(n);return n;}
-  const actor=layer('2'),prop=layer('3'), a=actor.getContext('2d'),b=prop.getContext('2d');
-  actor.dataset.ledgerCycleActor='true';prop.dataset.ledgerCycleBook='true';
-  const layers=[blank,front,actor,prop];let state,phase='off',id=0;
-  const visible=()=>phase!=='off'&&state?.view;
-  function set(p){phase=p;host.dataset.noraLedgerCycle=p;for(const n of layers)n.hidden=!visible();}
+ function clerkPainter(a,b){
   function clear(ctx){ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,1062,804);ctx.setTransform(3,0,0,3,-216,-396);}
   function path(ctx,points){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();}
   // A fixed camera-space rear edge of the actual counter. The old mask
@@ -91,6 +79,22 @@
     b.drawImage(sheet,sx,sy,136,173,px,py,136,173);b.restore();
    }
   }
+  return {clear,pose};
+ }
+ function mount({island,host,oil,refresh,reduced,idle,repaintOil}){
+  const doc=host.ownerDocument,win=doc.defaultView;
+  function img(file){const n=new win.Image();n.src=new URL(file,root);return n;}
+  const early=img('nora-early-braid.webp'),late=img('nora-closing-braid.webp'),closed=img('nora-closing-ledger.webp'),open=img('nora-ledger-open-trial.webp');
+  const blank=img('nora-closing-empty-ledger.webp'),front=img('nora-closing-foreground-book.webp');
+  Object.assign(blank.style,pos(275,359,138,36));island.insertBefore(blank,oil);
+  Object.assign(front.style,pos(175,359,91,32),{zIndex:'4'});island.appendChild(front);
+  function layer(z){const n=doc.createElement('canvas');n.width=1062;n.height=804;Object.assign(n.style,pos(72,132,354,268),{zIndex:z});island.appendChild(n);return n;}
+  const actor=layer('2'),prop=layer('3'), a=actor.getContext('2d'),b=prop.getContext('2d');
+  actor.dataset.ledgerCycleActor='true';prop.dataset.ledgerCycleBook='true';
+  const layers=[blank,front,actor,prop];let state,phase='off',id=0;
+  const visible=()=>phase!=='off'&&state?.view;
+  function set(p){phase=p;host.dataset.noraLedgerCycle=p;for(const n of layers)n.hidden=!visible();}
+  const {clear,pose}=clerkPainter(a,b);
   const notebook=ledgerPainter(b,closed,open);
   function paint(t){
    clear(a);clear(b);
@@ -237,8 +241,43 @@
   Object.assign(blank.style,pos(275,359,138,36));blank.hidden=true;island.insertBefore(blank,oil);
   Object.assign(book.style,pos(269,347,138,48),{zIndex:'3'});book.hidden=true;island.append(book);
   const notebook=ledgerPainter(ctx,closed,open);
+  const params=new URLSearchParams(win.location.search);
+  const walk=params.get('nora-outfit')!=='moss';
+  const slice=params.get('nora-day-start')==='closing'?':closing':'';
+  const late=walk?img('nora-closing-braid.webp'):null,front=walk?img('nora-closing-foreground-book.webp'):null;
+  const makeLayer=(name,z)=>{
+   const layer=doc.createElement('canvas');layer.width=1062;layer.height=804;
+   layer.dataset[name]='true';layer.hidden=true;Object.assign(layer.style,pos(72,132,354,268),{zIndex:z});
+   island.append(layer);return layer;
+  };
+  const moving=walk?makeLayer('noraDayWalk','2'):null,grip=walk?makeLayer('noraDayGrip','3'):null;
+  const actorCtx=moving?.getContext('2d'),gripCtx=grip?.getContext('2d');
+  const acting=walk?clerkPainter(actorCtx,gripCtx):null;
+  if(front){front.hidden=true;Object.assign(front.style,pos(175,359,91,32),{zIndex:'4'});island.append(front);}
+  let replacing=false;
+  const animatedWalk=()=>!!late?.naturalWidth&&!!front?.naturalWidth&&state?.look==='braid-slate';
+  function driveExit(t){
+   const at=(i,x=316,y=252,opts)=>acting.pose(late,i,x,y,opts);
+   if(t<1.68)at(3,315,264-12*smooth((t-1)/.68),{deskCut:true});
+   else if(t<2.13)at(4);
+   else if(t<2.57)at(5,312);
+   else if(t<3.29)at(6,312);
+   else if(t<3.62)at(5,312);
+   else if(t<3.86)at(4);
+   else if(t<4.20)at(3,315,252,{deskCut:true});
+   else if(t<4.46)at(7,315,252,{bookInHands:true});
+   else if(t<4.76)at(11,315,252);
+   else if(t<4.98)at(12,311,252);
+   else{
+    const u=clamp((t-4.98)/3.46),x=311-204*(.90*u+.10*smooth(u)),wave=(t-4.98)/.74;
+    const step=wave%1<.50?8:9;
+    const i=u>.88?14:u>.76?13:step;
+    const local=u>.74?{door:{right:240-85*smooth((u-.74)/.26),k:1-.42*smooth((u-.74)/.26)}}:{};
+    at(i,x,252+.45*(1-Math.cos(wave*2*Math.PI)),local);
+   }
+  }
   let state,day=-1,mode='',began=0,raf=0,timeout=0,clock=-1;
-  const key=name=>'lantern:nora-day-preview:v1:'+day+':'+name;
+  const key=name=>'lantern:nora-day-preview:v1:'+day+slice+':'+name;
   // Tab-scoped visual checkpoints only, separate from campaign storage.
   const fallback=new Set();
   const seen=name=>{try{return fallback.has(key(name))||win.sessionStorage.getItem(key(name))==='1';}catch{return fallback.has(key(name));}};
@@ -255,6 +294,12 @@
    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,414,144);
    blank.hidden=book.hidden=!viewing()||!ready();
    let phase='off',t=(now-began)/1000;
+   const showWalk=!book.hidden&&mode==='evening'&&t>=1&&animatedWalk();
+   if(moving){
+    moving.hidden=grip.hidden=front.hidden=!showWalk;
+    if(showWalk){acting.clear(actorCtx);acting.clear(gripCtx);driveExit(t);}
+   }
+   if(replacing!==showWalk){replacing=showWalk;refreshSoon();}
    if(!book.hidden){
     ctx.setTransform(3,0,0,3,-807,-1041);
     if(isClosed())phase='shift-closed';
@@ -263,11 +308,19 @@
      ctx.translate(0,t<.68?5*(1-smooth(t/.68)):0);
      notebook(smooth((t-.68)/.96),0);
     }else if(mode==='evening'){
+     if(animatedWalk()){
+      phase=t<1?'close':t<1.68?'rise':t<3.86?'extinguish':t<4.98?'pick-up':'leave';
+      if(t<4.20){
+       ctx.translate(-12*smooth((t-3.86)/.34),0);
+       notebook(1-smooth(t),0);
+      }
+     }else{
      phase=t<1?'close':t<2.05?'extinguish':'pick-up';
      if(t<2.05)notebook(1-smooth(t),0);
      else if(t<2.58){
       ctx.translate(0,-5*smooth((t-2.05)/.53));ctx.globalAlpha=1-smooth((t-2.05)/.53);
       notebook(0,0);ctx.globalAlpha=1;
+     }
      }
     }else if(mode==='check'){
      phase='consult-turn';notebook(1,smooth(t/1.58));
@@ -288,7 +341,7 @@
   }
   function tick(now){
    raf=0;
-   const limit=mode==='morning'?1750:mode==='evening'?2650:1580;
+   const limit=mode==='morning'?1750:mode==='evening'?(animatedWalk()?8440:2650):1580;
    if(now-began>=limit||!canAnimate()){cancel();return;}
    render(now);raf=win.requestAnimationFrame(tick);
   }
@@ -301,7 +354,7 @@
   }
   function schedule(name){
    if(timeout||mode||!name||seen(name)||!canAnimate())return;
-   timeout=win.setTimeout(()=>{timeout=0;if(name!==cueName()||!canAnimate())return;if(!idle()){schedule(name);return;}start(name);},480);
+   timeout=win.setTimeout(()=>{timeout=0;if(name!==cueName()||!canAnimate())return;if(!idle()||name==='evening'&&walk&&[late,front].some(i=>!i.complete)){schedule(name);return;}start(name);},480);
   }
   function sync(next){
    const nextDay=Math.floor(next.actualMinute/1440),nextClock=(next.actualMinute%1440+1440)%1440;
@@ -311,10 +364,10 @@
    schedule(cueName());
   }
   for(const i of [blank,closed,open])i.addEventListener('load',refreshSoon);
-  return {sync,cancel,active:blocked,closed:isClosed,
+  return {sync,cancel,active:blocked,closed:isClosed,replacesSeat:()=>replacing,
    queue:()=>clock>=484&&clock<1298&&start('check'),
-   dark:()=>isClosed()||mode==='evening'&&win.performance.now()-began>=1550,
-   filter:value=>{blank.style.filter=book.style.filter=value;}};
+   dark:()=>isClosed()||mode==='evening'&&win.performance.now()-began>=(animatedWalk()?2790:1550),
+   filter(value,nora){blank.style.filter=book.style.filter=value;if(moving){moving.style.filter=nora;grip.style.filter=front.style.filter=value;}}};
  }
  window.DungeonNoraLedgerShiftTrial={mount,mountDay};
 })();
