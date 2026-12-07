@@ -2,10 +2,11 @@
 (()=>{
  'use strict';
  const BASE=new URL('lobby-trial-v2/',document.currentScript.src);
- const ART=Object.freeze({'braid-slate':'nora-shelf-trial-poses.webp','bun-moss':'nora-shelf-moss-poses.webp'});
+ const ART=Object.freeze({'braid-slate':'nora-shelf-seated-braid-v2.webp','bun-moss':'nora-shelf-seated-moss-v2.webp'});
  const BOOK={x:611,y:416,w:70,h:17};
- const ACTOR={x:585,y:388,w:160,h:116};
- const MASK=[[585,495],[642,495],[649,491],[659,490],[672,489],[678,488],[684,489],[687,491],[692,489],[703,490],[712,490],[719,494],[745,495]];
+ // Both pose sheets use identical logical bounds and align their first/last
+ // cel with the current HD seated portrait, not with the legacy standing art.
+ const ACTOR={x:350,y:240,w:90,h:60,pw:450,ph:300};
  function mount({island,host,base,k,idle,reduced,refresh}){
   const doc=island.ownerDocument,win=doc.defaultView;
   const canvas=(cls,box,z)=>{
@@ -14,8 +15,12 @@
    island.append(c);return c;
   };
   const book=canvas('lobby-nora-shelf-book',BOOK,1),bc=book.getContext('2d');
-  const actor=canvas('lobby-nora-shelf-actor',ACTOR,2),ac=actor.getContext('2d');
-  actor.style.clipPath='polygon('+['0 0','100% 0',...MASK.slice().reverse().map(([x,y])=>((x-ACTOR.x)*k)+'px '+((y-ACTOR.y)*k)+'px')].join(',')+')';
+  const actor=doc.createElement('canvas'),ac=actor.getContext('2d');
+  actor.className='lobby-nora-shelf-actor';actor.hidden=true;
+  actor.width=ACTOR.pw;actor.height=ACTOR.ph;
+  Object.assign(actor.style,{position:'absolute',left:ACTOR.x+'px',top:ACTOR.y+'px',width:ACTOR.w+'px',
+   height:ACTOR.h+'px',zIndex:'2',pointerEvents:'none',clipPath:'inset(0 0 7.95% 0)'});
+  island.append(actor);
   const wardrobe=new URLSearchParams(win.location.search).get('nora-outfit')==='moss'?'bun-moss':'braid-slate';
   const KEY='lantern:nora-shelf-preview:v2:'+wardrobe;
   const sheet=new Image();sheet.src=new URL(ART[wardrobe],BASE);
@@ -56,8 +61,7 @@
     timer=0;
     if(!activeView()||!pending||reduced())return;
     if(!idle()||!sheet.complete||!sheet.naturalWidth){if(!sheet.complete||sheet.naturalWidth)cue(650);return;}
-    playing=true;start=win.performance.now();refresh();
-    raf=win.requestAnimationFrame(step);
+    playing=true;start=win.performance.now();step(start);refresh();
    },delay);
   }
   function step(now){
@@ -69,14 +73,11 @@
     const done=waiting;waiting=null;if(done)done('ready');
     return;
    }
-   const pose=dt<170?0:dt<595?1:dt<950?2:dt<1550?3:dt<1770?2:dt<2070?1:0;
-   const phase=dt<595?'turn':dt<1550?'shelve':'return';
-   const moss=wardrobe==='bun-moss';
-   const x=moss?0:pose===0?2:pose===1?-3:0;
-   const y=moss?0:pose===3?-6:pose===2?-2:0;
-   ac.clearRect(0,0,actor.width,actor.height);
-   ac.drawImage(sheet,pose*ACTOR.w,0,ACTOR.w,ACTOR.h,x,y,ACTOR.w,ACTOR.h);
-   actor.hidden=false;host.dataset.noraShelfPose=phase;
+   const pose=dt<145?0:dt<340?1:dt<590?2:dt<900?3:dt<1550?4:dt<1780?3:dt<1940?2:dt<2130?1:0;
+   const phase=dt<590?'turn':dt<1550?'shelve':'return';
+   ac.clearRect(0,0,ACTOR.pw,ACTOR.ph);
+   ac.drawImage(sheet,pose*ACTOR.pw,0,ACTOR.pw,ACTOR.ph,0,0,ACTOR.pw,ACTOR.ph);
+   actor.hidden=false;actor.dataset.noraShelfCel=String(pose);host.dataset.noraShelfPose=phase;
    if(dt<1180)setBook(6);
    else if(dt<1390)setBook(6*(1-(dt-1180)/210));
    else if(pending){pending=false;save();setBook(0);}

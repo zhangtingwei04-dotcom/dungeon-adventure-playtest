@@ -200,6 +200,7 @@
   // Keep the portrait on its own render layer. The approved desk+ledger contour
   // remains a scene-space cutout so neither clothes nor dialogue changes move it.
   const noraParams=new URLSearchParams(doc.defaultView.location.search);
+  const shelfMode=!!reverseArt&&noraParams.get('nora-shelf-test')==='1';
   const dayTrial=reverseArt&&noraParams.get('nora-day-test')==='1';
   const formalClosing=!!reverseArt&&noraParams.get('nora-live-closing')==='1'&&!dayTrial;
   const seatedTrial=reverseArt&&noraParams.get('nora-seated-look-test')==='1'&&
@@ -271,7 +272,7 @@
   };
   const mailTrial=seatedTrial&&noraParams.get('nora-mail-test')==='1';
   const seatedFrames=(formalClosing||mailTrial)?{'braid-slate':makeSeated('braid-slate'),'bun-moss':makeSeated('bun-moss')}:
-   seatedTrial?{[seatedWardrobe]:makeSeated(seatedWardrobe)}:{};
+   (seatedTrial||shelfMode)?{[seatedWardrobe]:makeSeated(seatedWardrobe)}:{};
   const noraFrame=look=>seatedFrames[look]?.frame.loaded?seatedFrames[look].frame:noraSprites?.[look];
   const noraMailProp=mailTrial?(()=>{
    const node=new Image();node.alt='';node.hidden=true;node.dataset.noraMailProp='true';
@@ -280,7 +281,7 @@
    Object.assign(node.style,{position:'absolute',left:'411.2px',top:'296.5px',width:'13.5px',height:'5.7px',zIndex:'4',pointerEvents:'none'});
    island.append(node);return node;
   })():null;
-  const shelf=reverseArt&&new URLSearchParams(doc.defaultView.location.search).get('nora-shelf-test')==='1'
+  const shelf=shelfMode
    ?window.DungeonNoraShelfTrialV1?.mount({island,host,base:reverseArt,k:W/1671,reduced,
      idle:()=>!noraAnimation&&!noraTalkEnd&&noraGaze===0,refresh:()=>syncNora()})
    :null;
@@ -434,7 +435,7 @@
    const returning=seatedWasSpeaking&&seatedVisible&&!noraSpeaking;
    seatedWasSpeaking=seatedVisible&&noraSpeaking;
    if(returning)resumeSeatedLedger(watched);
-   for(const [id,layer] of Object.entries(seatedFrames))layer.show(seatedVisible&&id===watched,seatedVisible&&id===look);
+   for(const [id,layer] of Object.entries(seatedFrames))layer.show((seatedVisible||shelf?.active())&&id===watched,seatedVisible&&id===look);
    for(const [id,{i}] of Object.entries(noraSprites))i.hidden=look!==id||covered||(seatedVisible&&id===watched);
    host.dataset.noraSceneLook=noraClosing?.hidden()||noraEarly?.hidden()||noraShiftLedger?.active()||noraDay?.closed()?'off':look||'off';
   }
