@@ -150,7 +150,7 @@
   const streetLevels=window.DungeonResidenceStreetWeatherV1?.frontLevels;
   let frontLook=null;
 
-  const leftWeather=window.DungeonResidenceStreetWeatherV1?.mount(island);
+  const leftWeather=window.DungeonResidenceStreetWeatherV1?.mount(island,{stars:true});
   const reverseEnabled=new URLSearchParams(doc.defaultView.location.search).get('lobby-turn')==='1';
   const reverseExterior=asset('lobby-reverse-unlit-exterior.webp');
   const reversePane=reverseEnabled?exterior.mountPaneWeather(island,reverseExterior,{mask:asset('lobby-reverse-unlit-panes.png')}):null;
