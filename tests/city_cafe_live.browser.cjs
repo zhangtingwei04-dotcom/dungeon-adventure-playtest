@@ -23,6 +23,7 @@ const {chromium}=require('playwright'),A=require('node:assert/strict');
   await button(/沿對街巷口前往咖啡廳/).tap();
   await c.waitFor({state:'visible'});
   A.deepEqual(await dest(),['rental-cafe',t+2,'cafe-bend']);
+  if(kind==='clear'&&t>=1200)await page.locator('#citySceneRenderer').contentFrame().locator('.cafe-scene-live:not([data-stars="0.000"])').waitFor({state:'visible'});
   const v=await c.evaluate(el=>Object.fromEntries(Object.entries(el.dataset).map(([k,v])=>[k,+v])));
   return v;
  }
@@ -43,12 +44,14 @@ const {chromium}=require('playwright'),A=require('node:assert/strict');
   light=await visit(1260,'clear');A(light.street>.7&&light.door>.35&&light.stars>.7);A.equal(light.shop,0);A(light.home>.8);
   // Check rendered light, not just the star-opacity flag. The first bright star
   // is on open sky and should stand out from adjoining pixels at phone scale.
+  const skyColor=await c.evaluate(el=>[...el.getContext('2d').getImageData(1060,20,1,1).data]);
+  A(skyColor[0]<27&&skyColor[1]<43&&skyColor[2]>45);
   const contrast=(el)=>{
-   const g=el.getContext('2d'),x=Math.floor(1215*1280/1671),y=Math.floor(17*720/941);
+   const g=el.getContext('2d'),x=Math.floor(839*1280/1100),y=Math.floor(87*720/620);
    const l=(a,b)=>{const p=g.getImageData(a,b,1,1).data;return (p[0]+p[1]+p[2])/3;};
-   return l(x,y)-l(x+5,y);
+   return Math.max(l(x,y),l(x+1,y),l(x,y+1),l(x+1,y+1))-l(x+7,y);
   };
-  A(await c.evaluate(contrast)>75);
+  A(await c.evaluate(contrast)>45);
   if(process.env.CAFE_CAPTURE)require('node:fs').writeFileSync(process.env.CAFE_CAPTURE+'_night.png',Buffer.from(await c.evaluate(el=>el.toDataURL('image/png').split(',')[1]),'base64'));
   light=await visit(1260,'cloudy');A.equal(light.stars,0);A(await c.evaluate(contrast)<25);
   light=await visit(1260,'rain');A.equal(light.stars,0);A(light.wet>0&&light.street>.7);

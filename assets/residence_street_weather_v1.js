@@ -255,6 +255,29 @@
   const dark=t<720?1-smooth(326,377,t):smooth(1115,1190,t);
   return dark*night*(1-smooth(.20,.90,cover));
  }
+ function drawAstronomy(a,mask,{offsetX=0,nightTint=false}={}){
+  const color=a.createLinearGradient(0,0,0,284);
+  color.addColorStop(0,'#0a1735');
+  color.addColorStop(.59,'#142b4e');
+  color.addColorStop(1,'#30486a');
+  a.fillStyle=color;a.fillRect(0,0,W,368);
+  // Stable irregular pattern, brightest above the roofs; no conspicuous sparkle or grid.
+  let seed=53177;
+  const random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
+  const dot=(x,y,r,alpha,rgb)=>{
+   a.fillStyle='rgba('+rgb+','+alpha+')';a.beginPath();a.arc(x,y,r,0,2*Math.PI);a.fill();
+  };
+  for(let i=0;i<190;i++){
+   const x=224+random()*660,y=13+Math.pow(random(),1.4)*264,b=random();
+   dot(x+offsetX,y,.45+b*.62,(.35+b*.56)*(1-.68*smooth(95,260,y)),i%7===0?'255,229,192':'208,226,255');
+  }
+  for(const [x,y,r,rgb] of [[343,46,1.53,'229,239,255'],[449,87,1.20,'216,235,255'],[518,34,1.15,'255,232,196'],[577,101,1.38,'225,239,255'],[633,52,1.55,'229,242,255'],[405,128,1.22,'242,235,222'],[352,168,1.10,'214,232,255']]){
+   radial(a,x+offsetX,y,5.4,5.4,.35,rgb);
+   dot(x+offsetX,y,r,.99,rgb);
+  }
+  if(nightTint){a.fillStyle='rgba(16,26,56,.48)';a.fillRect(0,0,W,368);}
+  a.save();a.globalCompositeOperation='destination-in';a.drawImage(mask,0,0,W,mask.height===368?368:H);a.restore();
+ }
  function mount(parent,{stars=false}={}){
   const doc=parent.ownerDocument,win=doc.defaultView;
   const canvas=doc.createElement('canvas');canvas.width=W;canvas.height=H;
@@ -280,31 +303,12 @@
    if(!astronomy||starsOpacity<.004)return;
    const a=astronomy;
    if(!astronomyReady){
-    const color=a.createLinearGradient(0,0,0,284);
-    color.addColorStop(0,'#0a1735');
-    color.addColorStop(.59,'#142b4e');
-    color.addColorStop(1,'#30486a');
-    a.fillStyle=color;a.fillRect(0,0,W,368);
-    // Stable irregular pattern, brightest above the roofs; no conspicuous sparkle or grid.
-    let seed=53177;
-    const random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
-    const dot=(x,y,r,alpha,rgb)=>{
-     a.fillStyle='rgba('+rgb+','+alpha+')';a.beginPath();a.arc(x,y,r,0,2*Math.PI);a.fill();
-    };
-    for(let i=0;i<190;i++){
-     const x=224+random()*660,y=13+Math.pow(random(),1.4)*264,b=random();
-     dot(x,y,.45+b*.62,(.35+b*.56)*(1-.68*smooth(95,260,y)),i%7===0?'255,229,192':'208,226,255');
-    }
-    for(const [x,y,r,rgb] of [[343,46,1.53,'229,239,255'],[449,87,1.20,'216,235,255'],[518,34,1.15,'255,232,196'],[577,101,1.38,'225,239,255'],[633,52,1.55,'229,242,255'],[405,128,1.22,'242,235,222'],[352,168,1.10,'214,232,255']]){
-     radial(a,x,y,5.4,5.4,.35,rgb);
-     dot(x,y,r,.99,rgb);
-    }
     const mask=make(W,368);
     mask.drawImage(imgs['sky-cut'],0,0,W,H);
     // Small isolated gap inside open sky, not touching any silhouette.
     // Keep the original shared cutout unchanged for the other weather layers.
     mask.fillStyle='white';mask.fillRect(608,73,18,15);
-    a.save();a.globalCompositeOperation='destination-in';a.drawImage(mask.canvas,0,0);a.restore();
+    drawAstronomy(a,mask.canvas);
     astronomyReady=true;
    }
    g.save();g.globalAlpha=starsOpacity;g.drawImage(a.canvas,0,0);g.restore();
@@ -630,6 +634,6 @@
   reduce.addEventListener?.('change',schedule);
   return {update,thumbnail:g2=>!canvas.hidden&&g2(canvas)};
  }
- const api=Object.freeze({stateAt,frontLevels,mount,...(typeof module==='object'&&module.exports?{starVisibility,castShadow,lobbyWindowLevel,windowAt,windows,rightCurbReflection,mistLamp,rightMistBank,fullSnowGroundAlpha,snowReviewCover,previewSnowCover}:{})});
+ const api=Object.freeze({stateAt,frontLevels,mount,starVisibility,drawAstronomy,...(typeof module==='object'&&module.exports?{castShadow,lobbyWindowLevel,windowAt,windows,rightCurbReflection,mistLamp,rightMistBank,fullSnowGroundAlpha,snowReviewCover,previewSnowCover}:{})});
  if(typeof module==='object'&&module.exports)module.exports=api;else root.DungeonResidenceStreetWeatherV1=api;
 })(typeof window==='object'?window:globalThis);
