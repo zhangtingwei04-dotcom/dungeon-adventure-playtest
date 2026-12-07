@@ -3,11 +3,12 @@
  const OPEN=420,LAST_SEATING=1170,CLOSE=1200;
  const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
  const hash=(x)=>{x^=x>>>16;x=Math.imul(x,0x21f0aaad);x^=x>>>15;x=Math.imul(x,0x735a2d97);return (x^(x>>>15))>>>0;};
- function guestsAt(seed,minutes){
+ function guestsAt(seed,minutes,reservation={}){
   const day=Math.floor(minutes/1440),t=((minutes%1440)+1440)%1440;
   if(t<OPEN||t>=CLOSE)return [];
   const guests=[];
-  for(let table=0;table<4;table++){
+  for(let table=0;table<5;table++){
+   if(table===4&&(reservation.seated||(minutes>=reservation.from&&minutes<reservation.until)))continue;
    let s=hash((seed>>>0)^Math.imul(day+19,0x4adf1)^Math.imul(table+2,0x9e3779b9));
    const rand=(n)=>(s=hash(s+0x85ebca6b))%n;
    let start=OPEN+5+rand(42);
@@ -23,39 +24,70 @@
   }
   return guests;
  }
- if(typeof module==='object'&&module.exports){module.exports={guestsAt};return;}
+ function untilPartyLeaves(seed,minute){
+  const current=guestsAt(seed,minute).filter(g=>g.table===4);
+  return current.length?Math.floor(minute/1440)*1440+current[0].end:minute;
+ }
+ if(typeof module==='object'&&module.exports){module.exports={guestsAt,untilPartyLeaves};return;}
  const scene=document.querySelector('#scene'), g=scene.getContext('2d'),input=document.querySelector('#time'),summary=document.querySelector('#summary');
  const W=1672,H=941,params=new URLSearchParams(location.search);
  const n=(name,defaultValue)=>params.has(name)&&/^\d+$/.test(params.get(name))?Number(params.get(name)):defaultValue;
- let seed=n('seed',917)>>>0,minute=clamp(n('time',752),405,1230),ready=false;
+ const seatButton=document.querySelector('#seat');
+ let seed=n('seed',936)>>>0,minute=clamp(n('time',752),405,1230),ready=false;
+ const claim={seated:params.get('seated')==='1'&&minute>=OPEN&&minute<CLOSE,from:n('from',0),until:n('until',0)};
+ let clearing=null;
  const stem=new URL('./',document.currentScript.src);
  const image=(name)=>{const im=new Image();im.src=new URL(name,stem).href;return im;};
- const bg=image('room.webp'),sprites=[image('guest-m.webp'),image('guest-f.webp')], masks=image('table-masks.webp');
- // Seat coordinates are in the unlocked source image. Sprite pivot records follow individual hips.
+ const bg=image('five-room.webp'),sheet=image('five-people.webp'),player=image('five-player.webp');
+ // Seat pivots measured on the actual five-table empty plate (continuously aligned to the seat).
  const seats=[
-  [{x:237,y:498,h:169},{x:361,y:495,h:163}],
-  [{x:1220,y:495,h:167},{x:1337,y:494,h:163}],
-  [{x:167,y:698,h:354},{x:412,y:697,h:348}],
-  [{x:1260,y:696,h:353},{x:1517,y:698,h:353}]
+  [{x:222,y:517,h:167,faces:1,pose:[0,3]},{x:391,y:511,h:173,faces:-1,pose:[2,1]}],
+  [{x:1246,y:506,h:160,faces:1,pose:[1,2]},{x:1412,y:512,h:165,faces:-1,pose:[3,0]}],
+  [{x:165,y:736,h:338,faces:1,pose:[0,3]},{x:435,y:741,h:337,faces:-1,pose:[3,0]}],
+  [{x:1240,y:769,h:341,faces:1,pose:[1,2]},{x:1514,y:749,h:337,faces:-1,pose:[0,3]}],
+  [{x:865,y:616,h:245,faces:1,pose:[2,1]},{x:1025,y:600,h:237,faces:-1,pose:[3,0]}]
  ];
  const places=[
-  [[269,457],[334,458]],[[1241,449],[1316,450]],[[213,633],[372,631]],[[1301,631],[1464,631]]
+  [[266,474],[341,472]], [[1281,466],[1370,467]], [[228,658],[390,657]], [[1300,660],[1460,661]], [[909,550],[994,549]]
  ];
- const pivots=[
-  /* pivots */ {x:.229,y:.685,height:1},{x:.242,y:.67,height:.98}
- ];
+ // Opaque surfaces interpolated in canvas coordinates, restored from the unchanged room art.
+ const paths=[
+  'M235 475 C237 457 369 455 378 470 L378 478 C363 492 252 492 236 482 Z M294 485 L317 485 L316 544 L330 562 L328 572 L306 563 L282 572 L280 562 L294 545 Z M291 451 L299 445 L312 446 L318 461 L306 473 L295 468 Z',
+  'M1258 471 C1250 454 1387 448 1394 467 L1392 474 C1372 485 1276 485 1259 476 Z M1317 478 L1337 478 L1337 540 L1351 562 L1343 575 L1329 565 L1305 574 L1301 566 L1316 542 Z M1311 438 L1319 431 L1329 432 L1337 449 L1332 461 L1314 461 Z',
+  'M173 654 C173 634 235 624 304 624 C365 624 437 635 441 650 L440 668 C423 686 357 693 304 693 C252 692 191 687 173 668 Z M293 690 L320 690 L320 805 L340 845 L368 865 L380 876 L369 886 L354 883 L327 868 L307 861 L284 866 L259 886 L244 881 L246 868 L272 850 L287 829 L291 779 Z M291 604 L303 595 L319 597 L333 612 L330 635 L320 649 L300 650 L291 642 Z',
+  'M1238 654 C1240 635 1307 625 1380 625 C1445 625 1506 638 1514 653 L1513 673 C1497 690 1438 700 1378 700 C1326 698 1254 688 1239 675 Z M1369 698 L1398 698 L1397 808 L1411 843 L1437 865 L1465 879 L1463 895 L1454 898 L1417 879 L1384 866 L1359 875 L1333 894 L1315 889 L1314 875 L1351 845 L1366 816 Z M1367 611 L1379 603 L1395 605 L1405 619 L1401 645 L1391 655 L1370 654 L1360 642 Z',
+  'M862 547 C873 524 1016 523 1036 546 L1037 555 C1022 573 879 575 862 558 Z M941 569 L966 568 L965 647 L974 676 L996 688 L1000 700 L988 704 L968 692 L950 687 L930 693 L915 704 L907 698 L911 688 L933 673 L941 650 Z'
+ ].map(d=>new Path2D(d));
+ // The near rail of chairs with their backs toward the camera goes in FRONT of the sitting figure.
+ const nearRails={
+  30:new Path2D('M1168 788 C1171 738 1163 709 1144 678 C1128 653 1133 635 1149 633 C1172 628 1198 643 1214 670 C1227 693 1227 722 1226 750 L1226 792 M1175 787 C1174 738 1164 710 1148 680 C1136 654 1144 642 1156 643 C1179 643 1202 671 1203 711 L1204 792'),
+  40:new Path2D('M813 628 C810 591 783 553 791 532 C797 511 821 519 835 533 C850 547 852 567 851 593 L851 631 M818 626 C815 588 791 552 800 536 C805 527 819 536 827 546 C837 560 838 583 836 625')
+ };
+ const railWidths={30:6.8,40:5.8},railLayer=document.createElement('canvas');
+ railLayer.width=W;railLayer.height=H;
+ const rail=railLayer.getContext('2d');rail.lineCap='round';rail.lineJoin='round';
+ function restoreRail(table,chair){
+  const key=table*10+chair,path=nearRails[key];if(!path)return;
+  rail.globalCompositeOperation='source-over';rail.clearRect(0,0,W,H);
+  rail.lineWidth=railWidths[key];rail.stroke(path);
+  rail.globalCompositeOperation='source-in';rail.drawImage(bg,0,0,W,H);
+  g.drawImage(railLayer,0,0);
+ }
+ const pivots=[[0,0,237,430,0.216,0.693],[320,0,215,430,0.209,0.678],[0,440,229,430,0.192,0.685],[320,440,223,430,0.244,0.690]];
  const ellipse=(x,y,rx,ry,color)=>{g.fillStyle=color;g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill();};
  function paintGuest(entry){
-  const {x,y,h}=seats[entry.table][entry.chair],img=sprites[entry.type],pivot=pivots[entry.type];
-  const s=(h*pivot.height)/img.height,dir=entry.chair===0?1:-1;
+  const slot=seats[entry.table][entry.chair],{x,y,h,faces}=slot;
+  const pivot=entry.player?[0,0,249,430,0.285,0.675]:pivots[slot.pose[entry.variant??entry.type]];
+  const [sx,sy,sw,sh,px,py]=pivot,scale=h/sh;
   g.save();g.globalAlpha=entry.opacity;
-  ellipse(x+dir*h*.38,y+h*.312,h*.159,h*.032,'rgba(31,20,15,.24)');
-  g.translate(x,y);g.scale(dir*s,s);
-  g.filter=['brightness(.86) saturate(.76)','brightness(.92) saturate(.80)','brightness(.78) saturate(.73)'][entry.tonal];
-  g.drawImage(img,-img.width*pivot.x,-img.height*pivot.y);g.restore();
+  const under=1-py;
+  ellipse(x+faces*h*.28,y+h*under,h*.123,h*.022,'rgba(31,20,15,.26)');
+  g.translate(x,y);g.scale(faces*scale,scale);
+  g.filter=entry.player?'brightness(.89) saturate(.67) hue-rotate(15deg)':['brightness(.89) saturate(.83)','brightness(.94) saturate(.86)','brightness(.82) saturate(.74)'][entry.tonal];
+  g.drawImage(entry.player?player:sheet,sx,sy,sw,sh,-sw*px,-sh*py,sw,sh);g.restore();
  }
  function paintMeal(x,y,person){
-  const size=person.table>=2?1:.52,tea=person.meal%2===1;
+  const size=person.table===4?.75:person.table>=2?1:.52,tea=person.meal%2===1;
   g.save();g.translate(x,y);g.scale(size,size);g.globalAlpha=person.opacity;
   ellipse(1,3,20,7,'rgba(53,32,20,.28)');ellipse(0,0,19,7,'#bcb1a0');ellipse(0,-1,18,6.3,'#e5ddc3');ellipse(0,-1,13.3,4.7,'#ccc0a2');
   if(person.meal>=2){
@@ -71,29 +103,73 @@
   g.fillStyle='#d6c7a9';g.beginPath();g.moveTo(cupX-6,-22);g.lineTo(cupX+6,-22);g.quadraticCurveTo(cupX+5,-12.5,cupX,-13.6);g.quadraticCurveTo(cupX-5,-13.5,cupX-6,-22);g.fill();ellipse(cupX,-22,6,3,'#efe0c3');ellipse(cupX,-22,4.85,2.25,tea?'#9a5a2b':'#4b2916');
   g.restore();
  }
- function render(){
+ function render(now=performance.now()){
   if(!ready)return;
-  const guests=guestsAt(seed,minute);
+  const guests=guestsAt(seed,minute,claim),progress=clearing?clamp((now-clearing.at)/420):0;
+  const visible=clearing?[...guests,...clearing.party.map(p=>({...p,opacity:p.opacity*(1-progress)}))]:guests.slice();
+  if(claim.seated&&!clearing)visible.push({table:4,chair:0,type:0,tonal:1,opacity:1,player:true,food:false});
   g.setTransform(1,0,0,1,0,0);g.drawImage(bg,0,0,W,H);
-  guests.sort((a,b)=>a.table-b.table||a.chair-b.chair).forEach(paintGuest);
-  g.drawImage(masks,0,0,W,H);
-  guests.forEach(p=>{if(p.food)paintMeal(...places[p.table][p.chair],p);});
+  // Distant parties first, then the shared table, then the foreground pairs.
+  for(const table of [0,1,4,2,3]){
+   const people=visible.filter(p=>p.table===table);
+   if(!people.length)continue;
+   if(people.length===2){
+    const a=people.find(p=>p.chair===0),i=people.findIndex(p=>p.chair===1),b=people[i];
+    if(a&&b&&seats[table][0].pose[a.type]===seats[table][1].pose[b.type])
+     people[i]={...b,variant:1-b.type};
+   }
+   people.sort((a,b)=>seats[table][a.chair].y-seats[table][b.chair].y).forEach(paintGuest);
+   g.save();g.clip(paths[table]);g.drawImage(bg,0,0,W,H);g.restore();
+   people.forEach(p=>{if(p.food)paintMeal(...places[p.table][p.chair],p);});
+   people.forEach(p=>restoreRail(table,p.chair));
+  }
   if(minute>=LAST_SEATING){
    const fade=clamp((minute-LAST_SEATING)/(CLOSE-LAST_SEATING));
    g.fillStyle='rgba(13,18,34,'+(.44*fade)+')';g.fillRect(0,0,W,H);
   }
   const time=[Math.floor(minute/60),minute%60].map(v=>String(v).padStart(2,'0')).join(':');
-  summary.textContent=time+' · '+(minute>=CLOSE?'已打烊':minute<OPEN?'尚未營業':guests.length+' 位顧客');
+  const status=minute>=CLOSE?'已打烊':minute<OPEN?'尚未營業':guests.length+' 位顧客';
+  summary.textContent=time+' · '+status+(clearing?' · 第五桌正在讓座':claim.seated?' · 玩家已入座':'');
   scene.dataset.occupants=String(guests.length);scene.dataset.orders=String(guests.filter(p=>p.food).length);
+  scene.dataset.fifthGuests=String(guests.filter(p=>p.table===4).length);
+  scene.dataset.fifthOrders=String(guests.filter(p=>p.table===4&&p.food).length);
+  scene.dataset.seated=String(claim.seated&&!clearing);
   scene.dataset.signature=guests.map(p=>[p.table,p.chair,p.start,p.type,p.meal].join(':')).join('|');
+  scene.dataset.otherTables=guests.filter(p=>p.table!==4).map(p=>[p.table,p.chair,p.start,p.type,p.meal,+p.food].join(':')).join('|');
+  seatButton.textContent=claim.seated?'玩家離席':'坐第五桌';
+  seatButton.disabled=!!clearing||minute<OPEN||minute>=CLOSE;
   input.value=minute;
  }
  function sync(){
   const url=new URL(location.href);url.searchParams.set('seed',seed);url.searchParams.set('time',minute);
+  for(const [key,value] of Object.entries(claim)) {
+   if(value)url.searchParams.set(key,Number(value));else url.searchParams.delete(key);
+  }
   history.replaceState(null,'',url);render();
  }
- document.querySelectorAll('button[data-time]').forEach(b=>{b.onclick=()=>{minute=Number(b.dataset.time);sync();};});
- input.oninput=()=>{minute=Number(input.value);sync();};
- document.querySelector('#shuffle').onclick=()=>{seed=hash(seed+1)>>>0;sync();};
- Promise.all([bg,...sprites,masks].map(im=>im.decode())).then(()=>{ready=true;sync();},()=>{summary.textContent='素材載入失敗';});
+ function setTime(t){
+  clearing=null;minute=t;
+  if(minute<OPEN||minute>=CLOSE)claim.seated=false;
+  sync();
+ }
+ function seat(){
+  if(!ready||clearing||minute<OPEN||minute>=CLOSE)return;
+  if(claim.seated){
+   claim.seated=false;claim.from=minute;claim.until=untilPartyLeaves(seed,minute);
+   sync();return;
+  }
+  const party=guestsAt(seed,minute,claim).filter(p=>p.table===4);
+  claim.seated=true;
+  if(party.length&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   const fade={party,at:performance.now()};clearing=fade;sync();
+   const tick=(now)=>{if(clearing!==fade)return;if(now-fade.at>=420){clearing=null;sync();return;}render(now);requestAnimationFrame(tick);};
+   requestAnimationFrame(tick);
+  }else sync();
+ }
+ document.querySelectorAll('button[data-time]').forEach(b=>{b.onclick=()=>setTime(Number(b.dataset.time));});
+ input.oninput=()=>setTime(Number(input.value));
+ seatButton.onclick=seat;
+ document.querySelector('#full').onclick=()=>{seed=19;claim.seated=false;claim.from=claim.until=0;setTime(811);};
+ document.querySelector('#shuffle').onclick=()=>{clearing=null;seed=hash(seed+1)>>>0;claim.from=claim.until=0;sync();};
+ Promise.all([bg,sheet,player].map(im=>im.decode())).then(()=>{ready=true;sync();},()=>{summary.textContent='素材載入失敗';});
 })();
