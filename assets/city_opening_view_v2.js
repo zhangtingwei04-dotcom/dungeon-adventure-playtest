@@ -6,6 +6,7 @@
   const catalog = window.DungeonInteriorFurnitureV1;
   const layout = window.DungeonInteriorLayoutV1;
   const dayFixture=new URLSearchParams(location.search).get('nora-day-test')==='1';
+  const layoutFixture=dayFixture||new URLSearchParams(location.search).get('nora-mail-test')==='1';
   const storageKey = 'dungeon_rental_room_layout_v1';
   const get = id => document.getElementById(id);
   const editor = get('layoutEditor');
@@ -140,13 +141,13 @@
   let externalPassage=false;
   let overrides = {};
 
-  if(!dayFixture)try {
+  if(!layoutFixture)try {
     overrides = JSON.parse(localStorage.getItem(storageKey)) || {};
   } catch {
     // The default room is usable when browser storage is unavailable.
   }
   // Restore the new front-facing chest defaults once, without resetting any other furniture.
-  if(!dayFixture)try {
+  if(!layoutFixture)try {
     const restoreKey = 'dungeon_rental_room_chest_front_v1';
     if (localStorage.getItem(restoreKey) !== '1') {
       if (overrides && typeof overrides === 'object') delete overrides.chest;
@@ -1501,7 +1502,7 @@
 
   function saveLayout(reset) {
     try {
-      if(dayFixture)return;
+      if(layoutFixture)return;
       if (reset) localStorage.removeItem(storageKey);
       else localStorage.setItem(storageKey, JSON.stringify(overrides));
       get('layoutStatus').textContent = reset ? '已恢復預設配置。' : '配置已儲存在這個瀏覽器。';

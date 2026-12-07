@@ -25,7 +25,11 @@ async function run(day,kind){
   await host.waitFor({state:'visible'});
   A.match(await p.locator('#citySceneRenderer').getAttribute('src'),/nora-live-closing=1/);
   const open='從樓梯口回望大廳',back='轉回樓梯口';
-  if(kind!=='away'){
+  if(kind==='away'){
+   if(await host.getAttribute('data-lobby-facing')==='counter')await button(back).tap();
+   await p.clock.runFor(600);
+   A.equal(await host.getAttribute('data-lobby-facing'),'stairs');
+  }else{
    if(await button(open).isVisible())await button(open).tap();
    await p.clock.runFor(2500);
   }

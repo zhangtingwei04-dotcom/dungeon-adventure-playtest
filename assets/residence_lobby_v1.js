@@ -269,11 +269,11 @@
    return {frame,ready,show(props,actor){blank.hidden=book.hidden=dayTrial||formalClosing||!props;layer.hidden=!actor;},
     filter(rear,portrait){blank.style.filter=book.style.filter=rear;layer.style.filter=portrait;}};
   };
-  const seatedFrames=formalClosing?{'braid-slate':makeSeated('braid-slate'),'bun-moss':makeSeated('bun-moss')}:
+  const mailTrial=seatedTrial&&noraParams.get('nora-mail-test')==='1';
+  const seatedFrames=(formalClosing||mailTrial)?{'braid-slate':makeSeated('braid-slate'),'bun-moss':makeSeated('bun-moss')}:
    seatedTrial?{[seatedWardrobe]:makeSeated(seatedWardrobe)}:{};
-  const seated=seatedFrames[seatedWardrobe];
   const noraFrame=look=>seatedFrames[look]?.frame.loaded?seatedFrames[look].frame:noraSprites?.[look];
-  const noraMailProp=seated&&noraParams.get('nora-mail-test')==='1'?(()=>{
+  const noraMailProp=mailTrial?(()=>{
    const node=new Image();node.alt='';node.hidden=true;node.dataset.noraMailProp='true';
    const envelope='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76 32"><path fill="#432b22" opacity=".34" d="m3 26 60 4 12-15-61-2Z"/><path fill="#e4c492" stroke="#664c34" stroke-width="1.3" d="m3 24 60 4 10-17L16 7Z"/><path fill="#e9cea4" stroke="#ad8759" stroke-width="1" d="M16 7l25 14L73 11Z"/><path stroke="#b28f62" fill="none" d="m3 24 29-8m31 12-14-10"/><ellipse cx="41" cy="20" rx="4.3" ry="2.5" fill="#784539"/></svg>';
    node.src='data:image/svg+xml,'+encodeURIComponent(envelope);
@@ -481,7 +481,7 @@
    if(!sameScene){animateId++;setDoor(0);activeScene=scene;}
    reverse=!!reverseArt&&scene==='rental-lobby'&&lobbyFacing==='counter';
    if(noraMailProp){
-    const showMail=reverse&&noraMail&&nora?.wardrobe===seatedWardrobe;
+    const showMail=reverse&&noraMail&&!!seatedFrames[nora?.wardrobe];
     if(showMail&&noraMailProp.hidden&&!reduced())noraMailProp.animate?.([{transform:'translate(4px,-4px)'},{transform:'translate(0,0)'}],{duration:400,easing:'ease-out'});
     noraMailProp.hidden=!showMail;
    }
