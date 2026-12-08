@@ -1,0 +1,275 @@
+(() => {
+ 'use strict';
+ const OPEN=420,LAST_SEATING=1170,CLOSE=1200;
+ const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+ const hash=(x)=>{x^=x>>>16;x=Math.imul(x,0x21f0aaad);x^=x>>>15;x=Math.imul(x,0x735a2d97);return (x^(x>>>15))>>>0;};
+ function guestsAt(seed,minutes,reservation={}){
+  const day=Math.floor(minutes/1440),t=((minutes%1440)+1440)%1440;
+  if(t<OPEN||t>=CLOSE)return [];
+  const guests=[];
+  for(let table=0;table<5;table++){
+   if(table===4&&(reservation.seated||(minutes>=reservation.from&&minutes<reservation.until)))continue;
+   let s=hash((seed>>>0)^Math.imul(day+19,0x4adf1)^Math.imul(table+2,0x9e3779b9));
+   const rand=(n)=>(s=hash(s+0x85ebca6b))%n;
+   let start=OPEN+5+rand(42);
+   while(start<LAST_SEATING&&start<=t){
+    const end=Math.min(CLOSE,start+29+rand(41));
+    const paired=rand(100)<(start>=680&&start<850?60:43),first=rand(2),type=rand(2);
+    const entries=[first,...(paired?[1-first]:[])].map((chair,i)=>({
+     table,chair,type:(type+i)%2,tonal:rand(3),meal:rand(4),served:start+3+rand(6),start,end
+    }));
+    if(t<end)guests.push(...entries.map(o=>({...o,food:t>=o.served,opacity:clamp((t-o.start+1)/3)*clamp((o.end-t)/4)})));
+    start=end+12+rand(58);
+   }
+  }
+  return guests;
+ }
+ function untilPartyLeaves(seed,minute){
+  const current=guestsAt(seed,minute).filter(g=>g.table===4);
+  return current.length?Math.floor(minute/1440)*1440+current[0].end:minute;
+ }
+ const assetRoot=new URL('./',document.currentScript.src);
+ const open=a=>a.worldMinutes%1440>=OPEN&&a.worldMinutes%1440<CLOSE;
+ const inside=a=>a.scene==='rental-cafe'&&open(a)&&a.flags.cafeInteriorV1?.day===Math.floor(a.worldMinutes/1440);
+ function update(a,stage){
+  if(!inside(a)){if(renderer)renderer.hide();return;}
+  if(!renderer)renderer=mount(stage);
+  renderer.set(a);
+ }
+ function toggle(a){
+  if(!inside(a))return;
+  const c=a.flags.cafeInteriorV1,m=a.worldMinutes;
+  if(c.seated){c.seated=false;c.from=m;c.until=untilPartyLeaves(a.seed,m);}
+  else {if(renderer)renderer.fade(a);c.seated=true;}
+ }
+ let renderer;
+ function mount(stage){
+ const scene=document.createElement('canvas'),W=1672,H=941;
+ scene.width=W;scene.height=H;scene.id='cafeInteriorLive';
+ scene.hidden=true;
+ scene.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:3;pointer-events:none;background:#302316';
+ scene.setAttribute('role','img');scene.setAttribute('aria-label','咖啡廳室內');
+ stage.appendChild(scene);
+ const g=scene.getContext('2d'),image=name=>{const i=new Image();i.src=new URL(name,assetRoot).href;return i;};
+ const bg=image('live-room.webp'),sheet=image('reference-seats.webp'),restingGuest=image('near-right-resting.webp');
+ let seed=0,minute=0,claim={},ready=false,clearing=null,wanted=false;
+ // Seat pivots measured on the actual five-table empty plate (continuously aligned to the seat).
+ const seats=[
+  [{x:217,y:518,h:195,faces:1,pose:[0,3]},{x:389,y:510,h:198,faces:-1,pose:[2,1]}],
+  [{x:1249,y:505,h:189,faces:1,pose:[1,2]},{x:1410,y:513,h:201,faces:-1,pose:[3,0]}],
+  [{x:165,y:736,h:338,faces:1,pose:[0,3]},{x:455,y:741,h:333,faces:-1,pose:[3,0]}],
+  [{x:1226,y:773,h:390,faces:1,pose:[1,2]},{x:1545,y:748,h:410,faces:-1,pose:[0,3]}],
+  [{x:850,y:609,h:254,faces:1,pose:[2,1]},{x:1046,y:607,h:257,faces:-1,pose:[3,0]}]
+ ];
+ const places=[
+  [[266,474],[341,472]], [[1281,466],[1370,467]], [[228,658],[390,657]], [[1300,660],[1453,672]], [[909,550],[994,549]]
+ ];
+ // Opaque surfaces interpolated in canvas coordinates, restored from the unchanged room art.
+ const paths=[
+  'M235 475 C237 457 369 455 378 470 L378 478 C363 492 252 492 236 482 Z M294 485 L317 485 L316 544 L330 562 L328 572 L306 563 L282 572 L280 562 L294 545 Z',
+  'M1258 471 C1250 454 1387 448 1394 467 L1392 474 C1372 485 1276 485 1259 476 Z M1317 478 L1337 478 L1337 540 L1351 562 L1343 575 L1329 565 L1305 574 L1301 566 L1316 542 Z M1311 438 L1319 431 L1329 432 L1337 449 L1332 461 L1314 461 Z',
+  'M173 654 C173 634 235 624 304 624 C365 624 437 635 441 650 L440 668 C423 686 357 693 304 693 C252 692 191 687 173 668 Z M293 690 L320 690 L320 805 L340 845 L368 865 L380 876 L369 886 L354 883 L327 868 L307 861 L284 866 L259 886 L244 881 L246 868 L272 850 L287 829 L291 779 Z M291 604 L303 595 L319 597 L333 612 L330 635 L320 649 L300 650 L291 642 Z',
+  'M1238 654 C1240 635 1307 625 1380 625 C1445 625 1506 638 1514 653 L1513 673 C1497 690 1438 700 1378 700 C1326 698 1254 688 1239 675 Z M1371 690 L1406 690 Q1408 699 1402 707 L1400 721 Q1407 728 1400 738 L1403 798 Q1408 807 1402 816 L1401 825 Q1406 830 1405 839 Q1421 843 1430 856 Q1439 869 1452 874 Q1467 870 1470 883 Q1474 898 1458 895 Q1437 890 1422 880 Q1406 870 1390 874 Q1369 873 1351 884 Q1337 894 1324 896 Q1315 894 1315 884 Q1316 874 1328 875 Q1343 875 1352 861 Q1361 844 1375 840 L1378 828 L1383 822 L1378 817 Q1373 813 1379 803 L1380 739 Q1372 732 1379 722 L1379 709 Q1373 707 1371 700 Z M1367 611 L1379 603 L1395 605 L1405 619 L1401 645 L1391 655 L1370 654 L1360 642 Z',
+  'M855 548 C859 534 895 526 947 526 C992 526 1033 533 1038 546 C1040 553 1027 560 1011 564 C994 569 969 571 947 571 C907 571 865 567 855 555 Z M935 568 L969 568 Q965 577 957 580 L955 593 Q962 596 956 604 L958 642 Q963 648 956 654 L957 659 Q961 663 959 671 Q970 672 979 683 Q983 689 992 686 Q1001 685 1000 693 Q998 701 989 699 Q979 696 969 689 Q961 682 949 682 Q935 682 925 690 Q917 697 909 698 Q901 696 904 691 Q908 685 915 688 Q920 687 925 680 Q933 673 943 670 L943 661 L946 656 Q937 651 941 646 L944 605 Q937 601 943 596 L943 581 Q937 577 935 568 Z'
+ ].map(d=>new Path2D(d));
+ // The near rail of chairs with their backs toward the camera goes in FRONT of the sitting figure.
+ const nearRails={
+  30:new Path2D('M1175 782 C1175 746 1168 721 1152 696 C1138 675 1126 657 1138 649 C1152 636 1184 643 1207 660 C1225 674 1231 689 1232 713 L1231 781 M1182 786 C1182 742 1172 716 1158 696 C1144 674 1137 660 1148 655 C1161 647 1187 653 1201 668 C1210 680 1211 698 1210 719 L1210 785'),
+  40:new Path2D('M829 608 C824 572 799 542 796 525 C792 510 804 504 825 509 C847 514 861 531 862 550 L861 608 M834 608 C831 575 808 542 805 528 C799 514 816 510 831 517 C847 524 852 541 851 560 L851 612')
+ };
+ const railWidths={30:6.8,40:5.8},railLayer=document.createElement('canvas');
+ railLayer.width=W;railLayer.height=H;
+ const rail=railLayer.getContext('2d');rail.lineCap='round';rail.lineJoin='round';
+ function restoreRail(table,chair){
+  const key=table*10+chair,path=nearRails[key];if(!path)return;
+  rail.globalCompositeOperation='source-over';rail.clearRect(0,0,W,H);
+  rail.lineWidth=railWidths[key];rail.stroke(path);
+  rail.globalCompositeOperation='source-in';rail.drawImage(bg,0,0,W,H);
+  g.drawImage(railLayer,0,0);
+ }
+ // One independently authored cutout per seat. No mirroring, re-coloring or substitution on this batch.
+ const pivots=[[0,0,187,350,0.18,0.69,1,0,1,1.0],[230,0,212,350,0.83,0.672,1,0,1,1.0],[460,0,180,350,0.177,0.675,1,0,1,1.02],[690,0,207,350,0.839,0.673,1,1,1,1.0],[920,0,183,350,0.209,0.68,1,-1,2,1.01],[0,360,193,350,0.827,0.672,1,2,1,1.02],[230,360,192,350,0.182,0.698,1,0,1,1.01],[460,360,186,350,0.823,0.667,1,1,0,1.0],[690,360,183,350,0.205,0.702,1,0,1,0.99],[920,360,178,350,0.797,0.686,1,0,1,1.0]];
+ const ellipse=(x,y,rx,ry,color)=>{g.fillStyle=color;g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill();};
+ // Adjust only trouser fall and boot placement for the two affected seats.
+ // Foot rows translate as a rigid block; the contact seat, torso and hands are unchanged.
+ const footEdits={7:{cut:779,end:861,dx:37,dy:0}};
+ const footCache=new Map();
+ function footAdjusted(key, source, sx,sy,sw,sh, left,top,dw,dh){
+  if(footCache.has(key))return footCache.get(key);
+  const edit=footEdits[key], pad=Math.ceil(Math.max(Math.abs(edit.dx),Math.abs(edit.dy)))+8;
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.ceil(dw)+pad*2;canvas.height=Math.ceil(dh)+pad*2;
+  const raw=document.createElement('canvas');raw.width=Math.ceil(dw);raw.height=Math.ceil(dh);
+  raw.getContext('2d').drawImage(source,sx,sy,sw,sh,0,0,dw,dh);
+  const out=canvas.getContext('2d');
+  for(let j=0;j<raw.height;j++){
+   const f=row=>{const t=clamp((top+row-edit.cut)/(edit.end-edit.cut));return t*t*(3-2*t);};
+   const here=f(j), next=f(j+1);
+   const xx=pad+edit.dx*here, yy=pad+j+edit.dy*here, hh=1+edit.dy*(next-here)+.15;
+   if(key===8&&top+j>=644){
+    const t=clamp((top+j-644)/21), amount=t*t*(3-2*t);
+    const seam=Math.round(clamp(1-(top+j-644)/18)*8+909-left);
+    const split=clamp(seam,1,raw.width-1);
+    out.drawImage(raw,0,j,split,1,xx-5*amount,yy,split,hh);
+    out.drawImage(raw,split,j,raw.width-split,1,xx+12*amount+split,yy,raw.width-split,hh);
+   }else out.drawImage(raw,0,j,raw.width,1,xx,yy,raw.width,hh);
+  }
+  const result={canvas,x:left-pad,y:top-pad};footCache.set(key,result);return result;
+ }
+ function paintGuest(entry,shadow=true){
+  const {x,y,h,faces}=seats[entry.table][entry.chair];
+  const rightFront=entry.table===3&&entry.chair===1&&!entry.player;
+  const pivot=rightFront?[0,0,restingGuest.width,restingGuest.height,.755,.633]:pivots[entry.table*2+entry.chair];
+  const [sx,sy,sw,sh,px,py,direction=1,dx=0,dy=0,hm=1]=pivot;
+  const scale=h*hm/sh;
+  g.save();g.globalAlpha=entry.opacity;
+  const key=entry.table*2+entry.chair, edit=!entry.player&&footEdits[key];
+  if(shadow){
+   if(edit){
+    const contact=key===6?[1379,903,34,5]:key===7?[1504,892,33,5]:[885,691,30,4];
+    ellipse(...contact,'rgba(32,20,14,.22)');
+   }else ellipse(x+dx+faces*h*.215,y+dy+h*hm*(1-py),h*.105,h*.016,'rgba(32,20,14,.20)');
+  }
+  const source=rightFront?restingGuest:sheet;
+  if((key===6||key===8)&&!entry.player){
+   const v=new Path2D();v.rect(0,0,W,H);
+   if(key===6)v.addPath(new Path2D('M1260 874 Q1287 874 1304 870 Q1314 868 1328 865 Q1336 869 1337 882 L1336 898 L1261 906 Z'));
+   else v.addPath(new Path2D('M845 690 Q858 684 871 683 L884 685 L884 705 L847 705 Z'));
+   g.clip(v,'evenodd');
+  }
+  if(edit){
+   const layer=footAdjusted(key,source,sx,sy,sw,sh,x+dx-sw*px*scale,y+dy-sh*py*scale,sw*scale,sh*scale);
+   g.drawImage(layer.canvas,layer.x,layer.y);
+  }else{
+   g.translate(x+dx,y+dy);g.scale(direction*scale,scale);
+   if(rightFront)g.drawImage(source,-source.width*px,-source.height*py);
+   else g.drawImage(source,sx,sy,sw,sh,-sw*px,-sh*py,sw,sh);
+  }
+  g.restore();
+ }
+ // A contact pass is clipped to the tabletop; knees and lap hands are never in this pass.
+ const frontSurface=new Path2D('M1238 654 C1240 635 1307 625 1380 625 C1445 625 1506 638 1514 653 C1506 673 1445 684 1378 685 C1315 684 1250 673 1238 659 Z');
+ const restingArms={0:new Path2D('M218 443 Q244 442 259 456 L253 473 Q244 482 225 482 L213 477 Z'),1:new Path2D('M310 441 L369 441 L365 465 Q361 474 347 477 L323 478 Q313 477 306 470 Z'),2:new Path2D('M1237 440 L1279 434 Q1291 448 1290 460 L1316 476 Q1295 483 1271 477 L1239 476 Z'),3:new Path2D('M1338 437 L1391 436 Q1408 448 1403 467 L1392 480 Q1372 482 1341 478 Z'),4:new Path2D('M158 609 Q223 605 270 614 L281 630 Q280 649 262 672 Q229 678 196 672 L158 680 Z'),5:new Path2D('M341 603 L464 613 L464 663 Q437 682 401 689 L345 692 L336 682 L379 670 Q362 657 350 638 Z'),6:new Path2D('M1227 618 Q1263 596 1305 600 L1326 618 Q1346 636 1350 650 Q1351 677 1329 682 Q1315 683 1305 669 Q1287 684 1266 697 Q1248 711 1230 716 Z'),7:new Path2D('M1384 598 L1532 601 L1530 638 L1516 651 Q1513 657 1507 661 Q1504 665 1500 664 Q1488 661 1478 659 L1470 658 Q1457 660 1446 660 Q1427 661 1411 659 Q1399 652 1381 651 Z'),8:new Path2D('M840 510 Q898 503 924 512 L926 532 Q917 552 906 562 Q899 569 886 570 L841 571 Z'),9:new Path2D('M944 503 L1075 503 L1071 565 L1050 566 Q1038 564 1030 561 Q1013 559 1000 558 Q994 561 988 559 Q982 555 985 549 Q991 544 999 542 L993 541 Q981 546 971 550 Q961 549 950 542 Z')};
+ const nearSkirtShoes=new Path2D('M1329 858 Q1343 849 1359 846 Q1364 846 1368 851 L1368 856 L1373 859 Q1382 865 1395 873 L1405 878 L1411 892 L1336 896 Z');
+ const frontVase=new Path2D('M1365 611 L1379 603 L1395 605 L1405 619 L1401 645 L1392 655 L1370 654 L1361 642 Z');
+ const heldContacts={
+  0:{kind:'lifted-cup',x:269,y:430,angle:-.17,scale:.79},
+  8:{kind:'spoon',x:916,y:531,angle:-.94,scale:.66},
+  9:{kind:'spoon',x:956,y:518,angle:-2.49,scale:.73}
+ };
+ function drawCup(x,y,size,tea,tilt=0){
+  g.save();g.translate(x,y);g.rotate(tilt);g.scale(size,size);
+  g.strokeStyle='#cbb99e';g.lineWidth=1.85;g.beginPath();g.ellipse(5.9,.5,3.2,2.4,0,0,Math.PI*2);g.stroke();
+  const glaze=g.createLinearGradient(-6,0,6,0);glaze.addColorStop(0,'#b49a7b');glaze.addColorStop(.44,'#ead8b8');glaze.addColorStop(1,'#d9c6a4');
+  g.fillStyle=glaze;g.beginPath();g.moveTo(-6,-2.5);g.lineTo(6,-2.5);g.quadraticCurveTo(5.6,6.7,0,6.5);g.quadraticCurveTo(-5.5,6.7,-6,-2.5);g.fill();
+  ellipse(0,-2.5,6,2.7,'#eddec2');ellipse(.1,-2.3,4.8,1.82,tea?'#986137':'#54331c');g.restore();
+ }
+ function drawHeld(person){
+  if(!person.food||person.player)return false;
+  const k=person.table*2+person.chair,p=heldContacts[k];
+  if(!p)return false;
+  g.save();g.globalAlpha=person.opacity;
+  if(p.kind==='lifted-cup'){
+   drawCup(p.x,p.y,p.scale,true,p.angle);
+   // Let the fingers occlude the handle edge so the cup is held, not glued in front.
+   g.beginPath();g.ellipse(p.x-2,p.y+4,3,3,0,0,Math.PI*2);g.clip();paintGuest(person,false);
+  }else{
+   g.translate(p.x,p.y);g.rotate(p.angle);g.scale(p.scale,p.scale);
+   g.strokeStyle='#6d6c62';g.lineWidth=2.6;g.lineCap='round';
+   g.beginPath();g.moveTo(1,0);g.lineTo(15,0);g.stroke();
+   g.strokeStyle='#cdc5ac';g.lineWidth=1.1;g.beginPath();g.moveTo(1.6,-.3);g.lineTo(15.5,-.3);g.stroke();
+   ellipse(17.5,0,4.1,2.45,'#a99f83');ellipse(17.7,-.42,3.1,1.37,'#d7c99f');
+  }
+  g.restore();return true;
+ }
+ function drawRestingArm(person){
+  if(person.player)return;
+  const path=restingArms[person.table*2+person.chair];if(!path)return;
+  g.save();g.clip(paths[person.table]);g.clip(path);paintGuest(person,false);g.restore();
+ }
+ function paintMeal(x,y,person){
+  const size=person.table===4?.75:person.table>=2?1:.52,tea=person.meal%2===1;
+  g.save();g.translate(x,y);g.scale(size,size);g.globalAlpha=person.opacity;
+  ellipse(1,3,20,7,'rgba(53,32,20,.28)');ellipse(0,0,19,7,'#bcb1a0');ellipse(0,-1,18,6.3,'#e5ddc3');ellipse(0,-1,13.3,4.7,'#ccc0a2');
+  if(person.table===4){
+   ellipse(0,-1,13.5,5.9,'#d8c7a3');ellipse(0,-2.5,10.8,4.2,'#b67441');
+   ellipse(0,-3.4,9.6,3.2,'#c9955d');
+   for(const [x,y] of [[-4,-4],[2,-3],[5,-4]])ellipse(x,y,1.35,.72,'#77915b');
+  }else if(person.meal>=2){
+   ellipse(0,-1,9.7,4.8,'#ab6938');ellipse(0,-2,8.9,4,'#d39557');ellipse(1,-3,6.8,2.7,'#af5139');
+   for(let i=0;i<4;i++)ellipse(i*2.9-3,-4+(i%2)*2,.8,.65,'#b66b4b');
+  }else{
+   g.fillStyle='#c38445';g.beginPath();g.moveTo(-9.6,1.5);g.bezierCurveTo(-12,-6,-4,-10,4,-7);g.bezierCurveTo(10,-7,13,-3,9.6,1.4);g.bezierCurveTo(7,2.8,6,-1,3.5,-1);g.bezierCurveTo(-1,-3,-5.7,-1.1,-9.6,1.5);g.fill();
+   g.strokeStyle='#efa95f';g.lineWidth=1.1;
+   for(const dx of [-4,0,4]){g.beginPath();g.moveTo(dx,-7);g.quadraticCurveTo(dx+2,-5,dx+1,-2.4);g.stroke();}
+  }
+  const cupX=person.chair===0?-20:20,cupY=person.table===3&&person.chair===1?-3:-19;
+  ellipse(cupX,cupY+5,9,4,'#6d533b70');ellipse(cupX,cupY+4,9,3.9,'#e6d5b9');
+  if(!(person.table===0&&person.chair===0))drawCup(cupX,cupY,1,tea);
+  g.restore();
+ }
+ // Continuous front pieces are restored from the empty room, never a rectangle of floor.
+ const chairsInFront={
+  40:[
+   // Bowed seat edge; no cane surface over the sitter.
+   'M821 607 Q829 611 846 613 Q879 619 902 611 Q907 609 912 605 L911 614 Q909 619 902 620 Q880 626 846 621 Q829 619 822 614 Z',
+   // Bentwood stretcher, near arc only.
+   'M826 637 Q827 642 846 645 Q860 648 878 645 L878 649 Q864 652 847 649 Q830 647 825 642 Z M886 643 Q895 641 902 634 L904 637 Q899 643 887 647 Z',
+   // Front post joins the rim and continues to the floor.
+   'M879 619 L886 619 Q885 636 886 654 Q886 676 891 694 L894 702 Q895 707 889 707 Q885 707 884 702 Q880 686 879 670 Q877 651 877 635 Z'
+  ],
+  30:[
+   'M1171 774 Q1185 784 1208 790 Q1234 796 1247 794 L1249 802 Q1229 805 1209 799 Q1184 795 1173 784 Z',
+   'M1178 825 Q1189 835 1222 837 L1224 841 Q1192 841 1182 833 Z',
+   'M1226 789 L1233 789 Q1234 822 1232 856 Q1230 899 1226 928 L1218 930 Q1223 894 1224 858 Q1227 819 1226 789 Z',
+   'M1313 874 Q1319 893 1327 904 Q1331 908 1327 909 Q1323 910 1321 906 Q1315 891 1309 874 Z'
+  ]
+ };
+ const chairFrontPaths=Object.fromEntries(Object.entries(chairsInFront).map(([key, pieces])=>[key,pieces.map(d=>new Path2D(d))]));
+ function restoreFootRail(table,chair){
+  const paths=chairFrontPaths[table*10+chair];if(!paths)return;
+  for(const path of paths){g.save();g.clip(path);g.drawImage(bg,0,0,W,H);g.restore();}
+ }
+ function render(now=performance.now()){
+  if(!ready)return;
+  const guests=guestsAt(seed,minute,claim),progress=clearing?clamp((now-clearing.at)/420):0;
+  const visible=clearing?[...guests,...clearing.party.map(p=>({...p,opacity:p.opacity*(1-progress)}))]:guests.slice();
+  // First-person camera: both guests leave, and no substitute character is drawn.
+  g.setTransform(1,0,0,1,0,0);g.drawImage(bg,0,0,W,H);
+  // Distant parties first, then the shared table, then the foreground pairs.
+  for(const table of [0,1,4,2,3]){
+   const people=visible.filter(p=>p.table===table);
+   if(!people.length)continue;
+   people.sort((a,b)=>seats[table][a.chair].y-seats[table][b.chair].y).forEach(p=>paintGuest(p));
+   g.save();g.clip(paths[table]);g.drawImage(bg,0,0,W,H);g.restore();
+   
+   people.forEach(drawRestingArm);
+   if(table===3){const near=people.find(p=>p.chair===0&&!p.player);if(near){g.save();g.clip(nearSkirtShoes);paintGuest(near,false);g.restore();}g.save();g.clip(frontVase);g.drawImage(bg,0,0,W,H);g.restore();}
+   
+   people.forEach(p=>{restoreRail(table,p.chair);restoreFootRail(table,p.chair);});
+  }
+  if(minute%1440>=LAST_SEATING){
+   const fade=clamp((minute%1440-LAST_SEATING)/(CLOSE-LAST_SEATING));
+   g.fillStyle='rgba(13,18,34,'+(.44*fade)+')';g.fillRect(0,0,W,H);
+  }
+  scene.dataset.occupants=String(guests.length);
+  scene.dataset.fifthGuests=String(guests.filter(p=>p.table===4).length);
+  scene.dataset.seated=String(claim.seated&&!clearing);
+  scene.dataset.poseSlots=guests.map(p=>p.table*2+p.chair).join(',');
+  scene.dataset.orders='0';
+ }
+ function hide(){wanted=false;clearing=null;scene.hidden=true;scene.style.display='none';}
+ function set(a){wanted=true;seed=a.seed>>>0;minute=a.worldMinutes;claim=a.flags.cafeInteriorV1;
+  if(ready){render();scene.hidden=false;scene.style.display='block';}}
+ function fade(a){
+  const party=guestsAt(a.seed,a.worldMinutes,a.flags.cafeInteriorV1).filter(p=>p.table===4);
+  if(!ready||!party.length||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const fade={party,at:performance.now()};clearing=fade;
+  const tick=now=>{if(clearing!==fade||!wanted)return;if(now-fade.at>=420){clearing=null;render(now);return;}render(now);requestAnimationFrame(tick);};
+  requestAnimationFrame(tick);
+ }
+ Promise.all([bg,sheet,restingGuest].map(i=>i.decode())).then(()=>{ready=true;if(wanted){render();scene.hidden=false;scene.style.display='block';}}).catch(e=>console.error('Café interior assets',e));
+ return {set,hide,fade};
+ }
+ window.DungeonCafeInteriorV1={open,inside,update,toggle};
+})();
