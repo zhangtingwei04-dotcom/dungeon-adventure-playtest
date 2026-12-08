@@ -67,9 +67,8 @@
   [{x:1226,y:773,h:390,faces:1,pose:[1,2]},{x:1545,y:748,h:410,faces:-1,pose:[0,3]}],
   [{x:850,y:609,h:254,faces:1,pose:[2,1]},{x:1046,y:607,h:257,faces:-1,pose:[3,0]}]
  ];
- const places=[
-  [[266,474],[341,472]], [[1281,466],[1370,467]], [[228,658],[390,657]], [[1300,660],[1453,672]], [[909,550],[994,549]]
- ];
+ // Fixed meal positions in the approved 1672 × 941 composition; third item is shared.
+ const mealPositions=[[[255,457,26,23],[319,459,24,22],[283,464,36,20]],[[1283,452,25,26],[1349,449,28,26],[1310,460,36,17]],[[256,641,42,27],[339,642,42,29],[290,662,50,26]],[[1326,647,31,36],[1418,652,48,32],[1355,655,58,33]],[[901,534,39,27],[974,533,40,26],[933,542,46,27]]];
  // Opaque surfaces interpolated in canvas coordinates, restored from the unchanged room art.
  const paths=[
   'M235 475 C237 457 369 455 378 470 L378 478 C363 492 252 492 236 482 Z M294 485 L317 485 L316 544 L330 562 L328 572 L306 563 L282 572 L280 562 L294 545 Z',
@@ -162,60 +161,30 @@
  const restingArms={0:new Path2D('M218 443 Q244 442 259 456 L253 473 Q244 482 225 482 L213 477 Z'),1:new Path2D('M310 441 L369 441 L365 465 Q361 474 347 477 L323 478 Q313 477 306 470 Z'),2:new Path2D('M1237 440 L1279 434 Q1291 448 1290 460 L1316 476 Q1295 483 1271 477 L1239 476 Z'),3:new Path2D('M1338 437 L1391 436 Q1408 448 1403 467 L1392 480 Q1372 482 1341 478 Z'),4:new Path2D('M158 609 Q223 605 270 614 L281 630 Q280 649 262 672 Q229 678 196 672 L158 680 Z'),5:new Path2D('M341 603 L464 613 L464 663 Q437 682 401 689 L345 692 L336 682 L379 670 Q362 657 350 638 Z'),6:new Path2D('M1227 618 Q1263 596 1305 600 L1326 618 Q1346 636 1350 650 Q1351 677 1329 682 Q1315 683 1305 669 Q1287 684 1266 697 Q1248 711 1230 716 Z'),7:new Path2D('M1384 598 L1532 601 L1530 638 L1516 651 Q1513 657 1507 661 Q1504 665 1500 664 Q1488 661 1478 659 L1470 658 Q1457 660 1446 660 Q1427 661 1411 659 Q1399 652 1381 651 Z'),8:new Path2D('M840 510 Q898 503 924 512 L926 532 Q917 552 906 562 Q899 569 886 570 L841 571 Z'),9:new Path2D('M944 503 L1075 503 L1071 565 L1050 566 Q1038 564 1030 561 Q1013 559 1000 558 Q994 561 988 559 Q982 555 985 549 Q991 544 999 542 L993 541 Q981 546 971 550 Q961 549 950 542 Z')};
  const nearSkirtShoes=new Path2D('M1329 858 Q1343 849 1359 846 Q1364 846 1368 851 L1368 856 L1373 859 Q1382 865 1395 873 L1405 878 L1411 892 L1336 896 Z');
  const frontVase=new Path2D('M1365 611 L1379 603 L1395 605 L1405 619 L1401 645 L1392 655 L1370 654 L1361 642 Z');
- const heldContacts={
-  0:{kind:'lifted-cup',x:269,y:430,angle:-.17,scale:.79},
-  8:{kind:'spoon',x:916,y:531,angle:-.94,scale:.66},
-  9:{kind:'spoon',x:956,y:518,angle:-2.49,scale:.73}
- };
- function drawCup(x,y,size,tea,tilt=0){
-  g.save();g.translate(x,y);g.rotate(tilt);g.scale(size,size);
-  g.strokeStyle='#cbb99e';g.lineWidth=1.85;g.beginPath();g.ellipse(5.9,.5,3.2,2.4,0,0,Math.PI*2);g.stroke();
-  const glaze=g.createLinearGradient(-6,0,6,0);glaze.addColorStop(0,'#b49a7b');glaze.addColorStop(.44,'#ead8b8');glaze.addColorStop(1,'#d9c6a4');
-  g.fillStyle=glaze;g.beginPath();g.moveTo(-6,-2.5);g.lineTo(6,-2.5);g.quadraticCurveTo(5.6,6.7,0,6.5);g.quadraticCurveTo(-5.5,6.7,-6,-2.5);g.fill();
-  ellipse(0,-2.5,6,2.7,'#eddec2');ellipse(.1,-2.3,4.8,1.82,tea?'#986137':'#54331c');g.restore();
- }
- function drawHeld(person){
-  if(!person.food||person.player)return false;
-  const k=person.table*2+person.chair,p=heldContacts[k];
-  if(!p)return false;
-  g.save();g.globalAlpha=person.opacity;
-  if(p.kind==='lifted-cup'){
-   drawCup(p.x,p.y,p.scale,true,p.angle);
-   // Let the fingers occlude the handle edge so the cup is held, not glued in front.
-   g.beginPath();g.ellipse(p.x-2,p.y+4,3,3,0,0,Math.PI*2);g.clip();paintGuest(person,false);
-  }else{
-   g.translate(p.x,p.y);g.rotate(p.angle);g.scale(p.scale,p.scale);
-   g.strokeStyle='#6d6c62';g.lineWidth=2.6;g.lineCap='round';
-   g.beginPath();g.moveTo(1,0);g.lineTo(15,0);g.stroke();
-   g.strokeStyle='#cdc5ac';g.lineWidth=1.1;g.beginPath();g.moveTo(1.6,-.3);g.lineTo(15.5,-.3);g.stroke();
-   ellipse(17.5,0,4.1,2.45,'#a99f83');ellipse(17.7,-.42,3.1,1.37,'#d7c99f');
-  }
-  g.restore();return true;
- }
+ const fixedOrders=image('fixed-orders.webp');
+ let ordersReady=false;
+ fixedOrders.decode().then(()=>{ordersReady=true;if(ready&&wanted)render();}).catch(e=>console.error('Café table orders',e));
+ // The original sleeve alpha decides the outer edge where it overlaps the soup.
+ // Its tabletop pass must include the cloth below that bowl, not just the rim.
+ const centerCuff=new Path2D('M839 505 L923 505 L926 530 L916 544 L897 570 L839 572 Z');
  function drawRestingArm(person){
   if(person.player)return;
-  const path=restingArms[person.table*2+person.chair];if(!path)return;
+  const key=person.table*2+person.chair,path=key===8?centerCuff:restingArms[key];
+  if(!path)return;
   g.save();g.clip(paths[person.table]);g.clip(path);paintGuest(person,false);g.restore();
  }
- function paintMeal(x,y,person){
-  const size=person.table===4?.75:person.table>=2?1:.52,tea=person.meal%2===1;
-  g.save();g.translate(x,y);g.scale(size,size);g.globalAlpha=person.opacity;
-  ellipse(1,3,20,7,'rgba(53,32,20,.28)');ellipse(0,0,19,7,'#bcb1a0');ellipse(0,-1,18,6.3,'#e5ddc3');ellipse(0,-1,13.3,4.7,'#ccc0a2');
-  if(person.table===4){
-   ellipse(0,-1,13.5,5.9,'#d8c7a3');ellipse(0,-2.5,10.8,4.2,'#b67441');
-   ellipse(0,-3.4,9.6,3.2,'#c9955d');
-   for(const [x,y] of [[-4,-4],[2,-3],[5,-4]])ellipse(x,y,1.35,.72,'#77915b');
-  }else if(person.meal>=2){
-   ellipse(0,-1,9.7,4.8,'#ab6938');ellipse(0,-2,8.9,4,'#d39557');ellipse(1,-3,6.8,2.7,'#af5139');
-   for(let i=0;i<4;i++)ellipse(i*2.9-3,-4+(i%2)*2,.8,.65,'#b66b4b');
-  }else{
-   g.fillStyle='#c38445';g.beginPath();g.moveTo(-9.6,1.5);g.bezierCurveTo(-12,-6,-4,-10,4,-7);g.bezierCurveTo(10,-7,13,-3,9.6,1.4);g.bezierCurveTo(7,2.8,6,-1,3.5,-1);g.bezierCurveTo(-1,-3,-5.7,-1.1,-9.6,1.5);g.fill();
-   g.strokeStyle='#efa95f';g.lineWidth=1.1;
-   for(const dx of [-4,0,4]){g.beginPath();g.moveTo(dx,-7);g.quadraticCurveTo(dx+2,-5,dx+1,-2.4);g.stroke();}
-  }
-  const cupX=person.chair===0?-20:20,cupY=person.table===3&&person.chair===1?-3:-19;
-  ellipse(cupX,cupY+5,9,4,'#6d533b70');ellipse(cupX,cupY+4,9,3.9,'#e6d5b9');
-  if(!(person.table===0&&person.chair===0))drawCup(cupX,cupY,1,tea);
+ function drawFixedOrders(table,people){
+  if(!ordersReady)return;
+  const served=people.filter(p=>p.food&&p.opacity>0&&!p.player);
+  if(!served.length)return;
+  const draw=(slot,opacity)=>{
+   const [x,y,w,h]=mealPositions[table][slot];
+   g.globalAlpha=opacity;
+   g.drawImage(fixedOrders,slot*60,table*42,w,h,x,y,w,h);
+  };
+  g.save();
+  draw(2,Math.max(...served.map(p=>p.opacity)));
+  served.forEach(p=>draw(p.chair,p.opacity));
   g.restore();
  }
  // Continuous front pieces are restored from the empty room, never a rectangle of floor.
@@ -254,6 +223,7 @@
    first.sort((a,b)=>seats[table][a.chair].y-seats[table][b.chair].y).forEach(p=>paintGuest(p));
    g.save();g.clip(paths[table]);g.drawImage(bg,0,0,W,H);g.restore();
    
+   drawFixedOrders(table,people);
    first.forEach(drawRestingArm);
    if(table===3){const near=people.find(p=>p.chair===0&&!p.player);if(near){g.save();g.clip(nearSkirtShoes);paintGuest(near,false);g.restore();}g.save();g.clip(frontVase);g.drawImage(bg,0,0,W,H);g.restore();}
    
@@ -272,7 +242,9 @@
   scene.dataset.fifthGuests=String(guests.filter(p=>p.table===4).length);
   scene.dataset.seated=String(claim.seated&&!clearing);
   scene.dataset.poseSlots=guests.map(p=>p.table*2+p.chair).join(',');
-  scene.dataset.orders='0';
+  const served=ordersReady?guests.filter(p=>p.food&&p.opacity>0):[];
+  scene.dataset.orders=String(served.length);
+  scene.dataset.orderSlots=served.map(p=>p.table*2+p.chair).join(',');
  }
  function hide(){wanted=false;clearing=null;scene.hidden=true;scene.style.display='none';}
  function set(a){wanted=true;seed=a.seed>>>0;minute=a.worldMinutes;claim=a.flags.cafeInteriorV1;
