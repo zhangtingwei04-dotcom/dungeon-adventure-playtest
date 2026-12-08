@@ -49,7 +49,28 @@ const {chromium}=require('playwright'),A=require('node:assert/strict');
   await button('離開第五桌').tap();A.equal(await i.getAttribute('data-fifth-guests'),'0');
   await page.waitForTimeout(400);
   await button('走出咖啡廳').tap();await i.waitFor({state:'hidden'});await c.waitFor({state:'visible'});
+  async function pairFixture(time,kind,slots){
+   await visit(time-2,'clear');
+   await page.evaluate(()=>{const S=DungeonCityCampaignSaveV1,s=S.load(localStorage).state;s.seed=3;if(!S.write(localStorage,s,{replace:true}))throw Error('save');});
+   await page.reload({waitUntil:'domcontentloaded'});
+   await button('走進咖啡廳').tap();await i.waitFor({state:'visible'});
+   const variants=await i.getAttribute('data-variants');
+   A.equal(await i.getAttribute('data-front-right'),kind);
+   A.deepEqual(variants.split(',').filter(x=>/^[67]:/.test(x)).sort(),slots);
+   const before=(await i.evaluate(el=>el.toDataURL()));
+   if(process.env.CAFE_CAPTURE)await cap(kind);
+   await page.reload({waitUntil:'domcontentloaded'});await i.waitFor({state:'visible'});
+   A.equal(await i.getAttribute('data-variants'),variants);
+   A.equal(await i.evaluate(el=>el.toDataURL()),before);
+   if(kind==='couple'){
+    A(variants.includes('9:B'));await button('坐第五桌').tap();A.equal(await i.getAttribute('data-fifth-guests'),'0');
+    const remaining=(await i.getAttribute('data-variants')).split(',');
+    A.deepEqual(remaining,variants.split(',').filter(x=>!/^[89]:/.test(x)));
+   }
+  }
+  await pairFixture(908,'couple',['6:A','7:A']);
+  await pairFixture(1043,'solo',['7:B']);
   await visit(1220,'clear');A.equal(await button('走進咖啡廳').count(),0);
-  A.deepEqual(errors,[]);console.log('PASS game café: enter, original full room, fifth-table handoff, reload, stand, exit, closed hours');
+  A.deepEqual(errors,[]);console.log('PASS game café: full, mixed couple, rust-vest solo, same rendered faces on refresh, fifth-table handoff, exit, closed hours');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

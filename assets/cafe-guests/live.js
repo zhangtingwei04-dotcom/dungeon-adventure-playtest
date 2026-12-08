@@ -3,6 +3,7 @@
  const OPEN=420,LAST_SEATING=1170,CLOSE=1200;
  const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
  const hash=(x)=>{x^=x>>>16;x=Math.imul(x,0x21f0aaad);x^=x>>>15;x=Math.imul(x,0x735a2d97);return (x^(x>>>15))>>>0;};
+ const posesB={"4":{"file":"B-front_left.webp","x":72,"y":500},"1":{"file":"B-rear_left.webp","x":321,"y":366},"9":{"file":"B-center.webp","x":945,"y":416},"3":{"file":"B-rear_right.webp","x":1331,"y":367},"7":{"file":"B-front_right.webp","x":1398,"y":500}};
  function guestsAt(seed,minutes,reservation={}){
   const day=Math.floor(minutes/1440),t=((minutes%1440)+1440)%1440;
   if(t<OPEN||t>=CLOSE)return [];
@@ -18,7 +19,11 @@
     const entries=[first,...(paired?[1-first]:[])].map((chair,i)=>({
      table,chair,type:(type+i)%2,tonal:rand(3),meal:rand(4),served:start+3+rand(6),start,end
     }));
-    if(t<end)guests.push(...entries.map(o=>({...o,food:t>=o.served,opacity:clamp((t-o.start+1)/3)*clamp((o.end-t)/4)})));
+    if(t<end)guests.push(...entries.map(o=>table===3
+      ? {...o,chair:paired?o.chair:1,variant:paired?'A':'B',
+         guestId:paired?(o.chair===0?'front-right-original-woman':'front-right-original-man'):'front-right-rust-vest',
+         partyKind:paired?'couple':'solo',food:t>=o.served,opacity:clamp((t-o.start+1)/3)*clamp((o.end-t)/4)}
+      : {...o,variant:posesB[o.table*2+o.chair]&&hash((seed>>>0)^Math.imul(day+7,39607)^Math.imul(o.table+1,65537)^o.start)%100<53?'B':'A',food:t>=o.served,opacity:clamp((t-o.start+1)/3)*clamp((o.end-t)/4)}));
     start=end+12+rand(58);
    }
   }
@@ -52,6 +57,7 @@
  stage.appendChild(scene);
  const g=scene.getContext('2d'),image=name=>{const i=new Image();i.src=new URL(name,assetRoot).href;return i;};
  const bg=image('live-room.webp'),sheet=image('reference-seats.webp'),restingGuest=image('near-right-resting.webp');
+ const second=Object.fromEntries(Object.entries(posesB).map(([slot,m])=>[slot,{...m,image:image(m.file)}]));
  let seed=0,minute=0,claim={},ready=false,clearing=null,wanted=false;
  // Seat pivots measured on the actual five-table empty plate (continuously aligned to the seat).
  const seats=[
@@ -117,6 +123,10 @@
   const result={canvas,x:left-pad,y:top-pad};footCache.set(key,result);return result;
  }
  function paintGuest(entry,shadow=true){
+  if(entry.variant==='B'){
+   const layer=second[entry.table*2+entry.chair];g.save();g.globalAlpha=entry.opacity;
+   g.drawImage(layer.image,layer.x,layer.y);g.restore();return;
+  }
   const {x,y,h,faces}=seats[entry.table][entry.chair];
   const rightFront=entry.table===3&&entry.chair===1&&!entry.player;
   const pivot=rightFront?[0,0,restingGuest.width,restingGuest.height,.755,.633]:pivots[entry.table*2+entry.chair];
@@ -240,19 +250,25 @@
   for(const table of [0,1,4,2,3]){
    const people=visible.filter(p=>p.table===table);
    if(!people.length)continue;
-   people.sort((a,b)=>seats[table][a.chair].y-seats[table][b.chair].y).forEach(p=>paintGuest(p));
+   const first=people.filter(p=>p.variant!=='B');
+   first.sort((a,b)=>seats[table][a.chair].y-seats[table][b.chair].y).forEach(p=>paintGuest(p));
    g.save();g.clip(paths[table]);g.drawImage(bg,0,0,W,H);g.restore();
    
-   people.forEach(drawRestingArm);
+   first.forEach(drawRestingArm);
    if(table===3){const near=people.find(p=>p.chair===0&&!p.player);if(near){g.save();g.clip(nearSkirtShoes);paintGuest(near,false);g.restore();}g.save();g.clip(frontVase);g.drawImage(bg,0,0,W,H);g.restore();}
    
-   people.forEach(p=>{restoreRail(table,p.chair);restoreFootRail(table,p.chair);});
+   first.forEach(p=>{restoreRail(table,p.chair);restoreFootRail(table,p.chair);});
+   // B is cut in final image coordinates, with the occluding furniture already excluded.
+   people.filter(p=>p.variant==='B').forEach(p=>paintGuest(p));
+   if(table===3){g.save();g.clip(frontVase);g.drawImage(bg,0,0,W,H);g.restore();}
   }
   if(minute%1440>=LAST_SEATING){
    const fade=clamp((minute%1440-LAST_SEATING)/(CLOSE-LAST_SEATING));
    g.fillStyle='rgba(13,18,34,'+(.44*fade)+')';g.fillRect(0,0,W,H);
   }
   scene.dataset.occupants=String(guests.length);
+  scene.dataset.variants=guests.map(p=>p.table*2+p.chair+':'+p.variant).join(',');
+  scene.dataset.frontRight=guests.find(p=>p.table===3)?.partyKind??'empty';
   scene.dataset.fifthGuests=String(guests.filter(p=>p.table===4).length);
   scene.dataset.seated=String(claim.seated&&!clearing);
   scene.dataset.poseSlots=guests.map(p=>p.table*2+p.chair).join(',');
@@ -268,7 +284,7 @@
   const tick=now=>{if(clearing!==fade||!wanted)return;if(now-fade.at>=420){clearing=null;render(now);return;}render(now);requestAnimationFrame(tick);};
   requestAnimationFrame(tick);
  }
- Promise.all([bg,sheet,restingGuest].map(i=>i.decode())).then(()=>{ready=true;if(wanted){render();scene.hidden=false;scene.style.display='block';}}).catch(e=>console.error('Café interior assets',e));
+ Promise.all([bg,sheet,restingGuest,...Object.values(second).map(v=>v.image)].map(i=>i.decode())).then(()=>{ready=true;if(wanted){render();scene.hidden=false;scene.style.display='block';}}).catch(e=>console.error('Café interior assets',e));
  return {set,hide,fade};
  }
  window.DungeonCafeInteriorV1={open,inside,update,toggle};
