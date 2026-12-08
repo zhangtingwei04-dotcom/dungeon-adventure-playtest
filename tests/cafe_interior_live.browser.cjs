@@ -75,6 +75,27 @@ console.log('PASS café schedule: separate tables alternate parties with a vacan
   await button('離開第五桌').tap();A.equal(await i.getAttribute('data-fifth-guests'),'0');
   await page.waitForTimeout(400);
   await button('走出咖啡廳').tap();await i.waitFor({state:'hidden'});await c.waitFor({state:'visible'});
+  async function assertReferenceFood(points){
+   const samples=await i.evaluate(async (el,points)=>{
+    const src=new Image();src.src='./assets/cafe-guests/approved-full-1147.webp';await src.decode();
+    const ref=document.createElement('canvas');ref.width=el.width;ref.height=el.height;
+    const expected=ref.getContext('2d');expected.drawImage(src,0,0);
+    const actual=el.getContext('2d');
+    return points.map(([x,y])=>({
+     x,y,got:[...actual.getImageData(x,y,2,2).data],want:[...expected.getImageData(x,y,2,2).data]
+    }));
+   },points);
+   for(const {x,y,got,want} of samples)A.deepEqual(got,want,`11:47 restaurant food pixels at ${x},${y}`);
+  }
+  await visit(827,'clear');
+  await page.evaluate(()=>{const S=DungeonCityCampaignSaveV1,s=S.load(localStorage).state;s.seed=1;if(!S.write(localStorage,s,{replace:true}))throw Error('save');});
+  await page.reload({waitUntil:'domcontentloaded'});
+  await button('走進咖啡廳').tap();await i.waitFor({state:'visible'});
+  await page.waitForFunction(()=>document.querySelector('#cafeInteriorLive')?.dataset.orderSlots.split(',').includes('8'));
+  A.equal(await i.getAttribute('data-fifth-guests'),'1');
+  A(!(await i.getAttribute('data-reference-panels')).split(',').includes('1'));
+  await assertReferenceFood([[921,542],[916,550],[955,556]]);
+  if(process.env.CAFE_CAPTURE)await cap('approved_food_solo');
   async function pairFixture(time,kind,slots){
    await visit(time-2,'clear');
    await page.evaluate(()=>{const S=DungeonCityCampaignSaveV1,s=S.load(localStorage).state;s.seed=1;if(!S.write(localStorage,s,{replace:true}))throw Error('save');});
@@ -89,6 +110,8 @@ console.log('PASS café schedule: separate tables alternate parties with a vacan
    A.equal(await i.getAttribute('data-variants'),variants);
    A.equal(await i.evaluate(el=>el.toDataURL()),before);
    if(kind==='couple'){
+    A(!(await i.getAttribute('data-reference-panels')).split(',').includes('2'));
+    await assertReferenceFood([[1346,663],[1442,664],[1385,674]]);
     A(variants.includes('9:B'));await page.waitForTimeout(750);await button('坐第五桌').tap();A.equal(await i.getAttribute('data-fifth-guests'),'0');
     const remaining=(await i.getAttribute('data-variants')).split(',');
     A.deepEqual(remaining,variants.split(',').filter(x=>!/^[89]:/.test(x)));

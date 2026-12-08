@@ -70,8 +70,9 @@
   [{x:1226,y:773,h:390,faces:1,pose:[1,2]},{x:1545,y:748,h:410,faces:-1,pose:[0,3]}],
   [{x:850,y:609,h:254,faces:1,pose:[2,1]},{x:1046,y:607,h:257,faces:-1,pose:[3,0]}]
  ];
- // Fixed meal positions in the approved 1672 × 941 composition; third item is shared.
- const mealPositions=[[[255,457,26,23],[319,459,24,22],[283,464,36,20]],[[1283,452,25,26],[1349,449,28,26],[1310,460,36,17]],[[256,641,42,27],[339,642,42,29],[290,662,50,26]],[[1326,647,31,36],[1418,652,48,32],[1355,655,58,33]],[[901,534,39,27],[974,533,40,26],[933,542,46,27]]];
+ // Native positions from the 11:47 source, also used in the mixed/solo renderer.
+ // The third item is shared. See tools/build-cafe-order-atlas.cjs.
+ const mealPositions=[[[255,457,26,23],[319,459,24,22],[283,464,36,20]],[[1283,452,25,26],[1349,449,28,26],[1310,460,36,17]],[[256,641,42,27],[339,642,42,29],[290,662,50,26]],[[1326,647,31,36],[1418,652,48,32],[1355,655,58,33]],[[893,533,39,29],[974,533,40,26],[933,542,46,27]]];
  // Opaque surfaces interpolated in canvas coordinates, restored from the unchanged room art.
  const paths=[
   'M235 475 C237 457 369 455 378 470 L378 478 C363 492 252 492 236 482 Z M294 485 L317 485 L316 544 L330 562 L328 572 L306 563 L282 572 L280 562 L294 545 Z',
@@ -164,7 +165,7 @@
  const restingArms={0:new Path2D('M218 443 Q244 442 259 456 L253 473 Q244 482 225 482 L213 477 Z'),1:new Path2D('M310 441 L369 441 L365 465 Q361 474 347 477 L323 478 Q313 477 306 470 Z'),2:new Path2D('M1237 440 L1279 434 Q1291 448 1290 460 L1316 476 Q1295 483 1271 477 L1239 476 Z'),3:new Path2D('M1338 437 L1391 436 Q1408 448 1403 467 L1392 480 Q1372 482 1341 478 Z'),4:new Path2D('M158 609 Q223 605 270 614 L281 630 Q280 649 262 672 Q229 678 196 672 L158 680 Z'),5:new Path2D('M341 603 L464 613 L464 663 Q437 682 401 689 L345 692 L336 682 L379 670 Q362 657 350 638 Z'),6:new Path2D('M1227 618 Q1263 596 1305 600 L1326 618 Q1346 636 1350 650 Q1351 677 1329 682 Q1315 683 1305 669 Q1287 684 1266 697 Q1248 711 1230 716 Z'),7:new Path2D('M1384 598 L1532 601 L1530 638 L1516 651 Q1513 657 1507 661 Q1504 665 1500 664 Q1488 661 1478 659 L1470 658 Q1457 660 1446 660 Q1427 661 1411 659 Q1399 652 1381 651 Z'),8:new Path2D('M840 510 Q898 503 924 512 L926 532 Q917 552 906 562 Q899 569 886 570 L841 571 Z'),9:new Path2D('M944 503 L1075 503 L1071 565 L1050 566 Q1038 564 1030 561 Q1013 559 1000 558 Q994 561 988 559 Q982 555 985 549 Q991 544 999 542 L993 541 Q981 546 971 550 Q961 549 950 542 Z')};
  const nearSkirtShoes=new Path2D('M1329 858 Q1343 849 1359 846 Q1364 846 1368 851 L1368 856 L1373 859 Q1382 865 1395 873 L1405 878 L1411 892 L1336 896 Z');
  const frontVase=new Path2D('M1365 611 L1379 603 L1395 605 L1405 619 L1401 645 L1392 655 L1370 654 L1361 642 Z');
- const fixedOrders=image('fixed-orders.webp');
+ const fixedOrders=image('approved-orders-1147.png');
  const approvedFull=image('approved-full-1147.webp');
  const approvedLeftSleeve=image('approved-center-left-sleeve.png');
  const loadSleeve=approvedLeftSleeve.decode().catch(e=>console.error('Café approved sleeve',e));
@@ -220,8 +221,9 @@
   g.save();g.clip(paths[person.table]);g.clip(path);paintGuest(person,false);g.restore();
  }
  // In the approved A composition these two cups sit nearer the camera
- // than their guests' sleeves. Other dishes keep their existing depth.
- const cupInFront=p=>p.variant==='A'&&p.chair===1&&(p.table===0||p.table===3);
+ // than their guests' sleeves. For the center-left soup, the final exact
+ // approved cuff (painted after this pass) is the only overlap on the bowl.
+ const orderAfterArms=p=>p.variant==='A'&&(p.chair===1&&(p.table===0||p.table===3)||p.table===4&&p.chair===0);
  function drawFixedOrders(table,people,front=false){
   if(!ordersReady)return;
   const served=people.filter(p=>p.food&&p.opacity>0&&!p.player);
@@ -233,7 +235,7 @@
   };
   g.save();
   if(!front)draw(2,Math.max(...served.map(p=>p.opacity)));
-  served.filter(p=>cupInFront(p)===front).forEach(p=>draw(p.chair,p.opacity));
+  served.filter(p=>orderAfterArms(p)===front).forEach(p=>draw(p.chair,p.opacity));
   g.restore();
  }
  // Continuous front pieces are restored from the empty room, never a rectangle of floor.
