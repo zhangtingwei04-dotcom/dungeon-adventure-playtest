@@ -1,4 +1,4 @@
-const {chromium}=require('playwright'),A=require('node:assert/strict');
+const playwright=require('playwright'),A=require('node:assert/strict');
 // Read the private schedule in isolation without exposing a new gameplay API.
 const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'../assets/cafe-guests/live.js'),'utf8');
 const guestsAt=require('node:vm').runInNewContext(source.split(' const assetRoot=')[0]+' return guestsAt; })()');
@@ -23,7 +23,11 @@ for(const seed of [1,19,647,6836])for(const day of [0,1,9]){
 }
 console.log('PASS café schedule: separate tables alternate parties with a vacancy between groups');
 (async()=>{
- const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/tmp/nora-chrome/chrome',args:['--no-sandbox','--disable-dev-shm-usage']});
+ const engine=process.env.TEST_BROWSER||'chromium';
+ A(['chromium','webkit'].includes(engine),`Unsupported café browser: ${engine}`);
+ const options=engine==='chromium'?{args:['--no-sandbox','--disable-dev-shm-usage']}: {};
+ if(engine==='chromium'&&process.env.CHROME_PATH)options.executablePath=process.env.CHROME_PATH;
+ const browser=await playwright[engine].launch(options);
  const page=await browser.newPage({viewport:{width:932,height:430},deviceScaleFactor:1,hasTouch:true,isMobile:true,reducedMotion:'reduce'});
  const base=(process.env.CAFE_TEST_URL||'http://127.0.0.1:8992/game.html')+'?campaign=city';
  const f=page.frameLocator('#citySceneRenderer'),c=f.locator('.cafe-scene-live'),host=f.locator('#residenceLobbyLive');
@@ -104,11 +108,27 @@ console.log('PASS café schedule: separate tables alternate parties with a vacan
    const variants=await i.getAttribute('data-variants');
    A.equal(await i.getAttribute('data-front-right'),kind);
    A.deepEqual(variants.split(',').filter(x=>/^[67]:/.test(x)).sort(),slots);
+   const rightOrders=async()=> (await i.getAttribute('data-order-slots')).split(',').filter(x=>/^[67]$/.test(x)).sort();
+   const orderSeats=slots.map(x=>x[0]).sort();
+   A.deepEqual(await rightOrders(),orderSeats);
    const before=(await i.evaluate(el=>el.toDataURL()));
    if(process.env.CAFE_CAPTURE)await cap(kind);
    await page.reload({waitUntil:'domcontentloaded'});await i.waitFor({state:'visible'});
    A.equal(await i.getAttribute('data-variants'),variants);
    A.equal(await i.evaluate(el=>el.toDataURL()),before);
+   if(kind==='empty'){
+    A(!(await i.getAttribute('data-reference-panels')).split(',').includes('2'));
+    await assertReferenceFood([[1327,468,-3],[1294,466]]);
+    const vacant=await i.evaluate(async el=>{
+     const bg=new Image();bg.src='./assets/cafe-guests/live-room.webp';await bg.decode();
+     const ref=document.createElement('canvas');ref.width=el.width;ref.height=el.height;
+     const ctx=ref.getContext('2d');ctx.drawImage(bg,0,0);
+     const live=el.getContext('2d');
+     return [[1346,663],[1385,668],[1442,658]].every(([x,y])=>
+      [...ctx.getImageData(x,y,2,2).data].every((v,k)=>v===live.getImageData(x,y,2,2).data[k]));
+    });
+    A(vacant,'empty right-front tabletop must match the unserved base');
+   }
    if(kind==='solo'){
     await page.waitForFunction(()=>document.querySelector('#cafeInteriorLive')?.dataset.orderSlots.split(',').includes('7'));
     await assertReferenceFood([[1442,658,-6],[1385,668,-6]]);
@@ -138,8 +158,8 @@ console.log('PASS café schedule: separate tables alternate parties with a vacan
    const sleeve=new Image();sleeve.src='./assets/cafe-guests/approved-center-left-sleeve.png';await sleeve.decode();
    c.drawImage(sleeve,884,527);
    const live=el.getContext('2d').getImageData(0,0,el.width,el.height).data;
-   let local=0,outside=0;const plateChanges=[0,0,0,0];
-   const plateAreas=[[279,459,324,488],[283,651,348,694],[927,534,987,574],[1352,642,1473,694]];
+   let local=0,outside=0;const plateChanges=[0,0,0,0,0];
+   const plateAreas=[[279,459,324,488],[283,651,348,694],[927,534,987,574],[1352,642,1473,694],[1306,455,1349,482]];
    for(let j=0;j<live.length;j+=4){
     if(live[j]===plain[j]&&live[j+1]===plain[j+1]&&live[j+2]===plain[j+2])continue;
     const x=(j/4)%el.width,y=Math.floor(j/4/el.width);
@@ -148,7 +168,7 @@ console.log('PASS café schedule: separate tables alternate parties with a vacan
     else if(x>=884&&x<926&&y>=527&&y<580)local++;else outside++;
 
    }
-   const aligned=[[300,476,4],[315,677,7],[955,556,6],[1442,664,6],[1385,674,6]].every(([x,y,dy])=>
+   const aligned=[[300,476,4],[315,677,7],[955,556,6],[1442,664,6],[1385,674,6],[1327,471,3]].every(([x,y,dy])=>
     live.slice(((y-dy)*el.width+x)*4,((y-dy)*el.width+x)*4+4).every((v,k)=>v===plain[(y*el.width+x)*4+k]));
    return {aligned,plateChanges,local,outside};
   });
@@ -165,6 +185,7 @@ console.log('PASS café schedule: separate tables alternate parties with a vacan
   A.deepEqual(await i.evaluate(el=>[...el.getContext('2d').getImageData(1441,661,5,5).data]),right);
   console.log('PASS: approved sleeve and localized meal moves are the only changes to the original; table five leaves both sides unchanged');
   await pairFixture(625,'couple',['6:A','7:A']);
+  await pairFixture(674,'empty',[]);
   await pairFixture(687,'solo',['7:B']);
   await visit(1220,'clear');A.equal(await button('走進咖啡廳').count(),0);
   A.deepEqual(errors,[]);console.log('PASS game café: full, mixed couple, rust-vest solo, same rendered faces on refresh, fifth-table handoff, exit, closed hours');

@@ -4,7 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
-const { spawnSync } = require('node:child_process');
+const { execFile, spawnSync } = require('node:child_process');
+const execFileAsync = require('node:util').promisify(execFile);
 const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const out = path.join(root, 'test-results');
@@ -222,6 +223,16 @@ async function run(){
     const odds=await page.evaluate(()=>window.DungeonBattleDodgeCounterV1.odds);
     assert.equal(odds.dodge,.25);assert.equal(odds.counter,.35);
     await page.screenshot({path:path.join(out,browserName+'-monster-counter.png')});
+  });
+  await check('Café customer turnover preserves the approved dishes',async()=>{
+    try{
+      const {stdout,stderr}=await execFileAsync(process.execPath,[path.join(__dirname,'cafe_interior_live.browser.cjs')],{
+        cwd:root,timeout:180000,env:{...process.env,TEST_BROWSER:browserName,CAFE_TEST_URL:base+'/game.html'}
+      });
+      process.stdout.write(stdout);process.stderr.write(stderr);
+    }catch(error){
+      throw new Error((error.stderr||error.stdout||error.message).trim(),{cause:error});
+    }
   });
   await check('No uncaught browser errors or missing local resources',()=>assert.deepEqual(report.errors,[]));
  } finally {
