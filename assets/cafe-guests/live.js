@@ -13,9 +13,11 @@
    let s=hash((seed>>>0)^Math.imul(day+19,0x4adf1)^Math.imul(table+2,0x9e3779b9));
    const rand=(n)=>(s=hash(s+0x85ebca6b))%n;
    let start=OPEN+5+rand(42);
+   // Each table has its own turnover clock and starting party size.
+   let paired=(hash(s^0x63d83595)&1)===1;
    while(start<LAST_SEATING&&start<=t){
     const end=Math.min(CLOSE,start+29+rand(41));
-    const paired=rand(100)<(start>=680&&start<850?60:43),first=rand(2),type=rand(2);
+    const first=rand(2),type=rand(2);
     const entries=[first,...(paired?[1-first]:[])].map((chair,i)=>({
      table,chair,type:(type+i)%2,tonal:rand(3),meal:rand(4),served:start+3+rand(6),start,end
     }));
@@ -25,6 +27,7 @@
          partyKind:paired?'couple':'solo',food:t>=o.served,opacity:clamp((t-o.start+1)/3)*clamp((o.end-t)/4)}
       : {...o,variant:posesB[o.table*2+o.chair]&&hash((seed>>>0)^Math.imul(day+7,39607)^Math.imul(o.table+1,65537)^o.start)%100<53?'B':'A',food:t>=o.served,opacity:clamp((t-o.start+1)/3)*clamp((o.end-t)/4)}));
     start=end+12+rand(58);
+    paired=!paired;
    }
   }
   return guests;

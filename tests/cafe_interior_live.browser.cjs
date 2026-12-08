@@ -1,4 +1,27 @@
 const {chromium}=require('playwright'),A=require('node:assert/strict');
+// Read the private schedule in isolation without exposing a new gameplay API.
+const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'../assets/cafe-guests/live.js'),'utf8');
+const guestsAt=require('node:vm').runInNewContext(source.split(' const assetRoot=')[0]+' return guestsAt; })()');
+for(const seed of [1,19,647,6836])for(const day of [0,1,9]){
+ const last=Array(5), counts=Array(5).fill(0);
+ let mixed=false;
+ for(let t=420;t<1200;t++){
+  const visits=guestsAt(seed,day*1440+t);
+  const sizes=[];
+  for(let table=0;table<5;table++){
+   const group=visits.filter(p=>p.table===table);
+   if(!group.length)continue;
+   sizes.push(group.length);
+   const {start,end}=group[0],prev=last[table];
+   if(prev?.start===start){A.equal(group.length,prev.size);continue;}
+   if(prev){A.equal(group.length,3-prev.size);A(start>=prev.end+12);}
+   last[table]={start,end,size:group.length};counts[table]++;
+  }
+  mixed ||= sizes.includes(1)&&sizes.includes(2);
+ }
+ A(counts.every(n=>n>=4));A(mixed);
+}
+console.log('PASS café schedule: separate tables alternate parties with a vacancy between groups');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/tmp/nora-chrome/chrome',args:['--no-sandbox','--disable-dev-shm-usage']});
  const page=await browser.newPage({viewport:{width:932,height:430},deviceScaleFactor:1,hasTouch:true,isMobile:true,reducedMotion:'reduce'});
@@ -30,7 +53,7 @@ const {chromium}=require('playwright'),A=require('node:assert/strict');
  try{
   await page.goto(base,{waitUntil:'domcontentloaded'});
   await visit(809,'clear');
-  await page.evaluate(()=>{const S=DungeonCityCampaignSaveV1,s=S.load(localStorage).state;s.seed=19;if(!S.write(localStorage,s,{replace:true}))throw Error('save');});
+  await page.evaluate(()=>{const S=DungeonCityCampaignSaveV1,s=S.load(localStorage).state;s.seed=647;if(!S.write(localStorage,s,{replace:true}))throw Error('save');});
   await page.reload({waitUntil:'domcontentloaded'});
   await button('走進咖啡廳').tap();
   const i=page.locator('#cafeInteriorLive');
@@ -54,7 +77,7 @@ const {chromium}=require('playwright'),A=require('node:assert/strict');
   await button('走出咖啡廳').tap();await i.waitFor({state:'hidden'});await c.waitFor({state:'visible'});
   async function pairFixture(time,kind,slots){
    await visit(time-2,'clear');
-   await page.evaluate(()=>{const S=DungeonCityCampaignSaveV1,s=S.load(localStorage).state;s.seed=3;if(!S.write(localStorage,s,{replace:true}))throw Error('save');});
+   await page.evaluate(()=>{const S=DungeonCityCampaignSaveV1,s=S.load(localStorage).state;s.seed=1;if(!S.write(localStorage,s,{replace:true}))throw Error('save');});
    await page.reload({waitUntil:'domcontentloaded'});
    await button('走進咖啡廳').tap();await i.waitFor({state:'visible'});
    const variants=await i.getAttribute('data-variants');
@@ -74,7 +97,7 @@ const {chromium}=require('playwright'),A=require('node:assert/strict');
   await visit(719,'clear');
   await page.evaluate(()=>{
    const S=DungeonCityCampaignSaveV1,s=S.load(localStorage).state;
-   s.seed=1851;if(!S.write(localStorage,s,{replace:true}))throw Error('reference save');
+   s.seed=6836;if(!S.write(localStorage,s,{replace:true}))throw Error('reference save');
   });
   await page.reload({waitUntil:'domcontentloaded'});
   await button('走進咖啡廳').tap();
@@ -108,8 +131,8 @@ const {chromium}=require('playwright'),A=require('node:assert/strict');
   A.deepEqual(await i.evaluate(el=>[...el.getContext('2d').getImageData(251,453,5,5).data]),left);
   A.deepEqual(await i.evaluate(el=>[...el.getContext('2d').getImageData(1441,661,5,5).data]),right);
   console.log('PASS: approved sleeve is the only difference from recovered source; table five leaves both side groups unchanged');
-  await pairFixture(908,'couple',['6:A','7:A']);
-  await pairFixture(1043,'solo',['7:B']);
+  await pairFixture(625,'couple',['6:A','7:A']);
+  await pairFixture(687,'solo',['7:B']);
   await visit(1220,'clear');A.equal(await button('走進咖啡廳').count(),0);
   A.deepEqual(errors,[]);console.log('PASS game café: full, mixed couple, rust-vest solo, same rendered faces on refresh, fifth-table handoff, exit, closed hours');
  }finally{await browser.close();}
