@@ -109,9 +109,13 @@ console.log('PASS café schedule: separate tables alternate parties with a vacan
    await page.reload({waitUntil:'domcontentloaded'});await i.waitFor({state:'visible'});
    A.equal(await i.getAttribute('data-variants'),variants);
    A.equal(await i.evaluate(el=>el.toDataURL()),before);
+   if(kind==='solo'){
+    await page.waitForFunction(()=>document.querySelector('#cafeInteriorLive')?.dataset.orderSlots.split(',').includes('7'));
+    await assertReferenceFood([[1442,658,-6],[1385,668,-6]]);
+   }
    if(kind==='couple'){
     A(!(await i.getAttribute('data-reference-panels')).split(',').includes('2'));
-    await assertReferenceFood([[1346,663],[1442,664],[1385,674]]);
+    await assertReferenceFood([[1346,663],[1442,658,-6],[1385,668,-6]]);
     A(variants.includes('9:B'));await page.waitForTimeout(750);await button('坐第五桌').tap();A.equal(await i.getAttribute('data-fifth-guests'),'0');
     const remaining=(await i.getAttribute('data-variants')).split(',');
     A.deepEqual(remaining,variants.split(',').filter(x=>!/^[89]:/.test(x)));
@@ -134,8 +138,8 @@ console.log('PASS café schedule: separate tables alternate parties with a vacan
    const sleeve=new Image();sleeve.src='./assets/cafe-guests/approved-center-left-sleeve.png';await sleeve.decode();
    c.drawImage(sleeve,884,527);
    const live=el.getContext('2d').getImageData(0,0,el.width,el.height).data;
-   let local=0,outside=0;const plateChanges=[0,0,0];
-   const plateAreas=[[279,459,324,488],[283,651,348,694],[927,534,987,574]];
+   let local=0,outside=0;const plateChanges=[0,0,0,0];
+   const plateAreas=[[279,459,324,488],[283,651,348,694],[927,534,987,574],[1352,642,1473,694]];
    for(let j=0;j<live.length;j+=4){
     if(live[j]===plain[j]&&live[j+1]===plain[j+1]&&live[j+2]===plain[j+2])continue;
     const x=(j/4)%el.width,y=Math.floor(j/4/el.width);
@@ -144,7 +148,7 @@ console.log('PASS café schedule: separate tables alternate parties with a vacan
     else if(x>=884&&x<926&&y>=527&&y<580)local++;else outside++;
 
    }
-   const aligned=[[300,476,4],[315,677,7],[955,556,6]].every(([x,y,dy])=>
+   const aligned=[[300,476,4],[315,677,7],[955,556,6],[1442,664,6],[1385,674,6]].every(([x,y,dy])=>
     live.slice(((y-dy)*el.width+x)*4,((y-dy)*el.width+x)*4+4).every((v,k)=>v===plain[(y*el.width+x)*4+k]));
    return {aligned,plateChanges,local,outside};
   });
@@ -159,7 +163,7 @@ console.log('PASS café schedule: separate tables alternate parties with a vacan
   A.equal(await i.getAttribute('data-fifth-guests'),'0');
   A.deepEqual(await i.evaluate(el=>[...el.getContext('2d').getImageData(251,453,5,5).data]),left);
   A.deepEqual(await i.evaluate(el=>[...el.getContext('2d').getImageData(1441,661,5,5).data]),right);
-  console.log('PASS: approved sleeve and three raised plates are the only changes to the original; table five leaves both sides unchanged');
+  console.log('PASS: approved sleeve and localized meal moves are the only changes to the original; table five leaves both sides unchanged');
   await pairFixture(625,'couple',['6:A','7:A']);
   await pairFixture(687,'solo',['7:B']);
   await visit(1220,'clear');A.equal(await button('走進咖啡廳').count(),0);

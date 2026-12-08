@@ -80,6 +80,11 @@
   2:{dy:-7,grain:[642,672],clear:'M288 678 Q288 671 297 669 Q300 663 312 662 Q321 660 333 666 Q341 670 342 677 Q339 688 316 690 Q293 688 288 678Z'},
   4:{dy:-6,grain:[540,555],clear:'M932 560 Q931 555 937 553 Q942 545 951 545 Q959 541 967 544 Q976 546 979 554 Q983 556 981 563 Q977 570 957 570 Q938 570 932 562Z'}
  };
+ // Shared tray and right cup use these anchors for both solo and paired guests.
+ const rightFrontOrders={
+  1:{dy:-6,grain:[650,675],clear:'M1419 677 Q1418 672 1429 668 L1428 660 Q1427 653 1442 652 Q1453 652 1457 658 Q1466 656 1466 664 Q1464 668 1459 669 Q1467 672 1467 677 Q1463 686 1443 686 Q1423 686 1419 677Z'},
+  2:{dy:-6,grain:[652,677],clear:'M1357 677 Q1355 673 1363 669 Q1365 660 1375 660 Q1383 654 1392 659 Q1401 660 1405 668 Q1412 670 1413 677 Q1411 688 1384 689 Q1363 689 1357 677Z'}
+ };
  // Opaque surfaces interpolated in canvas coordinates, restored from the unchanged room art.
  const paths=[
   'M235 475 C237 457 369 455 378 470 L378 478 C363 492 252 492 236 482 Z M294 485 L317 485 L316 544 L330 562 L328 572 L306 563 L282 572 L280 562 L294 545 Z',
@@ -189,17 +194,22 @@
  const loadApproved=Promise.all([approvedFull.decode(),bg.decode(),loadOrders]).then(()=>{
   const composed=document.createElement('canvas');composed.width=W;composed.height=H;
   const ctx=composed.getContext('2d');ctx.drawImage(approvedFull,0,0);
-  if(ordersReady)for(const [table,{clear,grain}] of Object.entries(raisedPlates)){
+  const adjustments=[
+   ...Object.entries(raisedPlates).map(([table,entry])=>[+table,2,entry]),
+   ...Object.entries(rightFrontOrders).map(([slot,entry])=>[3,+slot,entry])
+  ];
+  if(ordersReady)for(const [table,slot,{clear,grain}] of adjustments){
    const patch=document.createElement('canvas');
-   const [x,y,w,h]=mealPositions[table][2],pad=6;
+   const [x,y,w,h]=mealPositions[table][slot],pad=6;
    patch.width=w+2*pad;patch.height=h+2*pad;
    const pc=patch.getContext('2d');
    pc.translate(pad-x,pad-y);pc.filter='blur(1.25px)';pc.fill(new Path2D(clear));
    pc.filter='none';pc.globalCompositeOperation='source-in';
+   if(table===3)pc.filter="brightness(0.91) saturate(1.12)";
    // The empty plate has a slightly different rim; sample only its tabletop grain.
    pc.drawImage(bg,x-pad,grain[0],patch.width,grain[1]-grain[0],x-pad,y-pad,patch.width,patch.height);
    ctx.drawImage(patch,x-pad,y-pad);
-   drawOrderSprite(ctx,table,2);
+   drawOrderSprite(ctx,table,slot);
   }
   approvedScene=composed;
  }).catch(e=>console.error('Café approved composition',e));
@@ -236,7 +246,7 @@
  let ordersReady=false;
  function drawOrderSprite(ctx,table,slot){
   const [x,y,w,h]=mealPositions[table][slot];
-  const dy=slot===2?(raisedPlates[table]?.dy??0):0;
+  const dy=(table===3?rightFrontOrders[slot]?.dy:slot===2?raisedPlates[table]?.dy:0)??0;
   ctx.drawImage(fixedOrders,slot*60,table*42,w,h,x,y+dy,w,h);
  }
  // The original sleeve alpha decides the outer edge where it overlaps the soup.
