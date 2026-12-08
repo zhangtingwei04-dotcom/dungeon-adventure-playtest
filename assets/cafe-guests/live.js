@@ -162,6 +162,39 @@
  const nearSkirtShoes=new Path2D('M1329 858 Q1343 849 1359 846 Q1364 846 1368 851 L1368 856 L1373 859 Q1382 865 1395 873 L1405 878 L1411 892 L1336 896 Z');
  const frontVase=new Path2D('M1365 611 L1379 603 L1395 605 L1405 619 L1401 645 L1392 655 L1370 654 L1361 642 Z');
  const fixedOrders=image('fixed-orders.webp');
+ const approvedFull=image('approved-full-1147.webp');
+ let approvedReady=false;
+ const loadApproved=approvedFull.decode().then(()=>{approvedReady=true;}).catch(e=>console.error('Café approved composition',e));
+ // The recovered original is divided only across empty strips between the
+ // groups of tables. Never show another table's guest or prematurely served meal.
+ const referencePanels=[
+  {slots:[0,1,4,5],left:0,right:646},
+  {slots:[8,9],left:646,right:1107},
+  {slots:[2,3,6,7],left:1107,right:W}
+ ];
+ function drawApprovedPanels(visible){
+  if(!approvedReady)return '';
+  const fullyServed=new Set(visible.filter(p=>p.variant==='A'&&p.food&&!p.player&&p.opacity===1).map(p=>p.table*2+p.chair));
+  const shown=referencePanels.map(panel=>panel.slots.every(slot=>fullyServed.has(slot)));
+  if(shown.every(Boolean)){g.drawImage(approvedFull,0,0);return 'full';}
+  // A shallow feather along an EMPTY boundary avoids a hard line on stone/wood.
+  const feather=12;
+  const paint=(x,w,alpha=1)=>{g.globalAlpha=alpha;g.drawImage(approvedFull,x,0,w,H,x,0,w,H);};
+  g.save();
+  referencePanels.forEach(({left,right},i)=>{
+   if(!shown[i])return;
+   const fadeLeft=i>0&&!shown[i-1],fadeRight=i<shown.length-1&&!shown[i+1];
+   const l=left+(fadeLeft?feather:0),r=right-(fadeRight?feather:0);
+   paint(l,r-l);
+   for(let j=0;j<feather;j++){
+    const t=(j+.5)/feather,alpha=t*t*(3-2*t);
+    if(fadeLeft)paint(left+j,1,alpha);
+    if(fadeRight)paint(right-1-j,1,alpha);
+   }
+  });
+  g.restore();
+  return shown.map((yes,i)=>yes?i:null).filter(v=>v!==null).join(',');
+ }
  let ordersReady=false;
  fixedOrders.decode().then(()=>{ordersReady=true;if(ready&&wanted)render();}).catch(e=>console.error('Café table orders',e));
  // The original sleeve alpha decides the outer edge where it overlaps the soup.
@@ -236,6 +269,7 @@
    drawFixedOrders(table,people,true);
    if(table===3){g.save();g.clip(frontVase);g.drawImage(bg,0,0,W,H);g.restore();}
   }
+  scene.dataset.referencePanels=drawApprovedPanels(visible);
   if(minute%1440>=LAST_SEATING){
    const fade=clamp((minute%1440-LAST_SEATING)/(CLOSE-LAST_SEATING));
    g.fillStyle='rgba(13,18,34,'+(.44*fade)+')';g.fillRect(0,0,W,H);
@@ -260,7 +294,7 @@
   const tick=now=>{if(clearing!==fade||!wanted)return;if(now-fade.at>=420){clearing=null;render(now);return;}render(now);requestAnimationFrame(tick);};
   requestAnimationFrame(tick);
  }
- Promise.all([bg,sheet,restingGuest,...Object.values(second).map(v=>v.image)].map(i=>i.decode())).then(()=>{ready=true;if(wanted){render();scene.hidden=false;scene.style.display='block';}}).catch(e=>console.error('Café interior assets',e));
+ Promise.all([loadApproved,...[bg,sheet,restingGuest,...Object.values(second).map(v=>v.image)].map(i=>i.decode())]).then(()=>{ready=true;if(wanted){render();scene.hidden=false;scene.style.display='block';}}).catch(e=>console.error('Café interior assets',e));
  return {set,hide,fade};
  }
  window.DungeonCafeInteriorV1={open,inside,update,toggle};

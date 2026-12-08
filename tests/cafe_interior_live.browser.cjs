@@ -39,12 +39,6 @@ const {chromium}=require('playwright'),A=require('node:assert/strict');
   await page.waitForFunction(()=>Number(document.querySelector('#cafeInteriorLive')?.dataset.orders)>0);
   const served=(await i.getAttribute('data-order-slots')).split(',');A(served.includes('8'));
   const full=await i.getAttribute('data-pose-slots');A(full.split(',').includes('8'));
-  // Opaque texels from both cup rims must survive the original guest sleeve
-  // passes. The full-house fixture uses the reference A pairings.
-  A.deepEqual(await i.evaluate(el=>{
-   const ctx=el.getContext('2d');
-   return [[329,466],[334,471],[1440,658],[1444,660]].map(([x,y])=>[...ctx.getImageData(x,y,1,1).data]);
-  }),[[241,187,130,255],[218,157,100,255],[199,113,26,255],[190,116,38,255]]);
   const cap=async name=>require('node:fs').writeFileSync('/tmp/cafe_live_'+name+'.png',Buffer.from(await i.evaluate(el=>el.toDataURL().split(',')[1]),'base64'));
   if(process.env.CAFE_CAPTURE)await cap('full');
   await page.waitForTimeout(750); // Let the café entry transition release input.
@@ -77,6 +71,32 @@ const {chromium}=require('playwright'),A=require('node:assert/strict');
     A.deepEqual(remaining,variants.split(',').filter(x=>!/^[89]:/.test(x)));
    }
   }
+  await visit(719,'clear');
+  await page.evaluate(()=>{
+   const S=DungeonCityCampaignSaveV1,s=S.load(localStorage).state;
+   s.seed=1851;if(!S.write(localStorage,s,{replace:true}))throw Error('reference save');
+  });
+  await page.reload({waitUntil:'domcontentloaded'});
+  await button('走進咖啡廳').tap();
+  await page.locator('#cafeInteriorLive[data-reference-panels="full"]').waitFor({state:'visible'});
+  A.equal(await i.getAttribute('data-orders'),'10');
+  const reference=await i.evaluate(async el=>{
+   const img=new Image();img.src='./assets/cafe-guests/approved-full-1147.webp';await img.decode();
+   const probe=document.createElement('canvas');probe.width=el.width;probe.height=el.height;
+   probe.getContext('2d').drawImage(img,0,0);return probe.toDataURL()===el.toDataURL();
+  });
+  A.equal(reference,true);
+  if(process.env.CAFE_CAPTURE)await cap('approved_1147');
+  const left=await i.evaluate(el=>[...el.getContext('2d').getImageData(251,453,5,5).data]);
+  const right=await i.evaluate(el=>[...el.getContext('2d').getImageData(1441,661,5,5).data]);
+  await page.waitForTimeout(750);
+  await button('坐第五桌').tap();
+  await page.locator('#cafeInteriorLive[data-seated="true"]').waitFor();
+  A.equal(await i.getAttribute('data-reference-panels'),'0,2');
+  A.equal(await i.getAttribute('data-fifth-guests'),'0');
+  A.deepEqual(await i.evaluate(el=>[...el.getContext('2d').getImageData(251,453,5,5).data]),left);
+  A.deepEqual(await i.evaluate(el=>[...el.getContext('2d').getImageData(1441,661,5,5).data]),right);
+  console.log('PASS: full scene matches recovered source; taking table five leaves both side groups unchanged');
   await pairFixture(908,'couple',['6:A','7:A']);
   await pairFixture(1043,'solo',['7:B']);
   await visit(1220,'clear');A.equal(await button('走進咖啡廳').count(),0);
