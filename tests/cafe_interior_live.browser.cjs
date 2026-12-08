@@ -39,8 +39,15 @@ const {chromium}=require('playwright'),A=require('node:assert/strict');
   await page.waitForFunction(()=>Number(document.querySelector('#cafeInteriorLive')?.dataset.orders)>0);
   const served=(await i.getAttribute('data-order-slots')).split(',');A(served.includes('8'));
   const full=await i.getAttribute('data-pose-slots');A(full.split(',').includes('8'));
+  // Opaque texels from both cup rims must survive the original guest sleeve
+  // passes. The full-house fixture uses the reference A pairings.
+  A.deepEqual(await i.evaluate(el=>{
+   const ctx=el.getContext('2d');
+   return [[329,466],[334,471],[1440,658],[1444,660]].map(([x,y])=>[...ctx.getImageData(x,y,1,1).data]);
+  }),[[241,187,130,255],[218,157,100,255],[199,113,26,255],[190,116,38,255]]);
   const cap=async name=>require('node:fs').writeFileSync('/tmp/cafe_live_'+name+'.png',Buffer.from(await i.evaluate(el=>el.toDataURL().split(',')[1]),'base64'));
   if(process.env.CAFE_CAPTURE)await cap('full');
+  await page.waitForTimeout(750); // Let the café entry transition release input.
   await button('坐第五桌').tap();
   A.equal(await i.getAttribute('data-seated'),'true');A.equal(await i.getAttribute('data-fifth-guests'),'0');
   A.deepEqual((await i.getAttribute('data-order-slots')).split(','),served.filter(x=>+x<8));
@@ -65,7 +72,7 @@ const {chromium}=require('playwright'),A=require('node:assert/strict');
    A.equal(await i.getAttribute('data-variants'),variants);
    A.equal(await i.evaluate(el=>el.toDataURL()),before);
    if(kind==='couple'){
-    A(variants.includes('9:B'));await button('坐第五桌').tap();A.equal(await i.getAttribute('data-fifth-guests'),'0');
+    A(variants.includes('9:B'));await page.waitForTimeout(750);await button('坐第五桌').tap();A.equal(await i.getAttribute('data-fifth-guests'),'0');
     const remaining=(await i.getAttribute('data-variants')).split(',');
     A.deepEqual(remaining,variants.split(',').filter(x=>!/^[89]:/.test(x)));
    }

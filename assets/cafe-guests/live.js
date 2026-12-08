@@ -173,7 +173,10 @@
   if(!path)return;
   g.save();g.clip(paths[person.table]);g.clip(path);paintGuest(person,false);g.restore();
  }
- function drawFixedOrders(table,people){
+ // In the approved A composition these two cups sit nearer the camera
+ // than their guests' sleeves. Other dishes keep their existing depth.
+ const cupInFront=p=>p.variant==='A'&&p.chair===1&&(p.table===0||p.table===3);
+ function drawFixedOrders(table,people,front=false){
   if(!ordersReady)return;
   const served=people.filter(p=>p.food&&p.opacity>0&&!p.player);
   if(!served.length)return;
@@ -183,8 +186,8 @@
    g.drawImage(fixedOrders,slot*60,table*42,w,h,x,y,w,h);
   };
   g.save();
-  draw(2,Math.max(...served.map(p=>p.opacity)));
-  served.forEach(p=>draw(p.chair,p.opacity));
+  if(!front)draw(2,Math.max(...served.map(p=>p.opacity)));
+  served.filter(p=>cupInFront(p)===front).forEach(p=>draw(p.chair,p.opacity));
   g.restore();
  }
  // Continuous front pieces are restored from the empty room, never a rectangle of floor.
@@ -230,6 +233,7 @@
    first.forEach(p=>{restoreRail(table,p.chair);restoreFootRail(table,p.chair);});
    // B is cut in final image coordinates, with the occluding furniture already excluded.
    people.filter(p=>p.variant==='B').forEach(p=>paintGuest(p));
+   drawFixedOrders(table,people,true);
    if(table===3){g.save();g.clip(frontVase);g.drawImage(bg,0,0,W,H);g.restore();}
   }
   if(minute%1440>=LAST_SEATING){
