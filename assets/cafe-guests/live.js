@@ -73,6 +73,13 @@
  // Native positions from the 11:47 source, also used in the mixed/solo renderer.
  // The third item is shared. See tools/build-cafe-order-atlas.cjs.
  const mealPositions=[[[255,457,26,23],[319,459,24,22],[283,464,36,20]],[[1283,452,25,26],[1349,449,28,26],[1310,460,36,17]],[[256,641,42,27],[339,642,42,29],[290,662,50,26]],[[1326,647,31,36],[1418,652,48,32],[1355,655,58,33]],[[893,533,39,29],[974,533,40,26],[933,542,46,27]]];
+ // Small vertical adjustment to the shared plates only, in scene pixels.
+ // The paths clear the old baked plates and their shadows from the reference.
+ const raisedPlates={
+  0:{dy:-4,grain:[464,479],clear:'M283 477 Q283 471 288 470 Q291 465 301 464 Q311 464 316 471 Q321 472 319 479 Q315 484 300 484 Q286 483 283 477Z'},
+  2:{dy:-7,grain:[642,672],clear:'M288 678 Q288 671 297 669 Q300 663 312 662 Q321 660 333 666 Q341 670 342 677 Q339 688 316 690 Q293 688 288 678Z'},
+  4:{dy:-6,grain:[540,555],clear:'M932 560 Q931 555 937 553 Q942 545 951 545 Q959 541 967 544 Q976 546 979 554 Q983 556 981 563 Q977 570 957 570 Q938 570 932 562Z'}
+ };
  // Opaque surfaces interpolated in canvas coordinates, restored from the unchanged room art.
  const paths=[
   'M235 475 C237 457 369 455 378 470 L378 478 C363 492 252 492 236 482 Z M294 485 L317 485 L316 544 L330 562 L328 572 L306 563 L282 572 L280 562 L294 545 Z',
@@ -177,8 +184,25 @@
   if(!guest)return;
   g.save();g.globalAlpha=guest.opacity;g.drawImage(approvedLeftSleeve,884,527);g.restore();
  }
- let approvedReady=false;
- const loadApproved=approvedFull.decode().then(()=>{approvedReady=true;}).catch(e=>console.error('Café approved composition',e));
+ let approvedScene=null;
+ const loadOrders=fixedOrders.decode().then(()=>{ordersReady=true;}).catch(e=>console.error('Café table orders',e));
+ const loadApproved=Promise.all([approvedFull.decode(),bg.decode(),loadOrders]).then(()=>{
+  const composed=document.createElement('canvas');composed.width=W;composed.height=H;
+  const ctx=composed.getContext('2d');ctx.drawImage(approvedFull,0,0);
+  if(ordersReady)for(const [table,{clear,grain}] of Object.entries(raisedPlates)){
+   const patch=document.createElement('canvas');
+   const [x,y,w,h]=mealPositions[table][2],pad=6;
+   patch.width=w+2*pad;patch.height=h+2*pad;
+   const pc=patch.getContext('2d');
+   pc.translate(pad-x,pad-y);pc.filter='blur(1.25px)';pc.fill(new Path2D(clear));
+   pc.filter='none';pc.globalCompositeOperation='source-in';
+   // The empty plate has a slightly different rim; sample only its tabletop grain.
+   pc.drawImage(bg,x-pad,grain[0],patch.width,grain[1]-grain[0],x-pad,y-pad,patch.width,patch.height);
+   ctx.drawImage(patch,x-pad,y-pad);
+   drawOrderSprite(ctx,table,2);
+  }
+  approvedScene=composed;
+ }).catch(e=>console.error('Café approved composition',e));
  // The recovered original is divided only across empty strips between the
  // groups of tables. Never show another table's guest or prematurely served meal.
  const referencePanels=[
@@ -187,13 +211,13 @@
   {slots:[2,3,6,7],left:1107,right:W}
  ];
  function drawApprovedPanels(visible){
-  if(!approvedReady)return '';
+  if(!approvedScene)return '';
   const fullyServed=new Set(visible.filter(p=>p.variant==='A'&&p.food&&!p.player&&p.opacity===1).map(p=>p.table*2+p.chair));
   const shown=referencePanels.map(panel=>panel.slots.every(slot=>fullyServed.has(slot)));
-  if(shown.every(Boolean)){g.drawImage(approvedFull,0,0);return 'full';}
+  if(shown.every(Boolean)){g.drawImage(approvedScene,0,0);return 'full';}
   // A shallow feather along an EMPTY boundary avoids a hard line on stone/wood.
   const feather=12;
-  const paint=(x,w,alpha=1)=>{g.globalAlpha=alpha;g.drawImage(approvedFull,x,0,w,H,x,0,w,H);};
+  const paint=(x,w,alpha=1)=>{g.globalAlpha=alpha;g.drawImage(approvedScene,x,0,w,H,x,0,w,H);};
   g.save();
   referencePanels.forEach(({left,right},i)=>{
    if(!shown[i])return;
@@ -210,7 +234,11 @@
   return shown.map((yes,i)=>yes?i:null).filter(v=>v!==null).join(',');
  }
  let ordersReady=false;
- fixedOrders.decode().then(()=>{ordersReady=true;if(ready&&wanted)render();}).catch(e=>console.error('Café table orders',e));
+ function drawOrderSprite(ctx,table,slot){
+  const [x,y,w,h]=mealPositions[table][slot];
+  const dy=slot===2?(raisedPlates[table]?.dy??0):0;
+  ctx.drawImage(fixedOrders,slot*60,table*42,w,h,x,y+dy,w,h);
+ }
  // The original sleeve alpha decides the outer edge where it overlaps the soup.
  // Its tabletop pass must include the cloth below that bowl, not just the rim.
  const centerCuff=new Path2D('M839 505 L923 505 L926 530 L916 544 L897 570 L839 572 Z');
@@ -229,9 +257,8 @@
   const served=people.filter(p=>p.food&&p.opacity>0&&!p.player);
   if(!served.length)return;
   const draw=(slot,opacity)=>{
-   const [x,y,w,h]=mealPositions[table][slot];
    g.globalAlpha=opacity;
-   g.drawImage(fixedOrders,slot*60,table*42,w,h,x,y,w,h);
+   drawOrderSprite(g,table,slot);
   };
   g.save();
   if(!front)draw(2,Math.max(...served.map(p=>p.opacity)));
