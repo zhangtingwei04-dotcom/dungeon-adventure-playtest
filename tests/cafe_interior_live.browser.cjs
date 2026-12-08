@@ -83,9 +83,20 @@ const {chromium}=require('playwright'),A=require('node:assert/strict');
   const reference=await i.evaluate(async el=>{
    const img=new Image();img.src='./assets/cafe-guests/approved-full-1147.webp';await img.decode();
    const probe=document.createElement('canvas');probe.width=el.width;probe.height=el.height;
-   probe.getContext('2d').drawImage(img,0,0);return probe.toDataURL()===el.toDataURL();
+   const c=probe.getContext('2d');c.drawImage(img,0,0);
+   const plain=c.getImageData(0,0,el.width,el.height).data;
+   const sleeve=new Image();sleeve.src='./assets/cafe-guests/approved-center-left-sleeve.png';await sleeve.decode();
+   c.drawImage(sleeve,884,527);
+   const live=el.getContext('2d').getImageData(0,0,el.width,el.height).data;
+   let local=0,outside=0;
+   for(let j=0;j<live.length;j+=4){
+    if(live[j]===plain[j]&&live[j+1]===plain[j+1]&&live[j+2]===plain[j+2])continue;
+    const x=(j/4)%el.width,y=Math.floor(j/4/el.width);
+    if(x>=884&&x<926&&y>=527&&y<580)local++;else outside++;
+   }
+   return {exact:probe.toDataURL()===el.toDataURL(),local,outside};
   });
-  A.equal(reference,true);
+  A.equal(reference.exact,true);A.equal(reference.outside,0);A(reference.local>0);
   if(process.env.CAFE_CAPTURE)await cap('approved_1147');
   const left=await i.evaluate(el=>[...el.getContext('2d').getImageData(251,453,5,5).data]);
   const right=await i.evaluate(el=>[...el.getContext('2d').getImageData(1441,661,5,5).data]);
@@ -96,7 +107,7 @@ const {chromium}=require('playwright'),A=require('node:assert/strict');
   A.equal(await i.getAttribute('data-fifth-guests'),'0');
   A.deepEqual(await i.evaluate(el=>[...el.getContext('2d').getImageData(251,453,5,5).data]),left);
   A.deepEqual(await i.evaluate(el=>[...el.getContext('2d').getImageData(1441,661,5,5).data]),right);
-  console.log('PASS: full scene matches recovered source; taking table five leaves both side groups unchanged');
+  console.log('PASS: approved sleeve is the only difference from recovered source; table five leaves both side groups unchanged');
   await pairFixture(908,'couple',['6:A','7:A']);
   await pairFixture(1043,'solo',['7:B']);
   await visit(1220,'clear');A.equal(await button('走進咖啡廳').count(),0);

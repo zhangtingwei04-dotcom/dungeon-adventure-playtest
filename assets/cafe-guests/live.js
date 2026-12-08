@@ -163,6 +163,16 @@
  const frontVase=new Path2D('M1365 611 L1379 603 L1395 605 L1405 619 L1401 645 L1392 655 L1370 654 L1361 642 Z');
  const fixedOrders=image('fixed-orders.webp');
  const approvedFull=image('approved-full-1147.webp');
+ const approvedLeftSleeve=image('approved-center-left-sleeve.png');
+ const loadSleeve=approvedLeftSleeve.decode().catch(e=>console.error('Café approved sleeve',e));
+ // Exact texture and alpha from the accepted sleeve trial, in scene coordinates.
+ // Paint after the reference panels, so the 11:47 soup never needs to move.
+ function drawApprovedLeftSleeve(visible){
+  if(!approvedLeftSleeve.complete||!approvedLeftSleeve.naturalWidth)return;
+  const guest=visible.find(p=>p.table===4&&p.chair===0&&p.variant==='A'&&p.opacity>0);
+  if(!guest)return;
+  g.save();g.globalAlpha=guest.opacity;g.drawImage(approvedLeftSleeve,884,527);g.restore();
+ }
  let approvedReady=false;
  const loadApproved=approvedFull.decode().then(()=>{approvedReady=true;}).catch(e=>console.error('Café approved composition',e));
  // The recovered original is divided only across empty strips between the
@@ -270,6 +280,7 @@
    if(table===3){g.save();g.clip(frontVase);g.drawImage(bg,0,0,W,H);g.restore();}
   }
   scene.dataset.referencePanels=drawApprovedPanels(visible);
+  drawApprovedLeftSleeve(visible);
   if(minute%1440>=LAST_SEATING){
    const fade=clamp((minute%1440-LAST_SEATING)/(CLOSE-LAST_SEATING));
    g.fillStyle='rgba(13,18,34,'+(.44*fade)+')';g.fillRect(0,0,W,H);
@@ -294,7 +305,7 @@
   const tick=now=>{if(clearing!==fade||!wanted)return;if(now-fade.at>=420){clearing=null;render(now);return;}render(now);requestAnimationFrame(tick);};
   requestAnimationFrame(tick);
  }
- Promise.all([loadApproved,...[bg,sheet,restingGuest,...Object.values(second).map(v=>v.image)].map(i=>i.decode())]).then(()=>{ready=true;if(wanted){render();scene.hidden=false;scene.style.display='block';}}).catch(e=>console.error('Café interior assets',e));
+ Promise.all([loadApproved,loadSleeve,...[bg,sheet,restingGuest,...Object.values(second).map(v=>v.image)].map(i=>i.decode())]).then(()=>{ready=true;if(wanted){render();scene.hidden=false;scene.style.display='block';}}).catch(e=>console.error('Café interior assets',e));
  return {set,hide,fade};
  }
  window.DungeonCafeInteriorV1={open,inside,update,toggle};
