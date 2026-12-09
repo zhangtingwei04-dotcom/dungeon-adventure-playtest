@@ -1,6 +1,7 @@
 (() => {
  'use strict';
  const OPEN=420,LAST_SEATING=1170,CLOSE=1200,CLEAR_MINUTES=2;
+ const ARRIVAL_MS=1000,ARRIVAL_ALPHA=.32;
  const DISH_FADE_MS=230,GUEST_DELAY_MS=380,GUEST_FADE_MS=520,EXIT_MS=GUEST_DELAY_MS+GUEST_FADE_MS;
  const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
  const hash=(x)=>{x^=x>>>16;x=Math.imul(x,0x21f0aaad);x^=x>>>15;x=Math.imul(x,0x735a2d97);return (x^(x>>>15))>>>0;};
@@ -25,8 +26,8 @@
     if(t<end)guests.push(...entries.map(o=>table===3
       ? {...o,chair:paired?o.chair:1,variant:paired?'A':'B',
          guestId:paired?(o.chair===0?'front-right-original-woman':'front-right-original-man'):'front-right-rust-vest',
-         partyKind:paired?'couple':'solo',food:t>=o.served,opacity:clamp((t-o.start+1)/3)}
-      : {...o,variant:posesB[o.table*2+o.chair]&&hash((seed>>>0)^Math.imul(day+7,39607)^Math.imul(o.table+1,65537)^o.start)%100<53?'B':'A',food:t>=o.served,opacity:clamp((t-o.start+1)/3)}));
+         partyKind:paired?'couple':'solo',food:t>=o.served,opacity:1}
+      : {...o,variant:posesB[o.table*2+o.chair]&&hash((seed>>>0)^Math.imul(day+7,39607)^Math.imul(o.table+1,65537)^o.start)%100<53?'B':'A',food:t>=o.served,opacity:1}));
     start=end+12+rand(58);
     paired=!paired;
    }
@@ -74,7 +75,19 @@
  const bg=image('live-room.webp'),sheet=image('reference-seats.webp'),restingGuest=image('near-right-resting.webp');
  const second=Object.fromEntries(Object.entries(posesB).map(([slot,m])=>[slot,{...m,image:image(m.file)}]));
  let seed=0,minute=0,claim={},ready=false,clearing=null,wanted=false;
- let staff=null,serviceEpisode=null,witness=null;
+ let staff=null,serviceEpisode=null,witness=null,arrival=null;
+ function startArrival(parties){
+  if(!parties.length)return;
+  const a={at:performance.now(),parties:new Set(parties.map(p=>partyKey(p)))};
+  arrival=a;
+  const paint=now=>{
+   if(!wanted||arrival!==a)return;
+   if(now-a.at>=ARRIVAL_MS||reduced()){arrival=null;render(now);return;}
+   render(now);requestAnimationFrame(paint);
+  };
+  requestAnimationFrame(paint);
+ }
+ const partyKey=p=>p.table+':'+p.start;
  const staffReady=(window.DungeonCafeStaffV1?.create(g,bg)??Promise.resolve(null)).then(paint=>{staff=paint;})
   .catch(error=>console.error('Café service art',error));
  const smooth=(a,b,n)=>{const q=clamp((n-a)/(b-a));return q*q*(3-2*q);};
@@ -368,6 +381,10 @@
   const episode=serviceEpisode, since=episode?now-episode.at:0;
   if(episode?.kind==='clear')replaced.add(episode.table);
   let visible=[...guests.filter(p=>!replaced.has(p.table)),...(clearing?.party.map(p=>leaving(p,elapsed))||[])];
+  if(arrival){
+   const alpha=ARRIVAL_ALPHA+(1-ARRIVAL_ALPHA)*smooth(0,ARRIVAL_MS,now-arrival.at);
+   visible=visible.map(p=>arrival.parties.has(partyKey(p))?{...p,opacity:alpha}:p);
+  }
   if(episode?.kind==='serve'){
    const onTable=smooth(1560,1690,since);
    visible=visible.map(p=>p.table===episode.table&&episode.party.some(a=>a.chair===p.chair)?{...p,food:p.food&&onTable>0,dishOpacity:p.dishOpacity*onTable}:p);
@@ -415,6 +432,7 @@
    g.fillStyle='rgba(13,18,34,'+(.44*fade)+')';g.fillRect(0,0,W,H);
   }
   scene.dataset.occupants=String(active.length);
+  scene.dataset.guestAlpha=active.map(p=>(p.table*2+p.chair)+':'+p.opacity.toFixed(3)).join(',');
   scene.dataset.variants=active.map(p=>p.table*2+p.chair+':'+p.variant).join(',');
   scene.dataset.frontRight=active.find(p=>p.table===3)?.partyKind??'empty';
   scene.dataset.fifthGuests=String(active.filter(p=>p.table===4).length);
@@ -424,7 +442,7 @@
   scene.dataset.orders=String(served.length);
   scene.dataset.orderSlots=served.map(p=>p.table*2+p.chair).join(',');
  }
- function hide(){wanted=false;clearing=null;serviceEpisode=null;witness=null;scene.dataset.centerService='idle';scene.dataset.centerStaff='false';scene.hidden=true;scene.style.display='none';}
+ function hide(){wanted=false;clearing=null;serviceEpisode=null;witness=null;arrival=null;scene.dataset.centerService='idle';scene.dataset.centerStaff='false';scene.hidden=true;scene.style.display='none';}
  const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
  function set(a){
   const next=a.worldMinutes, nextSeed=a.seed>>>0, nextClaim=a.flags.cafeInteriorV1;
@@ -434,6 +452,10 @@
      &&next>witness.minute&&Math.floor(witness.minute/1440)===Math.floor(next/1440);
   if(canPlay){
    const before=witness.guests;
+   // Animate only guests whose party just arrived while the player was here.
+   // Existing guests and refreshed views start fully drawn.
+   const seen=new Set(before.map(partyKey));
+   startArrival(current.filter(p=>!seen.has(partyKey(p))&&next%1440===p.start));
    if(serviceEpisode)serviceEpisode=null;
    if(staff){
     // One waiter at a time. Resolve simultaneous events in fixed table order.
@@ -476,7 +498,7 @@
   if(ready&&party.some(p=>p.opacity||p.dishOpacity)&&!reduced())animateDeparture(party,true);
  }
  Promise.all([staffReady,loadApproved,loadSleeve,...[bg,sheet,restingGuest,...Object.values(second).map(v=>v.image)].map(i=>i.decode())]).then(()=>{ready=true;if(wanted){render();scene.hidden=false;scene.style.display='block';}}).catch(e=>console.error('Café interior assets',e));
- return {set,hide,fade,busy:()=>!!(clearing?.fifth||serviceEpisode)};
+ return {set,hide,fade,busy:()=>!!(clearing?.fifth||serviceEpisode||arrival)};
  }
  window.DungeonCafeInteriorV1={open,inside,update,toggle,waitMinutes};
 })();

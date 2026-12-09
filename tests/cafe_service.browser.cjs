@@ -7,10 +7,11 @@ function fixture(table,kind){
   const at=(all,t)=>all.filter(p=>p.table===t);
   const event=(t)=>{
    const old=at(before,t),next=at(after,t);
+   if(!old.length&&next.length&&next[0].start===minute)return next.length===1?'solo-arrival':'pair-arrival';
    if(old.length&&!next.length&&old.some(p=>p.food))return 'clear';
    if(old[0]?.start===next[0]?.start&&next.some(p=>p.food&&!old.some(o=>o.chair===p.chair&&o.food)))return 'serve';
   };
-  if(event(table)===kind&&[0,1,2,3,4].every(t=>t===table||!event(t))&&at(before,table).every(p=>p.food===(kind==='clear')))return {seed,minute};
+  if(event(table)===kind&&[0,1,2,3,4].every(t=>t===table||(!kind.endsWith('arrival')&&event(t)?.endsWith('arrival'))||!event(t))&&at(before,table).every(p=>p.food===(kind==='clear')))return {seed,minute};
  }
  throw Error('No suitable fixture: '+table+' '+kind);
 }
@@ -43,7 +44,7 @@ function fixture(table,kind){
    await p.waitForTimeout(650);
   };
   await p.clock.install();
-  for(const table of process.env.CAFE_TABLES?process.env.CAFE_TABLES.split(',').map(Number):[0,1,2,3,4])for(const kind of ['serve','clear']){
+  if(!process.env.CAFE_ARRIVALS_ONLY)for(const table of process.env.CAFE_TABLES?process.env.CAFE_TABLES.split(',').map(Number):[0,1,2,3,4])for(const kind of ['serve','clear']){
    await state(fixture(table,kind));
    await p.clock.pauseAt(await p.evaluate(()=>Date.now())+100);
    const wait=n=>p.clock.fastForward(n);
@@ -70,6 +71,35 @@ function fixture(table,kind){
    A.equal(await data('center-service'),'idle');
    if(kind==='clear'){A.deepEqual(await matching('pose-slots',table),[]);A.deepEqual(await matching('order-slots',table),[]);}
    console.log('PASS café '+table+' '+kind);
+  }
+  for(const [table,kind] of [[2,'solo-arrival'],[3,'pair-arrival'],[4,'pair-arrival']]){
+   const f=fixture(table,kind);
+   await state(f);
+   await p.clock.pauseAt(await p.evaluate(()=>Date.now())+100);
+   await p.clock.fastForward(500);
+   const alphas=async ()=>Object.fromEntries((await data('guest-alpha')).split(',').filter(Boolean).map(pair=>pair.split(':').map(Number)));
+   const here=a=>Object.entries(a).filter(([slot])=>Math.floor(+slot/2)===table).map(([,alpha])=>alpha);
+   const other=a=>Object.fromEntries(Object.entries(a).filter(([slot])=>Math.floor(+slot/2)!==table));
+   const cap=()=>canvas.evaluate(el=>el.toDataURL());
+   const before=await alphas();
+   A.deepEqual(here(before),[]);A(Object.values(before).every(v=>v===1));
+   await click(btn('稍等片刻'));
+   A.equal(await data('center-minute'),String(f.minute));
+   const begun=await alphas(),start=here(begun);
+   A.equal(start.length,kind==='solo-arrival'?1:2);
+   A(start.every(v=>v===start[0]&&v>0&&v<.5));A.deepEqual(other(begun),other(before));
+   const shot=await cap();
+   await p.clock.fastForward(430);
+   const mid=here(await alphas());A(mid.every(v=>v===mid[0]&&v>start[0]&&v<1));
+   A.notEqual(await cap(),shot,'guest pixels should fade, not just labels');
+   A.equal(await data('center-minute'),String(f.minute));
+   if(table===4){await p.clock.resume();await p.reload({waitUntil:'domcontentloaded'});await canvas.waitFor({state:'visible'});}
+   else{await p.clock.fastForward(700);await p.clock.resume();}
+   const done=await alphas();
+   A.deepEqual(here(done),start.map(()=>1));A.deepEqual(other(done),other(before));
+   A.equal(await data('center-minute'),String(f.minute));
+   A.equal((await matching('order-slots',table)).length,0);
+   console.log('PASS café '+table+' '+kind+' at unchanged game minute');
   }
   A.deepEqual(issues,[]);
  }finally{await b.close();}
