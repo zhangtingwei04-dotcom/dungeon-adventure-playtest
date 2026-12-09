@@ -158,21 +158,22 @@ console.log('PASS café schedule: separate tables alternate parties with a vacan
    const sleeve=new Image();sleeve.src='./assets/cafe-guests/approved-center-left-sleeve.png';await sleeve.decode();
    c.drawImage(sleeve,884,527);
    const live=el.getContext('2d').getImageData(0,0,el.width,el.height).data;
-   let local=0,outside=0;const plateChanges=[0,0,0,0,0];
+   let local=0,outside=0,owner=0;const plateChanges=[0,0,0,0,0];
    const plateAreas=[[279,459,324,488],[283,651,348,694],[927,534,987,574],[1352,642,1473,694],[1306,455,1349,482]];
    for(let j=0;j<live.length;j+=4){
     if(live[j]===plain[j]&&live[j+1]===plain[j+1]&&live[j+2]===plain[j+2])continue;
     const x=(j/4)%el.width,y=Math.floor(j/4/el.width);
     const plate=plateAreas.findIndex(([l,t,r,b])=>x>=l&&x<r&&y>=t&&y<b);
     if(plate>=0)plateChanges[plate]++;
-    else if(x>=884&&x<926&&y>=527&&y<580)local++;else outside++;
+    else if(x>=884&&x<926&&y>=527&&y<580)local++;
+    else if(x>=890&&x<=960&&y>=289&&y<419)owner++;else outside++;
 
    }
    const aligned=[[300,476,4],[315,677,7],[955,556,6],[1442,664,6],[1385,674,6],[1327,471,3]].every(([x,y,dy])=>
     live.slice(((y-dy)*el.width+x)*4,((y-dy)*el.width+x)*4+4).every((v,k)=>v===plain[(y*el.width+x)*4+k]));
-   return {aligned,plateChanges,local,outside};
+   return {aligned,plateChanges,local,outside,owner};
   });
-  A.equal(reference.aligned,true);A.equal(reference.outside,0);A(reference.local>0);A(reference.plateChanges.every(n=>n>50));
+  A.equal(reference.aligned,true);A.equal(reference.outside,0);A(reference.owner>1000);A(reference.local>0);A(reference.plateChanges.every(n=>n>50));
   if(process.env.CAFE_CAPTURE)await cap('approved_1147');
   const left=await i.evaluate(el=>[...el.getContext('2d').getImageData(251,453,5,5).data]);
   const right=await i.evaluate(el=>[...el.getContext('2d').getImageData(1441,661,5,5).data]);
@@ -183,7 +184,7 @@ console.log('PASS café schedule: separate tables alternate parties with a vacan
   A.equal(await i.getAttribute('data-fifth-guests'),'0');
   A.deepEqual(await i.evaluate(el=>[...el.getContext('2d').getImageData(251,453,5,5).data]),left);
   A.deepEqual(await i.evaluate(el=>[...el.getContext('2d').getImageData(1441,661,5,5).data]),right);
-  console.log('PASS: approved sleeve and localized meal moves are the only changes to the original; table five leaves both sides unchanged');
+  console.log('PASS: owner, approved sleeve and localized meal moves are the only changes to the original; table five leaves both sides unchanged');
   await pairFixture(625,'couple',['6:A','7:A']);
   await pairFixture(674,'empty',[]);
   await pairFixture(687,'solo',['7:B']);

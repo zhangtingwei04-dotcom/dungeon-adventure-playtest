@@ -1,6 +1,7 @@
 (() => {
  'use strict';
- const OPEN=420,LAST_SEATING=1170,CLOSE=1200;
+ const OPEN=420,LAST_SEATING=1170,CLOSE=1200,CLEAR_MINUTES=2;
+ const DISH_FADE_MS=230,GUEST_DELAY_MS=380,GUEST_FADE_MS=520,EXIT_MS=GUEST_DELAY_MS+GUEST_FADE_MS;
  const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
  const hash=(x)=>{x^=x>>>16;x=Math.imul(x,0x21f0aaad);x^=x>>>15;x=Math.imul(x,0x735a2d97);return (x^(x>>>15))>>>0;};
  const posesB={"4":{"file":"B-front_left.webp","x":72,"y":500},"1":{"file":"B-rear_left.webp","x":321,"y":366},"9":{"file":"B-center.webp","x":945,"y":416},"3":{"file":"B-rear_right.webp","x":1331,"y":367},"7":{"file":"B-front_right.webp","x":1398,"y":500}};
@@ -24,17 +25,28 @@
     if(t<end)guests.push(...entries.map(o=>table===3
       ? {...o,chair:paired?o.chair:1,variant:paired?'A':'B',
          guestId:paired?(o.chair===0?'front-right-original-woman':'front-right-original-man'):'front-right-rust-vest',
-         partyKind:paired?'couple':'solo',food:t>=o.served,opacity:clamp((t-o.start+1)/3)*clamp((o.end-t)/4)}
-      : {...o,variant:posesB[o.table*2+o.chair]&&hash((seed>>>0)^Math.imul(day+7,39607)^Math.imul(o.table+1,65537)^o.start)%100<53?'B':'A',food:t>=o.served,opacity:clamp((t-o.start+1)/3)*clamp((o.end-t)/4)}));
+         partyKind:paired?'couple':'solo',food:t>=o.served,opacity:clamp((t-o.start+1)/3)}
+      : {...o,variant:posesB[o.table*2+o.chair]&&hash((seed>>>0)^Math.imul(day+7,39607)^Math.imul(o.table+1,65537)^o.start)%100<53?'B':'A',food:t>=o.served,opacity:clamp((t-o.start+1)/3)}));
     start=end+12+rand(58);
     paired=!paired;
    }
   }
-  return guests;
+  return guests.map(p=>({...p,dishOpacity:p.food?p.opacity:0}));
  }
  function untilPartyLeaves(seed,minute){
   const current=guestsAt(seed,minute).filter(g=>g.table===4);
   return current.length?Math.floor(minute/1440)*1440+current[0].end:minute;
+ }
+ // Wait up to five in-game minutes, stopping at the first visible café event.
+ function waitMinutes(a){
+  if(!inside(a)||renderer?.busy())return 0;
+  const minute=a.worldMinutes,claim=a.flags.cafeInteriorV1;
+  const key=t=>guestsAt(a.seed,t,claim).map(p=>[p.table,p.chair,p.start,+p.food].join(':')).join(',');
+  const now=key(minute);
+  for(let n=1;n<=5;n++){
+   if((minute+n)%1440>=CLOSE||key(minute+n)!==now)return n;
+  }
+  return 5;
  }
  const assetRoot=new URL('./',document.currentScript.src);
  const open=a=>a.worldMinutes%1440>=OPEN&&a.worldMinutes%1440<CLOSE;
@@ -45,7 +57,7 @@
   renderer.set(a);
  }
  function toggle(a){
-  if(!inside(a))return;
+  if(!inside(a)||renderer?.busy())return;
   const c=a.flags.cafeInteriorV1,m=a.worldMinutes;
   if(c.seated){c.seated=false;c.from=m;c.until=untilPartyLeaves(a.seed,m);}
   else {if(renderer)renderer.fade(a);c.seated=true;}
@@ -62,6 +74,19 @@
  const bg=image('live-room.webp'),sheet=image('reference-seats.webp'),restingGuest=image('near-right-resting.webp');
  const second=Object.fromEntries(Object.entries(posesB).map(([slot,m])=>[slot,{...m,image:image(m.file)}]));
  let seed=0,minute=0,claim={},ready=false,clearing=null,wanted=false;
+ let staff=null,serviceEpisode=null,witness=null;
+ const staffReady=(window.DungeonCafeStaffV1?.create(g,bg)??Promise.resolve(null)).then(paint=>{staff=paint;})
+  .catch(error=>console.error('Café service art',error));
+ const smooth=(a,b,n)=>{const q=clamp((n-a)/(b-a));return q*q*(3-2*q);};
+ function startService(kind,party){
+  const r={kind,party,table:party[0].table,at:performance.now(),duration:kind==='serve'?2960:3830};serviceEpisode=r;
+  const loop=now=>{
+   if(!wanted||serviceEpisode!==r)return;
+   if(now-r.at>=r.duration){serviceEpisode=null;render(now);return;}
+   render(now);requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+ }
  // Seat pivots measured on the actual five-table empty plate (continuously aligned to the seat).
  const seats=[
   [{x:217,y:518,h:195,faces:1,pose:[0,3]},{x:389,y:510,h:198,faces:-1,pose:[2,1]}],
@@ -221,28 +246,56 @@
   {slots:[8,9],left:646,right:1107},
   {slots:[2,3,6,7],left:1107,right:W}
  ];
- function drawApprovedPanels(visible){
+ // The occupied right-front silhouettes rise in front of parts of the rear table.
+ // Follow that outline instead of clipping straight across the neighboring guests.
+ const rearRightEdge='M1100 0 H1672 V559 L1535 555 Q1520 552 1519 527 Q1515 496 1486 487 Q1457 478 1441 491 Q1427 504 1428 532 Q1427 552 1414 552 L1300 551 Q1292 549 1289 523 Q1286 500 1264 494 Q1229 483 1213 497 Q1202 507 1195 533 L1188 552 L1100 562 Z';
+ const rearRightMask=new Path2D(rearRightEdge);
+ let rearRightArt=null;
+ function maskedRearRight(){
+  if(rearRightArt)return rearRightArt;
+  const layer=document.createElement('canvas');layer.width=W;layer.height=H;
+  const ctx=layer.getContext('2d');
+  // A short one-sided feather softens the floor/chair seam without washing out the rear table.
+  // Draw from weakest to strongest; source-over produces a monotonic falloff.
+  for(let dy=10;dy>0;dy--){
+   ctx.globalAlpha=1/(dy+1);
+   ctx.setTransform(1,0,0,1,0,dy);
+   ctx.fill(rearRightMask);
+  }
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.globalAlpha=1;ctx.fill(rearRightMask);
+  ctx.globalCompositeOperation='source-in';ctx.drawImage(approvedScene,0,0);
+  return (rearRightArt=layer);
+ }
+ function drawApprovedPanels(visible,working){
   if(!approvedScene)return '';
-  const fullyServed=new Set(visible.filter(p=>p.variant==='A'&&p.food&&!p.player&&p.opacity===1).map(p=>p.table*2+p.chair));
+  const fullyServed=new Set(visible.filter(p=>p.table!==working&&p.variant==='A'&&p.dishOpacity===1&&!p.player&&p.opacity===1).map(p=>p.table*2+p.chair));
   const shown=referencePanels.map(panel=>panel.slots.every(slot=>fullyServed.has(slot)));
+  const rearRight=[2,3].every(slot=>fullyServed.has(slot));
+  const rightArtwork=rearRight&&(working===3||shown[2]);
   if(shown.every(Boolean)){g.drawImage(approvedScene,0,0);return 'full';}
   // A shallow feather along an EMPTY boundary avoids a hard line on stone/wood.
   const feather=12;
-  const paint=(x,w,alpha=1)=>{g.globalAlpha=alpha;g.drawImage(approvedScene,x,0,w,H,x,0,w,H);};
+  const paint=(art,x,w,alpha=1)=>{g.globalAlpha=alpha;g.drawImage(art,x,0,w,H,x,0,w,H);};
   g.save();
   referencePanels.forEach(({left,right},i)=>{
-   if(!shown[i])return;
+   if(i===2?(!rightArtwork||working===3):!shown[i])return;
+   g.save();
+   const art=i===2&&!shown[i]?maskedRearRight():approvedScene;
    const fadeLeft=i>0&&!shown[i-1],fadeRight=i<shown.length-1&&!shown[i+1];
    const l=left+(fadeLeft?feather:0),r=right-(fadeRight?feather:0);
-   paint(l,r-l);
+   paint(art,l,r-l);
    for(let j=0;j<feather;j++){
     const t=(j+.5)/feather,alpha=t*t*(3-2*t);
-    if(fadeLeft)paint(left+j,1,alpha);
-    if(fadeRight)paint(right-1-j,1,alpha);
+    if(fadeLeft)paint(art,left+j,1,alpha);
+    if(fadeRight)paint(art,right-1-j,1,alpha);
    }
+   g.restore();
   });
   g.restore();
-  return shown.map((yes,i)=>yes?i:null).filter(v=>v!==null).join(',');
+  const panels=shown.map((yes,i)=>yes?i:null).filter(v=>v!==null);
+  if(!shown[2]&&rightArtwork)panels.push('right-rear');
+  return panels.join(',');
  }
  let ordersReady=false;
  function drawOrderSprite(ctx,table,slot){
@@ -265,15 +318,15 @@
  const orderAfterArms=p=>p.variant==='A'&&(p.chair===1&&(p.table===0||p.table===3)||p.table===4&&p.chair===0);
  function drawFixedOrders(table,people,front=false){
   if(!ordersReady)return;
-  const served=people.filter(p=>p.food&&p.opacity>0&&!p.player);
+  const served=people.filter(p=>p.dishOpacity>0&&!p.player);
   if(!served.length)return;
   const draw=(slot,opacity)=>{
    g.globalAlpha=opacity;
    drawOrderSprite(g,table,slot);
   };
   g.save();
-  if(!front)draw(2,Math.max(...served.map(p=>p.opacity)));
-  served.filter(p=>orderAfterArms(p)===front).forEach(p=>draw(p.chair,p.opacity));
+  if(!front)draw(2,Math.max(...served.map(p=>p.dishOpacity)));
+  served.filter(p=>orderAfterArms(p)===front).forEach(p=>draw(p.chair,p.dishOpacity));
   g.restore();
  }
  // Continuous front pieces are restored from the empty room, never a rectangle of floor.
@@ -298,58 +351,132 @@
   const paths=chairFrontPaths[table*10+chair];if(!paths)return;
   for(const path of paths){g.save();g.clip(path);g.drawImage(bg,0,0,W,H);g.restore();}
  }
+ function leaving(p,elapsed){
+  const fade=(start,duration)=>{
+   const t=clamp((elapsed-start)/duration);
+   return 1-t*t*(3-2*t);
+  };
+  const guestDelay=p.dishOpacity>0||p.waitForDishes?GUEST_DELAY_MS:0;
+  return {...p,opacity:p.opacity*fade(guestDelay,GUEST_FADE_MS),
+   dishOpacity:p.dishOpacity*fade(0,DISH_FADE_MS)};
+ }
  function render(now=performance.now()){
   if(!ready)return;
-  const guests=guestsAt(seed,minute,claim),progress=clearing?clamp((now-clearing.at)/420):0;
-  const visible=clearing?[...guests,...clearing.party.map(p=>({...p,opacity:p.opacity*(1-progress)}))]:guests.slice();
+  const elapsed=clearing?now-clearing.at:0;
+  const guests=guestsAt(seed,minute,claim);
+  const replaced=new Set(clearing?.party.map(p=>p.table)||[]);
+  const episode=serviceEpisode, since=episode?now-episode.at:0;
+  if(episode?.kind==='clear')replaced.add(episode.table);
+  let visible=[...guests.filter(p=>!replaced.has(p.table)),...(clearing?.party.map(p=>leaving(p,elapsed))||[])];
+  if(episode?.kind==='serve'){
+   const onTable=smooth(1560,1690,since);
+   visible=visible.map(p=>p.table===episode.table&&episode.party.some(a=>a.chair===p.chair)?{...p,food:p.food&&onTable>0,dishOpacity:p.dishOpacity*onTable}:p);
+  }else if(episode?.kind==='clear'){
+   const dishes=1-smooth(1180,1330,since),persons=1-smooth(3010,3610,since);
+   visible.push(...episode.party.map(p=>({...p,food:p.food&&dishes>0,opacity:p.opacity*persons,dishOpacity:p.dishOpacity*dishes})));
+  }
+  const active=visible.filter(p=>p.opacity>0);
   // First-person camera: both guests leave, and no substitute character is drawn.
   g.setTransform(1,0,0,1,0,0);g.drawImage(bg,0,0,W,H);
   // Distant parties first, then the shared table, then the foreground pairs.
   for(const table of [0,1,4,2,3]){
    const people=visible.filter(p=>p.table===table);
+   // Side-table staff stands behind its patrons and the tabletop, before their occlusion passes.
+   if(table===3&&episode?.table===3&&approvedScene&&[0,1].every(chair=>visible.some(p=>p.table===1&&p.chair===chair&&p.variant==='A'&&p.opacity===1&&p.dishOpacity===1))){
+    // The right rear approved patch belongs behind the front aisle, including the waiter's head.
+    g.drawImage(maskedRearRight(),0,0);
+   }
+   if(table!==4&&episode?.table===table)staff?.waiter(since,episode.kind,table);
    if(!people.length)continue;
-   const first=people.filter(p=>p.variant!=='B');
+   const first=people.filter(p=>p.opacity>0&&p.variant!=='B');
    first.sort((a,b)=>seats[table][a.chair].y-seats[table][b.chair].y).forEach(p=>paintGuest(p));
    g.save();g.clip(paths[table]);g.drawImage(bg,0,0,W,H);g.restore();
    
    drawFixedOrders(table,people);
    first.forEach(drawRestingArm);
-   if(table===3){const near=people.find(p=>p.chair===0&&!p.player);if(near){g.save();g.clip(nearSkirtShoes);paintGuest(near,false);g.restore();}g.save();g.clip(frontVase);g.drawImage(bg,0,0,W,H);g.restore();}
+   if(table===3){const near=people.find(p=>p.opacity>0&&p.chair===0&&!p.player);if(near){g.save();g.clip(nearSkirtShoes);paintGuest(near,false);g.restore();}g.save();g.clip(frontVase);g.drawImage(bg,0,0,W,H);g.restore();}
    
    first.forEach(p=>{restoreRail(table,p.chair);restoreFootRail(table,p.chair);});
    // B is cut in final image coordinates, with the occluding furniture already excluded.
-   people.filter(p=>p.variant==='B').forEach(p=>paintGuest(p));
+   people.filter(p=>p.opacity>0&&p.variant==='B').forEach(p=>paintGuest(p));
    drawFixedOrders(table,people,true);
    if(table===3){g.save();g.clip(frontVase);g.drawImage(bg,0,0,W,H);g.restore();}
   }
-  scene.dataset.referencePanels=drawApprovedPanels(visible);
+  scene.dataset.referencePanels=drawApprovedPanels(visible,episode?.table);
   drawApprovedLeftSleeve(visible);
+  staff?.owner(since,episode?.kind??null);
+  if(episode?.table===4)staff?.waiter(since,episode.kind,4);
+  scene.dataset.serviceTable=String(episode?.table??-1);
+  scene.dataset.centerService=episode?.kind??'idle';
+  scene.dataset.centerMinute=String(minute);scene.dataset.centerArt=String(!!staff);
+  scene.dataset.centerStaff=String(episode?.kind==='serve'?since>=780&&since<2920:episode?.kind==='clear'&&since>=380&&since<2510);
   if(minute%1440>=LAST_SEATING){
    const fade=clamp((minute%1440-LAST_SEATING)/(CLOSE-LAST_SEATING));
    g.fillStyle='rgba(13,18,34,'+(.44*fade)+')';g.fillRect(0,0,W,H);
   }
-  scene.dataset.occupants=String(guests.length);
-  scene.dataset.variants=guests.map(p=>p.table*2+p.chair+':'+p.variant).join(',');
-  scene.dataset.frontRight=guests.find(p=>p.table===3)?.partyKind??'empty';
-  scene.dataset.fifthGuests=String(guests.filter(p=>p.table===4).length);
-  scene.dataset.seated=String(claim.seated&&!clearing);
-  scene.dataset.poseSlots=guests.map(p=>p.table*2+p.chair).join(',');
-  const served=ordersReady?guests.filter(p=>p.food&&p.opacity>0):[];
+  scene.dataset.occupants=String(active.length);
+  scene.dataset.variants=active.map(p=>p.table*2+p.chair+':'+p.variant).join(',');
+  scene.dataset.frontRight=active.find(p=>p.table===3)?.partyKind??'empty';
+  scene.dataset.fifthGuests=String(active.filter(p=>p.table===4).length);
+  scene.dataset.seated=String(claim.seated&&!clearing?.fifth);
+  scene.dataset.poseSlots=active.map(p=>p.table*2+p.chair).join(',');
+  const served=ordersReady?visible.filter(p=>p.dishOpacity>0):[];
   scene.dataset.orders=String(served.length);
   scene.dataset.orderSlots=served.map(p=>p.table*2+p.chair).join(',');
  }
- function hide(){wanted=false;clearing=null;scene.hidden=true;scene.style.display='none';}
- function set(a){wanted=true;seed=a.seed>>>0;minute=a.worldMinutes;claim=a.flags.cafeInteriorV1;
-  if(ready){render();scene.hidden=false;scene.style.display='block';}}
- function fade(a){
-  const party=guestsAt(a.seed,a.worldMinutes,a.flags.cafeInteriorV1).filter(p=>p.table===4);
-  if(!ready||!party.length||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  const fade={party,at:performance.now()};clearing=fade;
-  const tick=now=>{if(clearing!==fade||!wanted)return;if(now-fade.at>=420){clearing=null;render(now);return;}render(now);requestAnimationFrame(tick);};
+ function hide(){wanted=false;clearing=null;serviceEpisode=null;witness=null;scene.dataset.centerService='idle';scene.dataset.centerStaff='false';scene.hidden=true;scene.style.display='none';}
+ const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function set(a){
+  const next=a.worldMinutes, nextSeed=a.seed>>>0, nextClaim=a.flags.cafeInteriorV1;
+  // Keep a witness only while this interior stays open. Reopening/reloading shows the canonical schedule.
+  const current=guestsAt(nextSeed,next,nextClaim);
+  const canPlay=wanted&&ready&&!reduced()&&witness&&witness.seed===nextSeed
+     &&next>witness.minute&&Math.floor(witness.minute/1440)===Math.floor(next/1440);
+  if(canPlay){
+   const before=witness.guests;
+   if(serviceEpisode)serviceEpisode=null;
+   if(staff){
+    // One waiter at a time. Resolve simultaneous events in fixed table order.
+    for(const table of [0,1,2,3,4]){
+     if(table===4&&(clearing?.fifth||nextClaim.seated))continue;
+     const old=before.filter(p=>p.table===table),fresh=current.filter(p=>p.table===table);
+     if(!old.length)continue;
+     const same=old[0].start===fresh[0]?.start;
+     const serving=same?fresh.filter(p=>p.food&&!old.some(o=>o.chair===p.chair&&o.food)&&next%1440<=p.served+1):[];
+     if(serving.length){startService('serve',serving);break;}
+     if(!fresh.length&&old.some(p=>p.food)&&next%1440>=old[0].end&&next%1440<old[0].end+CLEAR_MINUTES){startService('clear',old);break;}
+    }
+   }
+   if(!clearing&&next-witness.minute<=12){
+    const departed=before.filter(p=>(p.table!==serviceEpisode?.table||serviceEpisode?.kind!=='clear')&&p.end<=next%1440
+      &&next%1440<p.end+CLEAR_MINUTES&&!current.some(n=>n.table===p.table));
+    if(departed.length)animateDeparture(departed);
+   }
+  }
+  witness={seed:nextSeed,minute:next,guests:current};
+  if(clearing&&!clearing.fifth&&clearing.minute!=null&&next!==clearing.minute)clearing=null;
+  if(clearing&&!clearing.fifth)clearing.minute=next;
+  wanted=true;seed=nextSeed;minute=next;claim=nextClaim;
+  if(ready){render();scene.hidden=false;scene.style.display='block';}
+ }
+ function animateDeparture(party,fifth=false){
+  const tablesWithDishes=new Set(party.filter(p=>p.dishOpacity>0).map(p=>p.table));
+  const duration=tablesWithDishes.size?EXIT_MS:GUEST_FADE_MS;
+  const fade={party:party.map(p=>({...p,waitForDishes:tablesWithDishes.has(p.table)})),fifth,at:performance.now(),minute:null};clearing=fade;
+  const tick=now=>{
+   if(clearing!==fade||!wanted)return;
+   if(now-fade.at>=duration){clearing=null;render(now);return;}
+   render(now);requestAnimationFrame(tick);
+  };
   requestAnimationFrame(tick);
  }
- Promise.all([loadApproved,loadSleeve,...[bg,sheet,restingGuest,...Object.values(second).map(v=>v.image)].map(i=>i.decode())]).then(()=>{ready=true;if(wanted){render();scene.hidden=false;scene.style.display='block';}}).catch(e=>console.error('Café interior assets',e));
- return {set,hide,fade};
+ function fade(a){
+  const party=guestsAt(a.seed,a.worldMinutes,a.flags.cafeInteriorV1).filter(p=>p.table===4);
+  serviceEpisode=null;
+  if(ready&&party.some(p=>p.opacity||p.dishOpacity)&&!reduced())animateDeparture(party,true);
  }
- window.DungeonCafeInteriorV1={open,inside,update,toggle};
+ Promise.all([staffReady,loadApproved,loadSleeve,...[bg,sheet,restingGuest,...Object.values(second).map(v=>v.image)].map(i=>i.decode())]).then(()=>{ready=true;if(wanted){render();scene.hidden=false;scene.style.display='block';}}).catch(e=>console.error('Café interior assets',e));
+ return {set,hide,fade,busy:()=>!!(clearing?.fifth||serviceEpisode)};
+ }
+ window.DungeonCafeInteriorV1={open,inside,update,toggle,waitMinutes};
 })();
