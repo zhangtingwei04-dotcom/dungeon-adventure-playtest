@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "area": "bookshop",
+  "status": "base-art-only",
+  "view": { "width": 1672, "height": 941 },
+  "scenes": {
+    "bookshop-lane": { "name": "書店巷", "background": "lane-day-base.webp", "environment": "outdoor" },
+    "bookshop-ground": { "name": "二手書店・一樓", "background": "ground-floor-base.webp", "environment": "indoor" },
+    "bookshop-study": { "name": "二手書店・二樓書房", "background": "upstairs-study-base.webp", "environment": "indoor" }
+  }
+}
